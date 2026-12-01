@@ -201,6 +201,12 @@ function setCalendarLocale(locale) {
       openCalendarDayPanel(activeDate);
     }
   }
+  if (typeof setDriveLocale === "function") {
+    setDriveLocale(locale);
+  }
+  if (typeof applyDriveLocaleUi === "function") {
+    applyDriveLocaleUi();
+  }
 }
 
 loadStoredCalendarLocale();

@@ -89,8 +89,26 @@ function ensureConnectionOverlay() {
   overlay.innerHTML = `
     <div class="nano-connection-shell" role="status" aria-live="polite">
       <div class="nano-connection-loader" aria-hidden="true">
-        <span class="nano-connection-loader-ring nano-connection-loader-ring--outer"></span>
-        <span class="nano-connection-loader-ring nano-connection-loader-ring--inner"></span>
+        <svg class="nano-connection-loader-svg" viewBox="0 0 72 72" focusable="false">
+          <defs>
+            <linearGradient id="nano-connection-stroke" gradientUnits="userSpaceOnUse" x1="14" y1="10" x2="58" y2="62">
+              <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.12"></stop>
+              <stop offset="42%" stop-color="#a5f3fc" stop-opacity="1"></stop>
+              <stop offset="100%" stop-color="#0891b2" stop-opacity="0.18"></stop>
+            </linearGradient>
+          </defs>
+          <circle class="nano-connection-track" cx="36" cy="36" r="31"></circle>
+          <circle class="nano-connection-track nano-connection-track--inner" cx="36" cy="36" r="23"></circle>
+          <g class="nano-connection-rot nano-connection-rot--a">
+            <circle class="nano-connection-arc nano-connection-arc--outer" cx="36" cy="36" r="31"></circle>
+          </g>
+          <g class="nano-connection-rot nano-connection-rot--b">
+            <circle class="nano-connection-arc nano-connection-arc--mid" cx="36" cy="36" r="23"></circle>
+          </g>
+          <g class="nano-connection-rot nano-connection-rot--c">
+            <circle class="nano-connection-arc nano-connection-arc--inner" cx="36" cy="36" r="15"></circle>
+          </g>
+        </svg>
         <span class="nano-connection-loader-core"></span>
       </div>
       <div class="nano-connection-copy">

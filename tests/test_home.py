@@ -1078,14 +1078,21 @@ def test_drive_integration() -> None:
     assert "fetchDriveLibrary" in drive_core_js
     assert "putDriveCache" in drive_core_js
     assert "postDriveAsk" in drive_core_js
+    assert "deleteDriveCache" in drive_core_js
+    assert "DRIVE_COPY" in drive_core_js
+    assert "function driveCopy" in drive_core_js
     assert "/api/drive/library" in drive_core_js
     assert "/api/drive/cache" in drive_core_js
     assert "/api/drive/ask" in drive_core_js
     assert 'id="drive-library-list"' in html_text
+    assert 'id="drive-clear-cache"' in html_text
     assert "parseDriveFileId" in drive_core_js
     assert "/api/drive/files/" in drive_core_js
     assert "Context file" not in drive_core_js
     assert "loadDriveView" in drive_ui_js
+    assert "applyDriveLocaleUi" in drive_ui_js
+    assert "clearDriveSelection" in drive_ui_js
+    assert "syncDriveClearButton" in drive_ui_js
     assert "submitDriveQuestion" in drive_ui_js
     assert "postDriveAsk" in drive_ui_js
     assert 'nanoFetch("/api/drive/ask"' not in drive_ui_js
@@ -1107,3 +1114,5 @@ def test_drive_integration() -> None:
     assert "/api/drive/ask" in api_doc
     assert "nano-core auth-google" in api_doc
     assert "nano-core auth-google" in calendar_js
+    assert "applyDriveLocaleUi" in calendar_js
+    assert "DELETE" in api_doc or "Clear" in api_doc

@@ -2,6 +2,129 @@ const DRIVE_FILE_PATH_PATTERN = /\/file\/d\/([a-zA-Z0-9_-]+)/;
 const DRIVE_OPEN_ID_PATTERN = /[?&]id=([a-zA-Z0-9_-]+)/;
 const DRIVE_BARE_ID_PATTERN = /^[a-zA-Z0-9_-]{10,}$/;
 
+const DRIVE_COPY = {
+  en: {
+    noFileSelected: "No file selected",
+    selectedFile: "Selected file",
+    selectedFileTitle: "Selected Google Drive file",
+    chooseFile: "Choose file",
+    changeFile: "Change file",
+    chooseFileAria: "Choose a Google Drive file",
+    changeFileAria: "Change the selected Google Drive file",
+    clearSelection: "Clear selection",
+    clear: "Clear",
+    stageAria: "Drive Q and A",
+    threadAria: "Conversation",
+    composerAria: "Ask about this file",
+    questionPlaceholder: "Ask about this file…",
+    questionAria: "Question",
+    sendAria: "Send question",
+    drawerTitle: "Select file",
+    drawerSubtitle: "Files your Pi can read. Tap one to load it for questions.",
+    closeDrawer: "Close",
+    libraryListAria: "Google Drive files",
+    loadMore: "Load more",
+    thinking: "Thinking…",
+    mimeFile: "File",
+    mimeSpreadsheet: "Spreadsheet",
+    mimeDocument: "Document",
+    mimePresentation: "Presentation",
+    mimePdf: "PDF",
+    mimeText: "Text",
+    libraryEmpty: "No readable files found.",
+    libraryLoading: "Loading files…",
+    libraryDownloading: "Downloading to Pi…",
+    libraryLoadFailed: "Could not load Drive library.",
+    cacheFailed: "Could not cache file.",
+    chooseBeforeAsk: "Choose a file before asking.",
+    noAnswer: "No answer returned.",
+    reachNanoFailed: "Could not reach Nano.",
+    uiLoadFailed: "Drive UI failed to load. Hard-refresh the page.",
+    cacheReadFailed: "Could not read Drive cache.",
+    invalidFileId: "Invalid Drive file link or ID.",
+    missingFileId: "Missing file id.",
+    questionRequired: "Question is required.",
+    invalidUrl: "Enter a valid web URL (https://…).",
+    selectedLink: "Selected link",
+    errorNotConnected:
+      "Google is not connected on the Pi. Enable the Drive API in GCP, then run `nano-core auth-google`.",
+    errorForbidden: "File not found or not shared with the Pi Google account.",
+    errorDefault: "Could not load Drive file.",
+  },
+  fi: {
+    noFileSelected: "Ei tiedostoa valittuna",
+    selectedFile: "Valittu tiedosto",
+    selectedFileTitle: "Valittu Google Drive -tiedosto",
+    chooseFile: "Valitse tiedosto",
+    changeFile: "Vaihda tiedosto",
+    chooseFileAria: "Valitse Google Drive -tiedosto",
+    changeFileAria: "Vaihda valittua Google Drive -tiedostoa",
+    clearSelection: "Poista valinta",
+    clear: "Poista",
+    stageAria: "Drive-kysymykset ja vastaukset",
+    threadAria: "Keskustelu",
+    composerAria: "Kysy tästä tiedostosta",
+    questionPlaceholder: "Kysy tästä tiedostosta…",
+    questionAria: "Kysymys",
+    sendAria: "Lähetä kysymys",
+    drawerTitle: "Valitse tiedosto",
+    drawerSubtitle: "Tiedostot, joita Pi voi lukea. Napauta tiedostoa kysymyksiä varten.",
+    closeDrawer: "Sulje",
+    libraryListAria: "Google Drive -tiedostot",
+    loadMore: "Lataa lisää",
+    thinking: "Ajattelee…",
+    mimeFile: "Tiedosto",
+    mimeSpreadsheet: "Taulukko",
+    mimeDocument: "Dokumentti",
+    mimePresentation: "Esitys",
+    mimePdf: "PDF",
+    mimeText: "Teksti",
+    libraryEmpty: "Luettavia tiedostoja ei löytynyt.",
+    libraryLoading: "Ladataan tiedostoja…",
+    libraryDownloading: "Ladataan Pi:lle…",
+    libraryLoadFailed: "Drive-kirjastoa ei voitu ladata.",
+    cacheFailed: "Tiedostoa ei voitu tallentaa välimuistiin.",
+    chooseBeforeAsk: "Valitse tiedosto ennen kysymistä.",
+    noAnswer: "Vastausta ei palautunut.",
+    reachNanoFailed: "Nano ei tavoitettavissa.",
+    uiLoadFailed: "Drive-käyttöliittymää ei voitu ladata. Päivitä sivu.",
+    cacheReadFailed: "Drive-välimuistia ei voitu lukea.",
+    invalidFileId: "Virheellinen Drive-linkki tai tunniste.",
+    missingFileId: "Tiedoston tunniste puuttuu.",
+    questionRequired: "Kysymys vaaditaan.",
+    invalidUrl: "Anna kelvollinen verkko-osoite (https://…).",
+    selectedLink: "Valittu linkki",
+    errorNotConnected:
+      "Google ei ole yhdistetty Pi:llä. Ota Drive API käyttöön GCP:ssä ja aja `nano-core auth-google`.",
+    errorForbidden: "Tiedostoa ei löydy tai sitä ei ole jaettu Pi:n Google-tilille.",
+    errorDefault: "Drive-tiedostoa ei voitu ladata.",
+  },
+};
+
+let driveLocale = "en";
+
+function driveCopy() {
+  return DRIVE_COPY[driveLocale] || DRIVE_COPY.en;
+}
+
+function loadStoredDriveLocale() {
+  try {
+    const stored = window.localStorage.getItem(CALENDAR_LANG_STORAGE_KEY);
+    if (stored === "en" || stored === "fi") {
+      driveLocale = stored;
+    }
+  } catch (_error) {
+    driveLocale = "en";
+  }
+}
+
+function setDriveLocale(locale) {
+  if (locale !== "en" && locale !== "fi") {
+    return;
+  }
+  driveLocale = locale;
+}
+
 function parseDriveFileId(input) {
   const trimmed = String(input || "").trim();
   if (!trimmed) {
@@ -66,9 +189,10 @@ function normalizeWebUrlInput(input) {
 }
 
 function formatSelectedLinkTitle(url) {
+  const copy = driveCopy();
   const text = String(url || "").trim();
   if (!text) {
-    return "No file selected";
+    return copy.noFileSelected;
   }
   const fileId = parseDriveFileId(text);
   if (fileId) {
@@ -82,7 +206,7 @@ function formatSelectedLinkTitle(url) {
     }
     return `${compact.slice(0, 53)}…`;
   } catch (_error) {
-    return "Selected link";
+    return copy.selectedLink;
   }
 }
 
@@ -111,27 +235,28 @@ function messageAlreadyHasDriveContext(message) {
 
 function mapDriveApiError(status, detail) {
   const message = typeof detail === "string" ? detail.trim() : "";
+  if (message) {
+    return message;
+  }
+  const copy = driveCopy();
   if (status === 503) {
-    return (
-      message ||
-      "Google is not connected on the Pi. Enable the Drive API in GCP, then run `nano-core auth-google`."
-    );
+    return copy.errorNotConnected;
   }
   if (status === 404 || status === 403) {
-    return message || "File not found or not shared with the Pi Google account.";
+    return copy.errorForbidden;
   }
-  return message || "Could not load Drive file.";
+  return copy.errorDefault;
 }
 
 async function fetchDriveMetadata(fileId) {
   const id = parseDriveFileId(fileId);
   if (!id) {
-    throw new Error("Invalid Drive file link or ID.");
+    throw new Error(driveCopy().invalidFileId);
   }
   const response = await nanoFetch(`/api/drive/files/${encodeURIComponent(id)}`);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(mapDriveApiError(response.status, data.detail));
+    throw new Error(driveDetailFromResponse(response, data));
   }
   return data;
 }
@@ -139,12 +264,12 @@ async function fetchDriveMetadata(fileId) {
 async function fetchDriveContent(fileId) {
   const id = parseDriveFileId(fileId);
   if (!id) {
-    throw new Error("Invalid Drive file link or ID.");
+    throw new Error(driveCopy().invalidFileId);
   }
   const response = await nanoFetch(`/api/drive/files/${encodeURIComponent(id)}/content`);
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(mapDriveApiError(response.status, data.detail));
+    throw new Error(driveDetailFromResponse(response, data));
   }
   const text = await response.text();
   return {
@@ -161,7 +286,7 @@ function resolveDriveContextUrl({ fileUrl }) {
   }
   const url = normalizeWebUrlInput(linkText);
   if (!url) {
-    return { url: null, error: "Enter a valid web URL (https://…)." };
+    return { url: null, error: driveCopy().invalidUrl };
   }
   return { url, error: null };
 }
@@ -199,7 +324,7 @@ async function fetchDriveLibrary({ pageToken = "", pageSize = 50 } = {}) {
 async function putDriveCache(fileId) {
   const id = String(fileId || "").trim();
   if (!id) {
-    throw new Error("Missing file id.");
+    throw new Error(driveCopy().missingFileId);
   }
   const response = await nanoFetch("/api/drive/cache", {
     method: "PUT",
@@ -237,7 +362,7 @@ async function deleteDriveCache() {
 async function postDriveAsk(question) {
   const text = String(question || "").trim();
   if (!text) {
-    throw new Error("Question is required.");
+    throw new Error(driveCopy().questionRequired);
   }
   const response = await nanoFetch("/api/drive/ask", {
     method: "POST",
@@ -266,3 +391,8 @@ window.putDriveCache = putDriveCache;
 window.getDriveCache = getDriveCache;
 window.deleteDriveCache = deleteDriveCache;
 window.postDriveAsk = postDriveAsk;
+window.driveCopy = driveCopy;
+window.setDriveLocale = setDriveLocale;
+window.loadStoredDriveLocale = loadStoredDriveLocale;
+
+loadStoredDriveLocale();

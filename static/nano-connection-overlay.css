@@ -24,63 +24,103 @@
 
 .nano-connection-loader {
   position: relative;
-  width: clamp(3.25rem, 11vw, 3.75rem);
-  height: clamp(3.25rem, 11vw, 3.75rem);
+  width: clamp(3.5rem, 12vw, 4.25rem);
+  height: clamp(3.5rem, 12vw, 4.25rem);
   margin: 0 auto;
 }
 
-.nano-connection-loader-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 1.5px solid rgba(34, 211, 238, 0.12);
-  border-top-color: #22d3ee;
-  border-right-color: rgba(94, 234, 212, 0.35);
+.nano-connection-loader-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.nano-connection-loader-ring--outer {
-  animation: nano-connection-ring-spin 3.4s linear infinite;
+.nano-connection-track {
+  fill: none;
+  stroke: rgba(34, 211, 238, 0.07);
+  stroke-width: 1;
 }
 
-.nano-connection-loader-ring--inner {
-  inset: 22%;
-  border-width: 1px;
-  border-color: rgba(34, 211, 238, 0.08);
-  border-bottom-color: rgba(94, 234, 212, 0.5);
-  border-left-color: rgba(34, 211, 238, 0.2);
-  animation: nano-connection-ring-spin 5s linear infinite reverse;
+.nano-connection-track--inner {
+  stroke: rgba(34, 211, 238, 0.05);
+}
+
+.nano-connection-arc {
+  fill: none;
+  stroke: url(#nano-connection-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nano-connection-arc--outer {
+  stroke-width: 1.85;
+  stroke-dasharray: 52 143;
+  animation: nano-connection-dash-outer 3.2s ease-in-out infinite alternate;
+}
+
+.nano-connection-arc--mid {
+  stroke-width: 1.45;
+  stroke-dasharray: 34 110;
+  opacity: 0.88;
+  animation: nano-connection-dash-mid 2.7s ease-in-out infinite alternate;
+}
+
+.nano-connection-arc--inner {
+  stroke-width: 1.15;
+  stroke-dasharray: 22 72;
+  opacity: 0.72;
+  animation: nano-connection-dash-inner 2.2s ease-in-out infinite alternate;
+}
+
+.nano-connection-rot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.nano-connection-rot--a {
+  animation: nano-connection-spin 4.4s linear infinite;
+}
+
+.nano-connection-rot--b {
+  animation: nano-connection-spin 7.2s linear infinite reverse;
+}
+
+.nano-connection-rot--c {
+  animation: nano-connection-spin 3.3s linear infinite;
 }
 
 .nano-connection-loader-core {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px 0 0 -2px;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
   border-radius: 50%;
-  background: #cffafe;
-  box-shadow: 0 0 8px rgba(34, 211, 238, 0.45);
+  background: #e0f2fe;
+  box-shadow:
+    0 0 10px rgba(34, 211, 238, 0.55),
+    0 0 22px rgba(34, 211, 238, 0.2);
+  animation: nano-connection-core-glow 2.8s ease-in-out infinite;
 }
 
-body.nano-connection-mode--rebooting .nano-connection-loader-ring--outer,
-body.nano-connection-mode--restarting .nano-connection-loader-ring--outer {
-  border-color: rgba(251, 191, 36, 0.14);
-  border-top-color: #fbbf24;
-  border-right-color: rgba(253, 224, 71, 0.4);
+body.nano-connection-mode--rebooting .nano-connection-arc,
+body.nano-connection-mode--restarting .nano-connection-arc {
+  stroke: #fcd34d;
 }
 
-body.nano-connection-mode--rebooting .nano-connection-loader-ring--inner,
-body.nano-connection-mode--restarting .nano-connection-loader-ring--inner {
-  border-color: rgba(251, 191, 36, 0.08);
-  border-bottom-color: rgba(253, 224, 71, 0.45);
-  border-left-color: rgba(251, 191, 36, 0.22);
+body.nano-connection-mode--rebooting .nano-connection-track,
+body.nano-connection-mode--restarting .nano-connection-track {
+  stroke: rgba(251, 191, 36, 0.12);
 }
 
 body.nano-connection-mode--rebooting .nano-connection-loader-core,
 body.nano-connection-mode--restarting .nano-connection-loader-core {
   background: #fde68a;
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.4);
+  box-shadow:
+    0 0 10px rgba(251, 191, 36, 0.5),
+    0 0 22px rgba(251, 191, 36, 0.22);
 }
 
 .nano-connection-copy {
@@ -121,42 +161,78 @@ body.nano-connection-mode--restarting .nano-connection-detail {
   transform: translateY(6px);
 }
 
-@keyframes nano-connection-ring-spin {
+@keyframes nano-connection-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .nano-connection-loader-ring--outer,
-  .nano-connection-loader-ring--inner {
-    animation: none;
-    border-top-color: #22d3ee;
-    border-right-color: rgba(94, 234, 212, 0.35);
-    opacity: 0.85;
+@keyframes nano-connection-dash-outer {
+  0% {
+    stroke-dasharray: 40 155;
+    stroke-dashoffset: 0;
   }
 
-  body.nano-connection-mode--rebooting .nano-connection-loader-ring--outer,
-  body.nano-connection-mode--restarting .nano-connection-loader-ring--outer,
-  body.nano-connection-mode--rebooting .nano-connection-loader-ring--inner,
-  body.nano-connection-mode--restarting .nano-connection-loader-ring--inner {
-    border-top-color: #fbbf24;
-    border-right-color: rgba(253, 224, 71, 0.4);
-  }
-
-  .nano-connection-loader-core {
-    animation: nano-connection-core-breathe 2.4s ease-in-out infinite;
+  100% {
+    stroke-dasharray: 78 117;
+    stroke-dashoffset: -28;
   }
 }
 
-@keyframes nano-connection-core-breathe {
+@keyframes nano-connection-dash-mid {
+  0% {
+    stroke-dasharray: 26 118;
+    stroke-dashoffset: 6;
+  }
+
+  100% {
+    stroke-dasharray: 52 92;
+    stroke-dashoffset: -18;
+  }
+}
+
+@keyframes nano-connection-dash-inner {
+  0% {
+    stroke-dasharray: 16 78;
+    stroke-dashoffset: 4;
+  }
+
+  100% {
+    stroke-dasharray: 34 60;
+    stroke-dashoffset: -12;
+  }
+}
+
+@keyframes nano-connection-core-glow {
   0%,
   100% {
-    opacity: 0.7;
+    opacity: 0.75;
+    transform: scale(0.92);
   }
 
   50% {
     opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nano-connection-rot--a,
+  .nano-connection-rot--b,
+  .nano-connection-rot--c {
+    animation: none;
+  }
+
+  .nano-connection-arc--outer,
+  .nano-connection-arc--mid,
+  .nano-connection-arc--inner {
+    animation: none;
+    stroke-dasharray: 64 131;
+    stroke-dashoffset: 0;
+  }
+
+  .nano-connection-loader-core {
+    animation: nano-connection-core-glow 2.8s ease-in-out infinite;
   }
 }
 
