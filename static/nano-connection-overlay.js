@@ -88,9 +88,10 @@ function ensureConnectionOverlay() {
   overlay.hidden = true;
   overlay.innerHTML = `
     <div class="nano-connection-shell" role="status" aria-live="polite">
-      <div class="nano-connection-orb" aria-hidden="true">
-        <span class="nano-connection-orb-ring"></span>
-        <span class="nano-connection-orb-core"></span>
+      <div class="nano-connection-loader" aria-hidden="true">
+        <span class="nano-connection-loader-ring nano-connection-loader-ring--outer"></span>
+        <span class="nano-connection-loader-ring nano-connection-loader-ring--inner"></span>
+        <span class="nano-connection-loader-core"></span>
       </div>
       <div class="nano-connection-copy">
         <h2 id="nano-connection-headline" class="nano-connection-headline"></h2>

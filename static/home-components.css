@@ -3064,9 +3064,106 @@ body.inputs-locked .bottom-bar-btn:disabled {
   gap: 8px;
 }
 
-.drive-drawer-section--pick {
+.drive-drawer-section--library {
+  flex: 1 1 auto;
   gap: 10px;
+  min-height: 0;
   padding-top: 4px;
+}
+
+.drive-library-status {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.drive-library-status--error {
+  color: rgba(255, 170, 170, 0.95);
+}
+
+.drive-library-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(52dvh, 420px);
+  overflow: auto;
+  padding: 2px;
+}
+
+.drive-library-empty {
+  margin: 0;
+  padding: 12px 8px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.drive-library-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.drive-library-item:hover:not(:disabled) {
+  border-color: rgba(94, 234, 212, 0.35);
+}
+
+.drive-library-item.active {
+  border-color: rgba(94, 234, 212, 0.5);
+  background: rgba(20, 60, 70, 0.35);
+}
+
+.drive-library-item:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.drive-library-item-name {
+  font-weight: 600;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.drive-library-item-meta {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.drive-library-more {
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.drive-library-more:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.drive-library-more:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.drive-library-more[hidden] {
+  display: none !important;
 }
 
 .drive-field-label {

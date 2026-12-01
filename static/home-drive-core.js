@@ -166,6 +166,91 @@ function resolveDriveContextUrl({ fileUrl }) {
   return { url, error: null };
 }
 
+function driveDetailFromResponse(response, data) {
+  const detail = data?.detail;
+  if (typeof detail === "string" && detail.trim()) {
+    return detail.trim();
+  }
+  return mapDriveApiError(response.status, detail);
+}
+
+async function fetchDriveLibrary({ pageToken = "", pageSize = 50 } = {}) {
+  const params = new URLSearchParams({ page_size: String(pageSize) });
+  if (pageToken) {
+    params.set("page_token", pageToken);
+  }
+  const response = await nanoFetch(`/api/drive/library?${params}`);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(driveDetailFromResponse(response, data));
+  }
+  const files = Array.isArray(data.files) ? data.files : [];
+  return {
+    files: files.map((entry) => ({
+      id: String(entry?.id || "").trim(),
+      name: String(entry?.name || "").trim(),
+      mime_type: String(entry?.mime_type || "").trim(),
+      modified_time: String(entry?.modified_time || "").trim(),
+    })).filter((entry) => entry.id && entry.name),
+    nextPageToken: String(data.next_page_token || "").trim(),
+  };
+}
+
+async function putDriveCache(fileId) {
+  const id = String(fileId || "").trim();
+  if (!id) {
+    throw new Error("Missing file id.");
+  }
+  const response = await nanoFetch("/api/drive/cache", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file_id: id }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(driveDetailFromResponse(response, data));
+  }
+  return data;
+}
+
+async function getDriveCache() {
+  const response = await nanoFetch("/api/drive/cache");
+  if (response.status === 404) {
+    return null;
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(driveDetailFromResponse(response, data));
+  }
+  return data;
+}
+
+async function deleteDriveCache() {
+  const response = await nanoFetch("/api/drive/cache", { method: "DELETE" });
+  if (response.status === 204 || response.ok) {
+    return;
+  }
+  const data = await response.json().catch(() => ({}));
+  throw new Error(driveDetailFromResponse(response, data));
+}
+
+async function postDriveAsk(question) {
+  const text = String(question || "").trim();
+  if (!text) {
+    throw new Error("Question is required.");
+  }
+  const response = await nanoFetch("/api/drive/ask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question: text }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(driveDetailFromResponse(response, data));
+  }
+  return String(data.content || "").trim();
+}
+
 window.parseDriveFileId = parseDriveFileId;
 window.driveCanonicalFileUrl = driveCanonicalFileUrl;
 window.normalizeWebUrlInput = normalizeWebUrlInput;
@@ -176,3 +261,8 @@ window.mapDriveApiError = mapDriveApiError;
 window.fetchDriveMetadata = fetchDriveMetadata;
 window.fetchDriveContent = fetchDriveContent;
 window.resolveDriveContextUrl = resolveDriveContextUrl;
+window.fetchDriveLibrary = fetchDriveLibrary;
+window.putDriveCache = putDriveCache;
+window.getDriveCache = getDriveCache;
+window.deleteDriveCache = deleteDriveCache;
+window.postDriveAsk = postDriveAsk;

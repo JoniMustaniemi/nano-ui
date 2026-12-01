@@ -1075,17 +1075,21 @@ def test_drive_integration() -> None:
 
     assert "home-drive-core.js" in modules
     assert "home-drive-ui.js" in modules
-    assert "resolveDriveContextUrl" in drive_core_js
-    assert "normalizeWebUrlInput" in drive_core_js
-    assert 'id="drive-select-file"' in html_text
+    assert "fetchDriveLibrary" in drive_core_js
+    assert "putDriveCache" in drive_core_js
+    assert "postDriveAsk" in drive_core_js
+    assert "/api/drive/library" in drive_core_js
+    assert "/api/drive/cache" in drive_core_js
+    assert "/api/drive/ask" in drive_core_js
+    assert 'id="drive-library-list"' in html_text
     assert "parseDriveFileId" in drive_core_js
-    assert "composeDriveAgentMessage" in drive_core_js
     assert "/api/drive/files/" in drive_core_js
     assert "Context file" not in drive_core_js
     assert "loadDriveView" in drive_ui_js
     assert "submitDriveQuestion" in drive_ui_js
-    assert "postDriveAgentChat" in drive_ui_js
-    assert 'nanoFetch("/api/chat"' in drive_ui_js
+    assert "postDriveAsk" in drive_ui_js
+    assert 'nanoFetch("/api/drive/ask"' not in drive_ui_js
+    assert "postDriveAsk(question)" in drive_ui_js
     assert 'submitMessage(message, "drive")' not in drive_ui_js
     assert 'id="drive-thread"' in html_text
     assert 'id="drive-sources-drawer"' in html_text
@@ -1099,6 +1103,7 @@ def test_drive_integration() -> None:
     assert 'getActiveViewSession() === "drive"' in chat_js
     assert 'id="nano-panel-drive"' in html_text
     assert ".nano-panel-drive" in css_text
-    assert "/api/drive/files/" in api_doc
+    assert "/api/drive/library" in api_doc
+    assert "/api/drive/ask" in api_doc
     assert "nano-core auth-google" in api_doc
     assert "nano-core auth-google" in calendar_js

@@ -1,10 +1,14 @@
-let driveSelectedFileUrl = "";
-let driveFileTitleRequestId = 0;
+let driveCachedFileId = null;
+let driveCachedFileName = "";
+let driveLibraryNextToken = "";
+let driveLibraryLoading = false;
+let driveLibrarySelectingId = null;
 let driveControlsBound = false;
 let driveSourcesOpen = false;
 let driveSourcesCloseTimer = null;
 
 const DRIVE_SOURCES_TRANSITION_MS = 260;
+const DRIVE_LIBRARY_PAGE_SIZE = 50;
 
 function setDriveError(message) {
   if (!driveError) {
@@ -20,18 +24,27 @@ function setDriveError(message) {
   driveError.textContent = text;
 }
 
-function setDriveLinkFieldError(message) {
-  if (!driveLinkError) {
+function setDriveLibraryStatus(message) {
+  if (!driveLibraryStatus) {
     return;
   }
   const text = String(message || "").trim();
   if (!text) {
-    driveLinkError.hidden = true;
-    driveLinkError.textContent = "";
+    driveLibraryStatus.hidden = true;
+    driveLibraryStatus.textContent = "";
+    driveLibraryStatus.classList.remove("drive-library-status--error");
     return;
   }
-  driveLinkError.hidden = false;
-  driveLinkError.textContent = text;
+  driveLibraryStatus.hidden = false;
+  driveLibraryStatus.textContent = text;
+}
+
+function setDriveLibraryStatusError(message) {
+  if (!driveLibraryStatus) {
+    return;
+  }
+  setDriveLibraryStatus(message);
+  driveLibraryStatus.classList.add("drive-library-status--error");
 }
 
 function clearDriveThread() {
@@ -103,24 +116,173 @@ function syncDriveFilePickerLabel(hasFile) {
   }
 }
 
+function hasDriveCacheSelected() {
+  return Boolean(driveCachedFileId);
+}
+
 function syncDriveAskButton() {
   if (!driveAskButton || !driveQuestionInput) {
     return;
   }
   const question = driveQuestionInput.value.trim();
-  const { url, error } = resolveDriveContextUrl({ fileUrl: driveSelectedFileUrl });
-  const hasFile = Boolean(url) && !error;
   const busy = typeof isBusy === "function" ? isBusy() : false;
-  driveAskButton.disabled = !question || !hasFile || busy || reconnectInProgress;
+  driveAskButton.disabled = !question || !hasDriveCacheSelected() || busy || reconnectInProgress;
 }
 
-function syncDriveSelectFileButton() {
-  if (!driveSelectFileButton || !driveLinkInput) {
+function applyDriveCacheToTitle(meta) {
+  if (!driveFileTitle) {
     return;
   }
-  const linkText = driveLinkInput.value.trim();
-  const valid = Boolean(linkText && normalizeWebUrlInput(linkText));
-  driveSelectFileButton.disabled = !valid;
+  const name = String(meta?.name || meta?.file_id || "").trim();
+  const fileId = String(meta?.file_id || meta?.id || "").trim();
+  if (!fileId) {
+    driveCachedFileId = null;
+    driveCachedFileName = "";
+    driveFileTitle.textContent = "No file selected";
+    driveFileTitle.classList.add("drive-file-title--empty");
+    syncDriveFilePickerLabel(false);
+    return;
+  }
+  driveCachedFileId = fileId;
+  driveCachedFileName = name || "Selected file";
+  driveFileTitle.textContent = driveCachedFileName;
+  driveFileTitle.classList.remove("drive-file-title--empty");
+  syncDriveFilePickerLabel(true);
+}
+
+function formatDriveMimeLabel(mime) {
+  const type = String(mime || "").trim();
+  if (!type) {
+    return "File";
+  }
+  if (type.includes("spreadsheet")) {
+    return "Spreadsheet";
+  }
+  if (type.includes("document")) {
+    return "Document";
+  }
+  if (type.includes("presentation")) {
+    return "Presentation";
+  }
+  if (type.includes("pdf")) {
+    return "PDF";
+  }
+  if (type.startsWith("text/")) {
+    return "Text";
+  }
+  return "File";
+}
+
+function renderDriveLibraryList(files, { append = false } = {}) {
+  if (!driveLibraryList) {
+    return;
+  }
+  if (!append) {
+    driveLibraryList.innerHTML = "";
+  }
+  if (!append && files.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "drive-library-empty";
+    empty.textContent = "No readable files found.";
+    driveLibraryList.appendChild(empty);
+    return;
+  }
+  for (const file of files) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "drive-library-item";
+    item.dataset.driveFileId = file.id;
+    item.setAttribute("role", "option");
+    item.classList.toggle("active", file.id === driveCachedFileId);
+    item.disabled = driveLibrarySelectingId === file.id;
+
+    const title = document.createElement("span");
+    title.className = "drive-library-item-name";
+    title.textContent = file.name;
+
+    const meta = document.createElement("span");
+    meta.className = "drive-library-item-meta";
+    meta.textContent = formatDriveMimeLabel(file.mime_type);
+
+    item.append(title, meta);
+    driveLibraryList.appendChild(item);
+  }
+}
+
+function syncDriveLibraryMoreButton() {
+  if (!driveLibraryMore) {
+    return;
+  }
+  driveLibraryMore.hidden = !driveLibraryNextToken;
+  driveLibraryMore.disabled = driveLibraryLoading;
+}
+
+async function loadDriveLibraryPage({ append = false } = {}) {
+  if (driveLibraryLoading || typeof fetchDriveLibrary !== "function") {
+    return;
+  }
+  driveLibraryLoading = true;
+  syncDriveLibraryMoreButton();
+  if (!append) {
+    setDriveLibraryStatus("Loading files…");
+  }
+  try {
+    const pageToken = append ? driveLibraryNextToken : "";
+    const { files, nextPageToken } = await fetchDriveLibrary({
+      pageToken,
+      pageSize: DRIVE_LIBRARY_PAGE_SIZE,
+    });
+    driveLibraryNextToken = nextPageToken;
+    renderDriveLibraryList(files, { append });
+    setDriveLibraryStatus("");
+    syncDriveLibraryMoreButton();
+  } catch (libraryError) {
+    setDriveLibraryStatusError(libraryError.message || "Could not load Drive library.");
+    if (!append && driveLibraryList) {
+      driveLibraryList.innerHTML = "";
+    }
+  } finally {
+    driveLibraryLoading = false;
+    syncDriveLibraryMoreButton();
+  }
+}
+
+async function selectDriveLibraryFile(fileId) {
+  const id = String(fileId || "").trim();
+  if (!id || typeof putDriveCache !== "function") {
+    return;
+  }
+  const changed = id !== driveCachedFileId;
+  driveLibrarySelectingId = id;
+  if (driveLibraryList) {
+    driveLibraryList.querySelectorAll("[data-drive-file-id]").forEach((node) => {
+      node.disabled = node.dataset.driveFileId === id;
+    });
+  }
+  setDriveLibraryStatus("Downloading to Pi…");
+  try {
+    const meta = await putDriveCache(id);
+    setDriveError("");
+    applyDriveCacheToTitle(meta);
+    if (changed) {
+      clearDriveThread();
+    }
+    closeDriveSourcesDrawer();
+    if (driveQuestionInput) {
+      driveQuestionInput.focus();
+    }
+  } catch (cacheError) {
+    setDriveLibraryStatusError(cacheError.message || "Could not cache file.");
+  } finally {
+    driveLibrarySelectingId = null;
+    if (driveSourcesOpen && driveLibraryList) {
+      driveLibraryList.querySelectorAll("[data-drive-file-id]").forEach((node) => {
+        node.disabled = false;
+        node.classList.toggle("active", node.dataset.driveFileId === driveCachedFileId);
+      });
+    }
+    syncDriveAskButton();
+  }
 }
 
 function finishDriveSourcesClose() {
@@ -154,18 +316,13 @@ function setDriveSourcesOpen(open) {
     if (driveOpenSources) {
       driveOpenSources.setAttribute("aria-expanded", "true");
     }
-    if (driveLinkInput) {
-      driveLinkInput.value = driveSelectedFileUrl;
-      setDriveLinkFieldError("");
-      syncDriveSelectFileButton();
-    }
+    driveLibraryNextToken = "";
     if (viewPanelDrive) {
       viewPanelDrive.classList.remove("drive-sources-open");
       void driveSourcesDrawer?.offsetWidth;
       requestAnimationFrame(() => {
         viewPanelDrive.classList.add("drive-sources-open");
-        driveLinkInput?.focus();
-        driveLinkInput?.select();
+        void loadDriveLibraryPage({ append: false });
       });
     }
     return;
@@ -189,77 +346,20 @@ function closeDriveSourcesDrawer() {
   setDriveSourcesOpen(false);
 }
 
-function applyDriveFileSelection() {
-  if (!driveLinkInput) {
+async function refreshDriveCacheFromServer() {
+  if (typeof getDriveCache !== "function") {
     return;
   }
-  const linkText = driveLinkInput.value.trim();
-  const { url, error } = resolveDriveContextUrl({ fileUrl: linkText });
-  if (error) {
-    setDriveLinkFieldError(error);
-    return;
-  }
-  if (!url) {
-    setDriveLinkFieldError("Paste a Google Drive link or file ID.");
-    return;
-  }
-  const changed = url !== driveSelectedFileUrl;
-  driveSelectedFileUrl = url;
-  setDriveLinkFieldError("");
-  setDriveError("");
-  if (changed) {
-    clearDriveThread();
-  }
-  syncDriveAskButton();
-  void syncDriveFileTitle();
-  closeDriveSourcesDrawer();
-  if (driveQuestionInput) {
-    driveQuestionInput.focus();
-  }
-}
-
-async function syncDriveFileTitle() {
-  if (!driveFileTitle) {
-    return;
-  }
-  const { url, error } = resolveDriveContextUrl({ fileUrl: driveSelectedFileUrl });
-
-  if (error) {
-    driveFileTitle.textContent = "Invalid link";
-    driveFileTitle.classList.add("drive-file-title--empty");
-    syncDriveFilePickerLabel(false);
-    return;
-  }
-
-  if (!url) {
-    driveFileTitle.textContent = "No file selected";
-    driveFileTitle.classList.add("drive-file-title--empty");
-    syncDriveFilePickerLabel(false);
-    return;
-  }
-
-  driveFileTitle.classList.remove("drive-file-title--empty");
-  syncDriveFilePickerLabel(true);
-
-  const fileId = parseDriveFileId(url);
-  if (!fileId) {
-    driveFileTitle.textContent = formatSelectedLinkTitle(url) || "Selected link";
-    return;
-  }
-
-  const requestId = ++driveFileTitleRequestId;
-  driveFileTitle.textContent = "Loading…";
   try {
-    const metadata = await fetchDriveMetadata(fileId);
-    if (requestId !== driveFileTitleRequestId) {
+    const meta = await getDriveCache();
+    if (!meta) {
+      applyDriveCacheToTitle(null);
       return;
     }
-    driveFileTitle.textContent = metadata.name || "Selected file";
-  } catch (_titleError) {
-    if (requestId !== driveFileTitleRequestId) {
-      return;
-    }
-    driveFileTitle.textContent = "Selected file";
+    applyDriveCacheToTitle(meta);
+  } catch (cacheError) {
+    setDriveError(cacheError.message || "Could not read Drive cache.");
+    applyDriveCacheToTitle(null);
   }
 }
 
@@ -285,31 +385,19 @@ function bindDriveControls() {
     });
   }
 
-  if (driveSelectFileButton) {
-    driveSelectFileButton.addEventListener("click", () => {
-      applyDriveFileSelection();
+  if (driveLibraryList) {
+    driveLibraryList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-drive-file-id]");
+      if (!button || button.disabled) {
+        return;
+      }
+      void selectDriveLibraryFile(button.dataset.driveFileId);
     });
   }
 
-  if (driveLinkInput) {
-    driveLinkInput.addEventListener("input", () => {
-      const linkText = driveLinkInput.value.trim();
-      if (!linkText) {
-        setDriveLinkFieldError("");
-      } else if (!normalizeWebUrlInput(linkText)) {
-        setDriveLinkFieldError("Enter a valid web URL (https://…).");
-      } else {
-        setDriveLinkFieldError("");
-      }
-      syncDriveSelectFileButton();
-    });
-    driveLinkInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        if (!driveSelectFileButton?.disabled) {
-          applyDriveFileSelection();
-        }
-      }
+  if (driveLibraryMore) {
+    driveLibraryMore.addEventListener("click", () => {
+      void loadDriveLibraryPage({ append: true });
     });
   }
 
@@ -346,24 +434,6 @@ function bindDriveControls() {
   }
 }
 
-async function postDriveAgentChat(message) {
-  const response = await nanoFetch("/api/chat", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      message,
-      mode: "agent",
-    }),
-  });
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.detail || "Chat request failed.");
-  }
-  return String(data.content || "").trim();
-}
-
 async function submitDriveQuestion() {
   if (!driveQuestionInput) {
     return;
@@ -372,16 +442,10 @@ async function submitDriveQuestion() {
   if (!question) {
     return;
   }
-  const { url, error } = resolveDriveContextUrl({ fileUrl: driveSelectedFileUrl });
-  if (error) {
-    setDriveError(error);
-    return;
-  }
-  if (!url) {
+  if (!hasDriveCacheSelected()) {
     setDriveError("Choose a file before asking.");
     return;
   }
-  const message = composeDriveAgentMessage({ url, question });
   setDriveError("");
   driveQuestionInput.value = "";
   syncDriveAskButton();
@@ -395,7 +459,7 @@ async function submitDriveQuestion() {
   syncDriveAskButton();
 
   try {
-    const answerText = await postDriveAgentChat(message);
+    const answerText = await postDriveAsk(question);
     if (!answerText) {
       setDriveTurnAssistant(assistantNode, "No answer returned.");
       return;
@@ -419,21 +483,17 @@ async function submitDriveQuestion() {
 }
 
 async function loadDriveView() {
-  if (typeof parseDriveFileId !== "function") {
+  if (typeof getDriveCache !== "function" || typeof postDriveAsk !== "function") {
     throw new Error("Drive UI failed to load. Hard-refresh the page.");
   }
   bindDriveControls();
   setDriveError("");
-  setDriveLinkFieldError("");
+  setDriveLibraryStatus("");
   clearDriveThread();
   closeDriveSourcesDrawer();
-  driveSelectedFileUrl = "";
-  if (driveLinkInput) {
-    driveLinkInput.value = "";
-  }
-  syncDriveSelectFileButton();
+  driveLibraryNextToken = "";
   syncDriveAskButton();
-  void syncDriveFileTitle();
+  await refreshDriveCacheFromServer();
   if (driveQuestionInput) {
     driveQuestionInput.focus();
   }

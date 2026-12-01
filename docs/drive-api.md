@@ -1,49 +1,49 @@
 # Google Drive (read-only) — nano-ui integration
 
-Nano Core exposes read-only Google Drive access (agent tool + optional REST). Nano UI provides a full-screen **Google Drive** view for asking questions about files.
+Nano Core exposes read-only Google Drive access (library, cache on Pi, Q&A). Nano UI provides a full-screen **Google Drive** view for asking questions about one cached file at a time.
 
 ## Prerequisites (Pi)
 
 - Valid `token.json` with `drive.readonly` (re-run `nano-core auth-google` after enabling the Drive API in GCP).
-- The Google account on the Pi must be able to open the file in Drive (sharing).
+- The Google account on the Pi must be able to open files listed in the library.
 
 ## Opening Drive mode
 
 - **Commands → Interface → Google Drive** (supplemental `open_drive` client action).
 
-## How users ask
+## How users ask (cache flow)
 
-1. Open **Choose file** and paste a web URL (any `https://` link, or a Google Drive file link / ID), then **Select file**.
-2. Type a question in the composer and send.
+1. Open **Choose file** → library from `GET /api/drive/library` (paginate with `page_token`).
+2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, replaces prior cache).
+3. Header shows `name` from cache response.
+4. Send questions via `POST /api/drive/ask` with `{ "question": "…" }` only (no URL in body).
+5. **Change file** → pick another row (`PUT` replaces cache); thread clears on file change.
 
-The client calls `POST /api/chat` with `{ "message": "...", "mode": "agent" }` and body:
+On Drive view load, `GET /api/drive/cache` restores the current selection (404 = none).
 
-`{canonical_url}\n\n{question}`
+## Nano UI API usage
 
-The UI does **not** add English wrappers (`Context file`, `Question:`). Reply language follows the user’s question text (e.g. Finnish in → Finnish out), same as normal chat.
+| Step | Method | Path | Body / notes |
+|------|--------|------|----------------|
+| Library | GET | `/api/drive/library?page_size=50&page_token=…` | `{ files: [{ id, name, mime_type, modified_time }], next_page_token? }` |
+| Select | PUT | `/api/drive/cache` | `{ "file_id": "<id>" }` → meta incl. `name`, `truncated` |
+| Current | GET | `/api/drive/cache` | 404 if none selected |
+| Clear | DELETE | `/api/drive/cache` | 204 |
+| Ask | POST | `/api/drive/ask` | `{ "question": "…" }` → `{ content, speak: false }` |
 
-## File metadata (REST)
+Legacy (still on Pi, not used by Drive panel): `GET /api/drive/files/{id}`, `…/content`, `POST /api/chat` with `url\n\nquestion`.
 
-Same Bearer `API_KEY` as other `/api/*` routes (`nanoFetch`).
-
-| Method | Path | Response |
-|--------|------|----------|
-| GET | `/api/drive/files/{file_id}` | JSON `{ id, name, mime_type, size }` — used for the Drive view file title |
-
-`GET /api/drive/files/{file_id}/content` remains available for debugging or other clients; the Drive UI does not show inline file preview.
-
-**Answers** appear as plain text in the Drive conversation thread (`#drive-thread`); the home headline and TTS are not used for Drive asks.
+**Answers** appear in `#drive-thread`; home headline and TTS are not used for Drive asks.
 
 ### Error hints
 
 | HTTP | Meaning |
 |------|---------|
-| 503 | Missing/invalid Google token on Pi → run `nano-core auth-google` |
-| 404 / 403 | File missing or not shared with the Pi account |
+| 404 | No cache on ask, or file missing |
+| 403 | Not shared with Pi Google account |
+| 503 | Missing/invalid Google token → `nano-core auth-google` |
 
-## Out of scope (v1)
+## Client code
 
-- Drive file picker / `files.list`
-- Saved link bookmarks
-- Write/edit to Drive
-- `mode: "chat"` for automatic Drive reads
+- [`static/home-drive-core.js`](../static/home-drive-core.js) — `fetchDriveLibrary`, `putDriveCache`, `getDriveCache`, `postDriveAsk`
+- [`static/home-drive-ui.js`](../static/home-drive-ui.js) — library drawer, thread, `submitDriveQuestion`
