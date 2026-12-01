@@ -1,4 +1,3 @@
-const DRIVE_LINKS_STORAGE_KEY = "nano.driveLinks";
 const DRIVE_FILE_PATH_PATTERN = /\/file\/d\/([a-zA-Z0-9_-]+)/;
 const DRIVE_OPEN_ID_PATTERN = /[?&]id=([a-zA-Z0-9_-]+)/;
 const DRIVE_BARE_ID_PATTERN = /^[a-zA-Z0-9_-]{10,}$/;
@@ -43,6 +42,50 @@ function driveCanonicalFileUrl(fileId) {
   return `https://drive.google.com/file/d/${id}/view`;
 }
 
+function normalizeWebUrlInput(input) {
+  let trimmed = String(input || "").trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed.startsWith("//")) {
+    trimmed = `https:${trimmed}`;
+  }
+  const fileId = parseDriveFileId(trimmed);
+  if (fileId) {
+    return driveCanonicalFileUrl(fileId);
+  }
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return null;
+    }
+    return url.href;
+  } catch (_error) {
+    return null;
+  }
+}
+
+function formatSelectedLinkTitle(url) {
+  const text = String(url || "").trim();
+  if (!text) {
+    return "No file selected";
+  }
+  const fileId = parseDriveFileId(text);
+  if (fileId) {
+    return null;
+  }
+  try {
+    const parsed = new URL(text);
+    const compact = `${parsed.hostname}${parsed.pathname}${parsed.search}`;
+    if (compact.length <= 56) {
+      return compact;
+    }
+    return `${compact.slice(0, 53)}…`;
+  } catch (_error) {
+    return "Selected link";
+  }
+}
+
 function composeDriveAgentMessage({ url, question }) {
   const q = String(question || "").trim();
   const u = String(url || "").trim();
@@ -64,43 +107,6 @@ function messageAlreadyHasDriveContext(message) {
     return true;
   }
   return DRIVE_FILE_PATH_PATTERN.test(text) || DRIVE_OPEN_ID_PATTERN.test(text);
-}
-
-function loadDriveLinks() {
-  try {
-    const raw = window.localStorage.getItem(DRIVE_LINKS_STORAGE_KEY);
-    if (!raw) {
-      return [];
-    }
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    return parsed
-      .map((entry) => ({
-        id: String(entry?.id || "").trim(),
-        label: String(entry?.label || "").trim(),
-        url: String(entry?.url || "").trim(),
-      }))
-      .filter((entry) => entry.id && entry.label && entry.url && parseDriveFileId(entry.url));
-  } catch (_error) {
-    return [];
-  }
-}
-
-function saveDriveLinks(links) {
-  const normalized = Array.isArray(links)
-    ? links.filter((entry) => entry?.id && entry?.label && entry?.url)
-    : [];
-  window.localStorage.setItem(DRIVE_LINKS_STORAGE_KEY, JSON.stringify(normalized));
-  return normalized;
-}
-
-function createDriveLinkId() {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `drive-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 function mapDriveApiError(status, detail) {
@@ -148,30 +154,24 @@ async function fetchDriveContent(fileId) {
   };
 }
 
-function resolveDriveContextUrl({ linkInput, selectedLink }) {
-  const linkText = String(linkInput || "").trim();
-  if (linkText) {
-    const fileId = parseDriveFileId(linkText);
-    if (!fileId) {
-      return { url: null, error: "Enter a valid Google Drive link or file ID." };
-    }
-    return { url: driveCanonicalFileUrl(fileId), error: null };
+function resolveDriveContextUrl({ fileUrl }) {
+  const linkText = String(fileUrl || "").trim();
+  if (!linkText) {
+    return { url: null, error: null };
   }
-  const bookmarkUrl = String(selectedLink?.url || "").trim();
-  if (bookmarkUrl && parseDriveFileId(bookmarkUrl)) {
-    return { url: bookmarkUrl, error: null };
+  const url = normalizeWebUrlInput(linkText);
+  if (!url) {
+    return { url: null, error: "Enter a valid web URL (https://…)." };
   }
-  return { url: null, error: null };
+  return { url, error: null };
 }
 
-window.DRIVE_LINKS_STORAGE_KEY = DRIVE_LINKS_STORAGE_KEY;
 window.parseDriveFileId = parseDriveFileId;
 window.driveCanonicalFileUrl = driveCanonicalFileUrl;
+window.normalizeWebUrlInput = normalizeWebUrlInput;
+window.formatSelectedLinkTitle = formatSelectedLinkTitle;
 window.composeDriveAgentMessage = composeDriveAgentMessage;
 window.messageAlreadyHasDriveContext = messageAlreadyHasDriveContext;
-window.loadDriveLinks = loadDriveLinks;
-window.saveDriveLinks = saveDriveLinks;
-window.createDriveLinkId = createDriveLinkId;
 window.mapDriveApiError = mapDriveApiError;
 window.fetchDriveMetadata = fetchDriveMetadata;
 window.fetchDriveContent = fetchDriveContent;

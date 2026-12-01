@@ -27,7 +27,11 @@ function applyControlsVisibility() {
   document.body.classList.toggle("controls-hidden", shouldSuppressControlsChrome());
   if (getDisplayState() === "working") {
     closeKeyboardPanel();
-    closeViewSession({ reason: "working", restoreWake: false });
+    const keepDriveViewOpen =
+      typeof getActiveViewSession === "function" && getActiveViewSession() === "drive";
+    if (!keepDriveViewOpen) {
+      closeViewSession({ reason: "working", restoreWake: false });
+    }
   }
 }
 

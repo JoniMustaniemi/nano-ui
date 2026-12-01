@@ -1075,13 +1075,21 @@ def test_drive_integration() -> None:
 
     assert "home-drive-core.js" in modules
     assert "home-drive-ui.js" in modules
-    assert "DRIVE_LINKS_STORAGE_KEY" in drive_core_js
+    assert "resolveDriveContextUrl" in drive_core_js
+    assert "normalizeWebUrlInput" in drive_core_js
+    assert 'id="drive-select-file"' in html_text
     assert "parseDriveFileId" in drive_core_js
     assert "composeDriveAgentMessage" in drive_core_js
     assert "/api/drive/files/" in drive_core_js
     assert "Context file" not in drive_core_js
     assert "loadDriveView" in drive_ui_js
     assert "submitDriveQuestion" in drive_ui_js
+    assert "postDriveAgentChat" in drive_ui_js
+    assert 'nanoFetch("/api/chat"' in drive_ui_js
+    assert 'submitMessage(message, "drive")' not in drive_ui_js
+    assert 'id="drive-thread"' in html_text
+    assert 'id="drive-sources-drawer"' in html_text
+    assert 'id="drive-preview-body"' not in html_text
     assert 'drive: "Google Drive"' in view_session_js
     assert "open_drive" in tool_commands_js
     assert 'open_drive: "drive"' in tool_commands_js

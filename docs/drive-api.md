@@ -11,28 +11,28 @@ Nano Core exposes read-only Google Drive access (agent tool + optional REST). Na
 
 - **Commands → Interface → Google Drive** (supplemental `open_drive` client action).
 
-## How users ask (three paths)
+## How users ask
 
-All paths use `POST /api/chat` with `{ "message": "...", "mode": "agent" }`.
+1. Open **Choose file** and paste a web URL (any `https://` link, or a Google Drive file link / ID), then **Select file**.
+2. Type a question in the composer and send.
 
-| File context | UI | Message body |
-|--------------|-----|----------------|
-| Saved bookmark | Select a link in the list | `{canonical_url}\n\n{question}` |
-| Paste link / ID | **Link to file** field (overrides selection) | Same |
-| No file | Empty selection and empty link field | `{question}` only |
+The client calls `POST /api/chat` with `{ "message": "...", "mode": "agent" }` and body:
+
+`{canonical_url}\n\n{question}`
 
 The UI does **not** add English wrappers (`Context file`, `Question:`). Reply language follows the user’s question text (e.g. Finnish in → Finnish out), same as normal chat.
 
-## Optional preview (REST)
+## File metadata (REST)
 
 Same Bearer `API_KEY` as other `/api/*` routes (`nanoFetch`).
 
 | Method | Path | Response |
 |--------|------|----------|
-| GET | `/api/drive/files/{file_id}` | JSON `{ id, name, mime_type, size }` |
-| GET | `/api/drive/files/{file_id}/content` | `text/plain` body; headers `X-File-Name`, `X-Content-Truncated=true` when clipped |
+| GET | `/api/drive/files/{file_id}` | JSON `{ id, name, mime_type, size }` — used for the Drive view file title |
 
-Preview errors do not block **Ask Nano**; the agent may still read via `read_google_drive_file`.
+`GET /api/drive/files/{file_id}/content` remains available for debugging or other clients; the Drive UI does not show inline file preview.
+
+**Answers** appear as plain text in the Drive conversation thread (`#drive-thread`); the home headline and TTS are not used for Drive asks.
 
 ### Error hints
 
@@ -41,12 +41,9 @@ Preview errors do not block **Ask Nano**; the agent may still read via `read_goo
 | 503 | Missing/invalid Google token on Pi → run `nano-core auth-google` |
 | 404 / 403 | File missing or not shared with the Pi account |
 
-## Local bookmarks
-
-Saved links live in browser `localStorage` (`nano.driveLinks`). Nano Core has no link registry.
-
 ## Out of scope (v1)
 
 - Drive file picker / `files.list`
+- Saved link bookmarks
 - Write/edit to Drive
 - `mode: "chat"` for automatic Drive reads

@@ -388,61 +388,81 @@ placeholder="No saved timers yet."
 
 <div id="nano-panel-drive" class="view-panel nano-panel nano-panel-drive" hidden>
 
+<header class="drive-header-row">
+
+<h2 id="drive-file-title" class="drive-file-title" title="Selected Google Drive file">No file selected</h2>
+
+<button id="drive-open-sources" class="drive-sources-trigger" type="button" aria-expanded="false" aria-controls="drive-sources-drawer">
+
+<svg class="drive-sources-trigger-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="16" rx="2"/><path d="M17 4v16"/><path d="M14 12l3-2.5-3-2.5"/></svg>
+
+<span id="drive-open-sources-label" class="drive-sources-trigger-label">Choose file</span>
+
+</button>
+
+</header>
+
 <div id="drive-error" class="drive-error" hidden></div>
 
-<div class="drive-layout">
+<div class="drive-workspace">
 
-<section class="drive-bookmarks" aria-label="Saved Drive links">
+<div class="drive-stage" aria-label="Drive Q and A">
 
-<div class="drive-section-header">
+<div class="drive-thread-wrap" aria-label="Conversation">
 
-<span class="nano-panel-label">Saved links</span>
-
-<button id="drive-delete-link" class="drive-delete-link ghost" type="button" disabled>Delete</button>
+<div id="drive-thread" class="drive-thread" aria-live="polite"></div>
 
 </div>
 
-<div id="drive-link-list" class="drive-link-list" role="listbox" aria-label="Drive bookmarks"></div>
+</div>
 
-<div class="drive-add-form">
+<div class="drive-composer" role="group" aria-label="Ask about this file">
 
-<label class="drive-field-label" for="drive-add-label">Label</label>
+<textarea id="drive-question-input" class="drive-composer-input" rows="1" placeholder="Ask about this file…" aria-label="Question"></textarea>
 
-<input id="drive-add-label" class="drive-text-input" type="text" autocomplete="off" placeholder="Q3 budget" />
+<button id="drive-ask-button" class="drive-composer-send" type="button" disabled aria-label="Send question">
 
-<label class="drive-field-label" for="drive-add-url">Drive link</label>
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
 
-<input id="drive-add-url" class="drive-text-input" type="url" autocomplete="off" placeholder="https://drive.google.com/file/d/…/view" />
-
-<button id="drive-add-link" class="drive-add-link" type="button">Save link</button>
+</button>
 
 </div>
 
-</section>
+</div>
 
-<section class="drive-ask" aria-label="Ask about a Drive file">
+<div id="drive-sources-backdrop" class="drive-sources-backdrop" hidden></div>
 
-<label class="drive-field-label" for="drive-link-input">Link to file (optional)</label>
+<div id="drive-sources-drawer" class="drive-sources-drawer" role="dialog" aria-modal="true" aria-labelledby="drive-sources-dialog-title" hidden>
 
-<input id="drive-link-input" class="drive-text-input" type="text" autocomplete="off" placeholder="Paste a Drive URL or file ID (overrides selection)" />
+<header class="drive-drawer-header">
+
+<div class="drive-dialog-heading">
+
+<h3 id="drive-sources-dialog-title" class="drive-dialog-title">Select file</h3>
+
+<p class="drive-dialog-subtitle">Paste any web URL or a direct Google Drive file link.</p>
+
+</div>
+
+<button id="drive-close-sources" class="drive-close-sources" type="button" aria-label="Close">
+
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+
+<span class="sr-only">Close</span>
+
+</button>
+
+</header>
+
+<section class="drive-drawer-section drive-drawer-section--pick">
+
+<label class="drive-field-label" for="drive-link-input">Web URL</label>
+
+<input id="drive-link-input" class="drive-text-input" type="url" autocomplete="off" placeholder="https://drive.google.com/…" />
 
 <p id="drive-link-error" class="drive-link-error" hidden></p>
 
-<label class="drive-field-label" for="drive-question-input">Question</label>
-
-<textarea id="drive-question-input" class="drive-question-input" rows="4" placeholder="Type your question…"></textarea>
-
-<button id="drive-ask-button" class="drive-ask-button" type="button" disabled>Ask Nano</button>
-
-<div id="drive-preview-panel" class="drive-preview-panel" hidden>
-
-<p id="drive-preview-meta" class="drive-preview-meta"></p>
-
-<p id="drive-preview-truncated" class="drive-preview-truncated" hidden>Preview truncated on server.</p>
-
-<pre id="drive-preview-body" class="drive-preview-body"></pre>
-
-</div>
+<button id="drive-select-file" class="drive-select-file" type="button">Select file</button>
 
 </section>
 

@@ -123,6 +123,9 @@ function prepareViewSwitch(fromView) {
       closeCalendarPickerMenu();
     }
   }
+  if (fromView === "drive" && typeof closeDriveSourcesDrawer === "function") {
+    closeDriveSourcesDrawer();
+  }
 }
 
 function ensureViewSessionListening() {
