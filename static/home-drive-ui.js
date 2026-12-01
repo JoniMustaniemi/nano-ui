@@ -12,64 +12,7 @@ const DRIVE_SOURCES_TRANSITION_MS = 260;
 const DRIVE_LIBRARY_PAGE_SIZE = 50;
 
 function driveUiCopy() {
-  return typeof driveCopy === "function" ? driveCopy() : { thinking: "Thinking…" };
-}
-
-function applyDriveLocaleUi() {
-  if (typeof loadStoredDriveLocale === "function") {
-    loadStoredDriveLocale();
-  }
-  const copy = driveUiCopy();
-
-  if (driveFileTitle) {
-    driveFileTitle.title = copy.selectedFileTitle;
-    if (!driveCachedFileId) {
-      driveFileTitle.textContent = copy.noFileSelected;
-    }
-  }
-  if (driveClearCache) {
-    driveClearCache.setAttribute("aria-label", copy.clearSelection);
-  }
-  if (driveClearCacheLabel) {
-    driveClearCacheLabel.textContent = copy.clear;
-  }
-  if (driveStage) {
-    driveStage.setAttribute("aria-label", copy.stageAria);
-  }
-  if (driveThreadWrap) {
-    driveThreadWrap.setAttribute("aria-label", copy.threadAria);
-  }
-  if (driveComposer) {
-    driveComposer.setAttribute("aria-label", copy.composerAria);
-  }
-  if (driveQuestionInput) {
-    driveQuestionInput.placeholder = copy.questionPlaceholder;
-    driveQuestionInput.setAttribute("aria-label", copy.questionAria);
-  }
-  if (driveAskButton) {
-    driveAskButton.setAttribute("aria-label", copy.sendAria);
-  }
-  if (driveSourcesDialogTitle) {
-    driveSourcesDialogTitle.textContent = copy.drawerTitle;
-  }
-  if (driveDialogSubtitle) {
-    driveDialogSubtitle.textContent = copy.drawerSubtitle;
-  }
-  if (driveCloseSources) {
-    driveCloseSources.setAttribute("aria-label", copy.closeDrawer);
-  }
-  if (driveCloseSourcesLabel) {
-    driveCloseSourcesLabel.textContent = copy.closeDrawer;
-  }
-  if (driveLibraryList) {
-    driveLibraryList.setAttribute("aria-label", copy.libraryListAria);
-  }
-  if (driveLibraryMore) {
-    driveLibraryMore.textContent = copy.loadMore;
-  }
-
-  syncDriveFilePickerLabel(hasDriveCacheSelected());
-  syncDriveClearButton();
+  return typeof driveCopy === "function" ? driveCopy() : { thinking: "Thinking" };
 }
 
 function setDriveError(message) {
@@ -619,7 +562,6 @@ async function loadDriveView() {
   if (typeof getDriveCache !== "function" || typeof postDriveAsk !== "function") {
     throw new Error(driveUiCopy().uiLoadFailed);
   }
-  applyDriveLocaleUi();
   bindDriveControls();
   setDriveError("");
   setDriveLibraryStatus("");
@@ -637,6 +579,5 @@ async function loadDriveView() {
 window.loadDriveView = loadDriveView;
 window.submitDriveQuestion = submitDriveQuestion;
 window.closeDriveSourcesDrawer = closeDriveSourcesDrawer;
-window.applyDriveLocaleUi = applyDriveLocaleUi;
 window.clearDriveSelection = clearDriveSelection;
 window.syncDriveClearButton = syncDriveClearButton;

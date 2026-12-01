@@ -1090,7 +1090,6 @@ def test_drive_integration() -> None:
     assert "/api/drive/files/" in drive_core_js
     assert "Context file" not in drive_core_js
     assert "loadDriveView" in drive_ui_js
-    assert "applyDriveLocaleUi" in drive_ui_js
     assert "clearDriveSelection" in drive_ui_js
     assert "syncDriveClearButton" in drive_ui_js
     assert "submitDriveQuestion" in drive_ui_js
@@ -1114,5 +1113,4 @@ def test_drive_integration() -> None:
     assert "/api/drive/ask" in api_doc
     assert "nano-core auth-google" in api_doc
     assert "nano-core auth-google" in calendar_js
-    assert "applyDriveLocaleUi" in calendar_js
     assert "DELETE" in api_doc or "Clear" in api_doc
