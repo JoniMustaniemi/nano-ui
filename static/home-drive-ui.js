@@ -142,7 +142,24 @@ function appendDriveTurn(question) {
   assistant.className = "drive-message drive-message--assistant";
   const assistantText = document.createElement("div");
   assistantText.className = "drive-message-text drive-message-text--pending";
-  assistantText.textContent = driveUiCopy().thinking;
+
+  const thinking = document.createElement("span");
+  thinking.className = "drive-thinking";
+  thinking.setAttribute("aria-live", "polite");
+
+  const thinkingLabel = document.createElement("span");
+  thinkingLabel.className = "drive-thinking-label";
+  thinkingLabel.textContent = driveUiCopy().thinking;
+
+  const thinkingDots = document.createElement("span");
+  thinkingDots.className = "drive-thinking-dots";
+  thinkingDots.setAttribute("aria-hidden", "true");
+  for (let index = 0; index < 3; index += 1) {
+    thinkingDots.appendChild(document.createElement("span"));
+  }
+
+  thinking.append(thinkingLabel, thinkingDots);
+  assistantText.append(thinking);
   assistant.append(assistantText);
 
   turn.append(user, assistant);

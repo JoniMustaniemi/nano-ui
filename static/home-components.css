@@ -2888,7 +2888,89 @@ body.inputs-locked .bottom-bar-btn:disabled {
 }
 
 .drive-message-text--pending {
-  color: #737373;
+  color: var(--accent-soft, #9dff87);
+}
+
+.drive-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 1.7em;
+}
+
+.drive-thinking-label {
+  font: 600 0.82rem/1.2 "Cascadia Mono", "Consolas", monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-strong, #39ff14);
+  animation: drive-thinking-pulse 1.4s ease-in-out infinite;
+}
+
+.drive-thinking-dots {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 1em;
+  padding-bottom: 2px;
+}
+
+.drive-thinking-dots span {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-strong, #39ff14);
+  opacity: 0.35;
+  animation: drive-thinking-dot 1.05s ease-in-out infinite;
+}
+
+.drive-thinking-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.drive-thinking-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes drive-thinking-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes drive-thinking-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.32;
+    transform: translateY(0) scale(0.92);
+  }
+
+  40% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drive-thinking-label,
+  .drive-thinking-dots span {
+    animation: none;
+  }
+
+  .drive-thinking-dots span {
+    opacity: 0.85;
+  }
+
+  .drive-thinking-label::after {
+    content: "…";
+    letter-spacing: 0;
+  }
 }
 
 .drive-message-text--error {
