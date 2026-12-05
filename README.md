@@ -102,6 +102,21 @@ If the page loads but chat/API fails:
 - F12 → Network → **401** = wrong API key
 - F12 → Network → **CORS** = add the UI origin to the Pi `.env`, for example `CORS_ALLOWED_ORIGINS=["http://localhost:3000"]`, then run `sudo systemctl restart nano-core`
 
+## Front-end module map
+
+The home screen loads classic scripts in a fixed order from [`static/home-modules.json`](static/home-modules.json). [`static/home-entry.js`](static/home-entry.js) fetches that manifest and appends each file after the shared `nano-*` scripts from [`index.html`](index.html).
+
+| Domain | Scripts (load order within the group) |
+|--------|----------------------------------------|
+| Shell | `home-dom.js`, `home-state.js`, `home-ui-*` (essence, chrome, speech, intent, status, answer, orchestrator), `home-debug.js`, `home-bootstrap.js` |
+| Connection | `nano-api.js`, `nano-connection-overlay.js`, `nano-settings.js` (from HTML only) |
+| Voice | `home-voice-controls.js`, `home-voice-wake.js`, `home-voice-pending.js`, `home-voice-recognition.js`, `home-voice-playback.js` |
+| Timers | `home-timer-api.js` through `home-timer-flow.js`, `home-timers.js`, `home-stopwatches.js` |
+| Calendar / Drive | `home-calendar-*`, `home-meeting-reminders.js`, `home-drive-*` |
+| Commands UI | `home-tool-commands-data.js`, `home-tool-commands-render.js`, `home-tool-commands.js`, `home-ui-commands.js` |
+
+New feature code should add a `static/home-….js` file and a single entry in `home-modules.json` (do not duplicate script tags in `index.html`). [`tests/test_home.py`](tests/test_home.py) checks that every `home-*.js` file is listed in the manifest.
+
 ## Handoff docs (nano-core)
 
 Specs written from the UI side for backend work on the Pi:

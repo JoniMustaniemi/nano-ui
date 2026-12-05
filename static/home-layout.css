@@ -16,7 +16,6 @@
   --shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
   --content-max: 640px;
   --bottom-bar-h: 64px;
-  --footer-cluster-h: 0px;
   --bottom-bar-offset: max(16px, env(safe-area-inset-bottom, 0));
   --page-pad-x: clamp(16px, 4vw, 28px);
   --page-pad-top: clamp(12px, 2.5vh, 24px);
@@ -136,9 +135,7 @@ body.controls-hidden .essence-zone {
   min-height: min(52vh, 56vw);
 }
 
-body.controls-hidden .footer-cluster,
 body.controls-hidden .keyboard-panel,
-body.view-calendar-active .footer-cluster,
 body.view-calendar-active .keyboard-panel {
   display: none !important;
 }
@@ -147,7 +144,6 @@ body.keyboard-open.controls-hidden .keyboard-panel {
   display: grid !important;
 }
 
-body[data-display-state="working"] .footer-cluster,
 body[data-display-state="working"] .keyboard-panel {
   display: none !important;
 }
@@ -420,7 +416,7 @@ body.has-active-stopwatches .essence-zone {
     transform: translateY(-50%);
     width: min(10.5rem, 22vw);
     max-width: 10.5rem;
-    max-height: min(70dvh, calc(100dvh - var(--footer-cluster-h) - 48px));
+    max-height: min(70dvh, calc(100dvh - 48px));
     margin: 0;
     padding: 0 0 0 8px;
     overflow-x: hidden;
@@ -438,7 +434,7 @@ body.has-active-stopwatches .essence-zone {
     transform: translateY(-50%);
     width: min(10.5rem, 22vw);
     max-width: 10.5rem;
-    max-height: min(70dvh, calc(100dvh - var(--footer-cluster-h) - 48px));
+    max-height: min(70dvh, calc(100dvh - 48px));
     margin: 0;
     padding: 0 8px 0 0;
     overflow-x: hidden;

@@ -1,0 +1,41 @@
+function resolveListeningIntent() {
+  if (isViewSessionActive()) {
+    return "view_session";
+  }
+  if (waitingForPresence) {
+    return "presence";
+  }
+  if (waitingForFollowUp || waitingForVoiceAnswer) {
+    return "follow_up";
+  }
+  if (waitingForWakeCommand) {
+    return "wake_command";
+  }
+  if (voiceModeEnabled && !keyboardOpen) {
+    return "voice_mode";
+  }
+  return null;
+}
+
+function isListeningStateActive() {
+  const intent = resolveListeningIntent();
+  return (
+    intent === "presence" ||
+    intent === "follow_up" ||
+    intent === "view_session" ||
+    intent === "wake_command" ||
+    intent === "voice_mode"
+  );
+}
+
+function isWaitingForUserAnswer() {
+  return waitingForPresence || waitingForFollowUp || waitingForVoiceAnswer;
+}
+
+function isWaitingForAnswerActivity() {
+  return waitingForPresence || waitingForFollowUp;
+}
+
+function shouldDeferAnswerClear(options = {}) {
+  return Boolean(options.deferClearUntilSpeech || speakingActive);
+}

@@ -27,13 +27,37 @@ def _load_index_html() -> str:
     return INDEX_PATH.read_text(encoding="utf-8")
 
 
+VOICE_JS_MODULES = (
+    "home-voice-controls.js",
+    "home-voice-wake.js",
+    "home-voice-pending.js",
+    "home-voice-recognition.js",
+    "home-voice-playback.js",
+)
+
+UI_JS_MODULES = (
+    "home-ui-essence.js",
+    "home-ui-chrome.js",
+    "home-ui-speech.js",
+    "home-ui-intent.js",
+    "home-ui-status.js",
+    "home-ui-answer.js",
+    "home-ui.js",
+)
+
+TOOL_COMMANDS_JS_MODULES = (
+    "home-tool-commands-data.js",
+    "home-tool-commands-render.js",
+    "home-tool-commands.js",
+)
+
+
 def _load_voice_js() -> str:
-    parts = (
-        "home-voice-controls.js",
-        "home-voice-recognition.js",
-        "home-voice-playback.js",
-    )
-    return "\n".join((STATIC_DIR / part).read_text(encoding="utf-8") for part in parts)
+    return "\n".join((STATIC_DIR / part).read_text(encoding="utf-8") for part in VOICE_JS_MODULES)
+
+
+def _load_ui_js() -> str:
+    return "\n".join((STATIC_DIR / module).read_text(encoding="utf-8") for module in UI_JS_MODULES)
 
 
 def _load_calendar_js() -> str:
@@ -44,7 +68,9 @@ def _load_calendar_js() -> str:
 
 
 def _load_tool_commands_js() -> str:
-    return (STATIC_DIR / "home-tool-commands.js").read_text(encoding="utf-8")
+    return "\n".join(
+        (STATIC_DIR / module).read_text(encoding="utf-8") for module in TOOL_COMMANDS_JS_MODULES
+    )
 
 
 def _load_ui_commands_js() -> str:
@@ -357,7 +383,7 @@ def test_task_start_acknowledgment() -> None:
     state_js = (STATIC_DIR / "home-state.js").read_text(encoding="utf-8")
     chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
     voice_js = _load_voice_js()
-    ui_js = (STATIC_DIR / "home-ui.js").read_text(encoding="utf-8")
+    ui_js = _load_ui_js()
 
     assert "TASK_ACK_POOL" in state_js
     assert "pickTaskAck" in state_js
@@ -375,7 +401,7 @@ def test_task_start_acknowledgment() -> None:
 
 
 def test_working_state_hides_generic_progress_status() -> None:
-    ui_js = (STATIC_DIR / "home-ui.js").read_text(encoding="utf-8")
+    ui_js = _load_ui_js()
     events_js = (STATIC_DIR / "home-events.js").read_text(encoding="utf-8")
     should_show_fn = ui_js.split("function shouldShowActivityStatus()", 1)[1].split(
         "function isBaseAnswerContent", 1
@@ -485,7 +511,7 @@ def test_pending_confirmation_kinds() -> None:
 
 
 def test_confused_reply_styling() -> None:
-    ui_js = (STATIC_DIR / "home-ui.js").read_text(encoding="utf-8")
+    ui_js = _load_ui_js()
     css_text = _load_home_css()
 
     assert "isConfusedReply" in ui_js
@@ -882,7 +908,7 @@ def test_saved_timers_panel_uses_runtime_state() -> None:
 
 
 def test_voice_mode_is_ui_toggle_only() -> None:
-    ui_js = (STATIC_DIR / "home-ui.js").read_text(encoding="utf-8")
+    ui_js = _load_ui_js()
     voice_js = _load_voice_js()
     state_js = (STATIC_DIR / "home-state.js").read_text(encoding="utf-8")
     html_text = _load_index_html()
@@ -1027,7 +1053,7 @@ def test_voice_mode_toggle_integration() -> None:
     html_text = _load_index_html()
     voice_js = _load_voice_js()
     tool_commands_js = _load_tool_commands_js()
-    shell_ui_js = (STATIC_DIR / "home-ui.js").read_text(encoding="utf-8")
+    shell_ui_js = _load_ui_js()
     dom_js = (STATIC_DIR / "home-dom.js").read_text(encoding="utf-8")
     state_js = (STATIC_DIR / "home-state.js").read_text(encoding="utf-8")
     bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
@@ -1114,3 +1140,41 @@ def test_drive_integration() -> None:
     assert "nano-core auth-google" in api_doc
     assert "nano-core auth-google" in calendar_js
     assert "DELETE" in api_doc or "Clear" in api_doc
+
+
+def test_static_scripts_are_accounted_for() -> None:
+    manifest = set(HOME_JS_MODULES)
+    index_html = _load_index_html()
+    entry_js = (STATIC_DIR / "home-entry.js").read_text(encoding="utf-8")
+
+    for path in STATIC_DIR.glob("home-*.js"):
+        if path.name == "home-entry.js":
+            continue
+        assert path.name in manifest, f"{path.name} is missing from home-modules.json"
+
+    for path in STATIC_DIR.glob("nano-*.js"):
+        assert path.name in index_html or path.name in entry_js, (
+            f"{path.name} must be referenced from index.html or home-entry.js"
+        )
+
+    modules = list(HOME_JS_MODULES)
+    assert modules[0] == "home-dom.js"
+    assert modules[-1] == "home-bootstrap.js"
+    assert modules.index("home-debug.js") == modules.index("home-ui.js") + 1
+    wake_index = modules.index("home-voice-wake.js")
+    assert modules.index("home-voice-pending.js") == wake_index + 1
+    assert modules.index("home-voice-recognition.js") == wake_index + 2
+    assert modules.index("home-voice-playback.js") == wake_index + 3
+
+
+def test_split_module_manifest_helpers_match_files() -> None:
+    assert _load_ui_js()
+    assert _load_voice_js()
+    assert _load_tool_commands_js()
+    assert "renderState" in _load_ui_js()
+    assert "setAnswer" in _load_ui_js()
+    assert "flushPendingVoiceSubmit" in _load_voice_js()
+    assert "startWakeWordRecognition" in _load_voice_js()
+    assert "EXCLUDED_TOOL_COMMAND_IDS" in _load_tool_commands_js()
+    assert "renderToolCommands" in _load_tool_commands_js()
+    assert "runToolCommand" in _load_tool_commands_js()

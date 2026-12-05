@@ -220,10 +220,6 @@ function beginDurationPrompt(source = "text") {
   });
 }
 
-function beginLocalTimerDurationPrompt() {
-  beginDurationPrompt();
-}
-
 function clearTimerDurationPromptState() {
   localTimerDurationPromptActive = false;
   if (typeof clearPendingCountdownAnchor === "function") {
