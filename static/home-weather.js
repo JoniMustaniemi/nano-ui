@@ -6,6 +6,9 @@ function hideWeatherChip() {
   }
   weatherChip.textContent = "";
   weatherChip.setAttribute("hidden", "");
+  if (typeof syncStatusMetaStrip === "function") {
+    syncStatusMetaStrip();
+  }
 }
 
 function applyWeather(data) {
@@ -15,6 +18,9 @@ function applyWeather(data) {
   if (data?.display) {
     weatherChip.textContent = data.display;
     weatherChip.removeAttribute("hidden");
+  if (typeof syncStatusMetaStrip === "function") {
+    syncStatusMetaStrip();
+  }
     return;
   }
   const temperature = data?.temperature_c;
@@ -25,6 +31,9 @@ function applyWeather(data) {
   }
   weatherChip.textContent = `${Math.round(temperature)}°C · ${condition}`;
   weatherChip.removeAttribute("hidden");
+  if (typeof syncStatusMetaStrip === "function") {
+    syncStatusMetaStrip();
+  }
 }
 
 function getCurrentPosition() {

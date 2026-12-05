@@ -47,24 +47,24 @@ const ESSENCE_STATES = {
 
 const STATE_COLORS = {
   standby: {
-    primary: [0.03, 0.08, 0.12],
-    secondary: [0.1, 0.88, 0.66],
-    accent: [0.38, 0.98, 0.8],
+    primary: [0.03, 0.05, 0.1],
+    secondary: [0.18, 0.55, 0.52],
+    accent: [0.45, 0.82, 0.78],
   },
   working: {
-    primary: [0.1, 0.08, 0.05],
-    secondary: [0.95, 0.68, 0.12],
-    accent: [1.0, 0.82, 0.28],
+    primary: [0.08, 0.06, 0.03],
+    secondary: [0.88, 0.65, 0.22],
+    accent: [0.98, 0.82, 0.38],
   },
   listening: {
-    primary: [0.04, 0.1, 0.14],
-    secondary: [0.1, 0.78, 0.88],
-    accent: [0.35, 0.95, 0.92],
+    primary: [0.03, 0.07, 0.11],
+    secondary: [0.22, 0.72, 0.68],
+    accent: [0.52, 0.92, 0.86],
   },
   speaking: {
-    primary: [0.05, 0.12, 0.08],
-    secondary: [0.22, 0.88, 0.38],
-    accent: [0.55, 1.0, 0.45],
+    primary: [0.04, 0.08, 0.07],
+    secondary: [0.35, 0.72, 0.55],
+    accent: [0.58, 0.9, 0.72],
   },
   reconnecting: {
     primary: [0.08, 0.1, 0.09],
@@ -72,9 +72,9 @@ const STATE_COLORS = {
     accent: [0.42, 0.5, 0.44],
   },
   rebooting: {
-    primary: [0.12, 0.08, 0.04],
-    secondary: [0.92, 0.58, 0.14],
-    accent: [1.0, 0.78, 0.32],
+    primary: [0.09, 0.07, 0.05],
+    secondary: [0.68, 0.52, 0.32],
+    accent: [0.82, 0.66, 0.42],
   },
 };
 

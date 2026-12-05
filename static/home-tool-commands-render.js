@@ -122,10 +122,13 @@ function commandActionIconKey(command) {
   if (view === "storage") {
     return "storage";
   }
-  if (view === "commands") {
+  if (view === "actions" || view === "commands" || (view && String(view).startsWith("category-"))) {
     return "terminal";
   }
   const id = String(command?.id || "").toLowerCase();
+  if (id === "analyze_system" || id === "check_health") {
+    return "system";
+  }
   if (id.includes("meeting") || id.includes("calendar")) {
     return "meetings";
   }
@@ -196,7 +199,7 @@ function commandActionDescription(command) {
 }
 
 function commandCategorySectionId(category) {
-  const slug = String(category || "other")
+  const slug = String(category || "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
@@ -207,46 +210,133 @@ function isSystemCommandCategory(category) {
   return String(category || "").trim().toLowerCase() === "system";
 }
 
-let currentCommandsSection = "connection";
+function isHiddenToolCategoryView(category) {
+  return HIDDEN_TOOL_CATEGORY_VIEW_NAMES.has(String(category || "").trim().toLowerCase());
+}
 
-function applyCommandsSectionVisual(sectionId) {
-  const page = document.querySelector(".commands-page");
-  if (!page || !sectionId) {
+function registerToolCategoryView(sectionId, category) {
+  if (typeof registerDynamicToolCategoryView !== "function") {
     return;
   }
-  for (const button of page.querySelectorAll(".commands-rail-btn")) {
-    const active = button.dataset.commandsSection === sectionId;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-current", active ? "true" : "false");
+  const meta = commandSectionMeta(category);
+  registerDynamicToolCategoryView(sectionId, category, meta.subtitle);
+}
+
+function getToolCategoryPanelBody(sectionId) {
+  const panel = document.getElementById(`view-panel-${sectionId}`);
+  if (!panel) {
+    return null;
   }
-  for (const panel of page.querySelectorAll(".commands-stage-panel")) {
-    const active = panel.dataset.commandsSection === sectionId;
-    panel.classList.toggle("is-active", active);
-    panel.hidden = !active;
+  return panel.querySelector(`[data-tool-category-panel="${sectionId}"]`);
+}
+
+function createConsoleCategoryHero(iconKey) {
+  const hero = document.createElement("div");
+  hero.className = "console-app__hero";
+  hero.setAttribute("aria-hidden", "true");
+  const iconMarkup = COMMANDS_RAIL_ICON_SVGS[iconKey] || COMMANDS_RAIL_ICON_SVGS.terminal;
+  hero.innerHTML = `
+<div class="console-app__glow"></div>
+<div class="console-app__glyph-ring">
+<span class="console-app__ring"></span>
+<span class="console-app__ring console-app__ring--b"></span>
+<span class="console-app__ring console-app__ring--c"></span>
+<span class="console-app__glyph">${iconMarkup}</span>
+</div>`;
+  return hero;
+}
+
+function ensureToolCategoryViewPanel(sectionId, category) {
+  let panel = document.getElementById(`view-panel-${sectionId}`);
+  if (panel) {
+    return panel;
   }
+  if (!toolCategoryPanelHost) {
+    return null;
+  }
+  const meta = commandSectionMeta(category);
+  panel = document.createElement("div");
+  panel.id = `view-panel-${sectionId}`;
+  panel.className = "view-panel console-app console-app--category";
+  panel.hidden = true;
+
+  const scene = document.createElement("section");
+  scene.className = "console-app__scene";
+  scene.setAttribute("aria-label", `${category} actions`);
+  scene.append(createConsoleCategoryHero(meta.icon));
+
+  const deck = document.createElement("div");
+  deck.className = "console-app__deck";
+  deck.dataset.toolCategoryDeck = sectionId;
+
+  const surfaces = document.createElement("div");
+  surfaces.className = "console-app__surfaces";
+  surfaces.dataset.toolCategoryPanel = sectionId;
+  deck.append(surfaces);
+  scene.append(deck);
+  panel.append(scene);
+  toolCategoryPanelHost.append(panel);
+  registerToolCategoryView(sectionId, category);
+  return panel;
 }
 
 function setCommandsSection(sectionId) {
-  if (!sectionId || sectionId === currentCommandsSection) {
+  if (!sectionId) {
     return;
   }
-  currentCommandsSection = sectionId;
-  applyCommandsSectionVisual(sectionId);
+  if (sectionId.startsWith("category-") && typeof openViewSession === "function") {
+    void openViewSession(sectionId, { source: "ui" });
+  }
 }
 
 function initCommandsRail() {
-  const rail = document.getElementById("commands-rail");
-  if (!rail || rail.dataset.bound === "true") {
+  renderSystemPinnedActions();
+}
+
+function createCommandActionButton(command) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "command-button commands-action-card";
+  button.dataset.commandId = command.id || "";
+  button.dataset.clientAction = command.client_action || "";
+  button.dataset.commandMessage = command.message || "";
+
+  button.append(createCommandIconElement(commandActionIconKey(command)));
+
+  const copy = document.createElement("span");
+  copy.className = "commands-action-card__copy";
+  const label = document.createElement("span");
+  label.className = "command-button-label";
+  label.textContent = command.label;
+  copy.append(label);
+  const description = document.createElement("span");
+  description.className = "command-button-description";
+  description.textContent = commandActionDescription(command);
+  copy.append(description);
+  button.append(copy);
+
+  const chevron = document.createElement("span");
+  chevron.className = "commands-action-card__chevron";
+  chevron.setAttribute("aria-hidden", "true");
+  chevron.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 6l6 6-6 6"/></svg>';
+  button.append(chevron);
+
+  button.addEventListener("click", () => {
+    void runToolCommand(command);
+  });
+  return button;
+}
+
+function renderSystemPinnedActions() {
+  const grid = document.getElementById("commands-system-pinned-grid");
+  if (!grid || !Array.isArray(SYSTEM_PINNED_UI_ACTIONS) || SYSTEM_PINNED_UI_ACTIONS.length === 0) {
     return;
   }
-  rail.dataset.bound = "true";
-  rail.addEventListener("click", (event) => {
-    const button = event.target.closest(".commands-rail-btn");
-    if (!button) {
-      return;
-    }
-    setCommandsSection(button.dataset.commandsSection || "");
-  });
+  grid.replaceChildren();
+  for (const command of SYSTEM_PINNED_UI_ACTIONS) {
+    grid.append(createCommandActionButton(command));
+  }
 }
 
 function clearCommandActionCards(grid) {
@@ -258,126 +348,70 @@ function clearCommandActionCards(grid) {
   }
 }
 
-function appendCommandsRailButton(sectionId, label, iconKey) {
-  if (!commandsRailCategories) {
-    return;
-  }
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "commands-rail-btn";
-  button.dataset.commandsSection = sectionId;
-  button.setAttribute("aria-label", label);
-  button.title = label;
-  button.innerHTML = COMMANDS_RAIL_ICON_SVGS[iconKey] || COMMANDS_RAIL_ICON_SVGS.terminal;
-  commandsRailCategories.append(button);
-}
-
 function renderToolCommands(commands) {
-  if (!commandsList) {
-    return;
-  }
+  renderSystemPinnedActions();
   if (!Array.isArray(commands) || commands.length === 0) {
     showCommandsEmptyState("No quick actions are available.");
     return;
   }
   toolCommands = commands;
-  commandsList.replaceChildren();
-  if (commandsRailCategories) {
-    commandsRailCategories.replaceChildren();
+  for (const body of document.querySelectorAll("[data-tool-category-panel]")) {
+    if (body.dataset.toolCategoryPanel === "category-system") {
+      continue;
+    }
+    body.replaceChildren();
   }
+  clearCommandActionCards(document.getElementById("commands-system-action-grid"));
+
   for (const [category, items] of groupCommands(commands)) {
+    if (isHiddenToolCategoryView(category)) {
+      continue;
+    }
     const meta = commandSectionMeta(category);
     const sectionId = commandCategorySectionId(category);
-    appendCommandsRailButton(sectionId, category, meta.icon);
+    ensureToolCategoryViewPanel(sectionId, category);
 
     const useSystemPanel = isSystemCommandCategory(category);
-    let section;
     let grid;
     if (useSystemPanel) {
-      section = document.getElementById("commands-panel-system");
       grid = document.getElementById("commands-system-action-grid");
-      if (!section || !grid) {
+      if (!grid) {
         continue;
       }
-      clearCommandActionCards(grid);
-      section.hidden = true;
-      section.classList.remove("is-active");
     } else {
-      section = document.createElement("section");
-      section.className = "commands-stage-panel commands-stage-panel--category";
-      section.dataset.commandsSection = sectionId;
-      section.hidden = true;
-
-      const header = document.createElement("header");
-      header.className = "commands-stage-header";
-      const heading = document.createElement("div");
-      heading.className = "commands-stage-heading";
-      const title = document.createElement("h3");
-      title.className = "commands-stage-title";
-      title.textContent = category;
-      const subtitle = document.createElement("p");
-      subtitle.className = "commands-stage-subtitle";
-      subtitle.textContent = meta.subtitle;
-      heading.append(title, subtitle);
-      header.append(heading);
-      section.append(header);
-
       grid = document.createElement("div");
       grid.className = "commands-action-grid";
     }
 
     for (const command of items) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "command-button commands-action-card";
-      button.dataset.commandId = command.id || "";
-      button.dataset.clientAction = command.client_action || "";
-      button.dataset.commandMessage = command.message;
-
-      button.append(createCommandIconElement(commandActionIconKey(command)));
-
-      const copy = document.createElement("span");
-      copy.className = "commands-action-card__copy";
-      const label = document.createElement("span");
-      label.className = "command-button-label";
-      label.textContent = command.label;
-      copy.append(label);
-      const description = document.createElement("span");
-      description.className = "command-button-description";
-      description.textContent = commandActionDescription(command);
-      copy.append(description);
-      button.append(copy);
-
-      const chevron = document.createElement("span");
-      chevron.className = "commands-action-card__chevron";
-      chevron.setAttribute("aria-hidden", "true");
-      chevron.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 6l6 6-6 6"/></svg>';
-      button.append(chevron);
-
-      button.addEventListener("click", () => {
-        void runToolCommand(command);
-      });
-      grid.append(button);
+      grid.append(createCommandActionButton(command));
     }
 
     if (!useSystemPanel) {
-      section.append(grid);
-      commandsList.append(section);
+      const body = getToolCategoryPanelBody(sectionId);
+      if (!body) {
+        continue;
+      }
+      body.append(grid);
     }
   }
 }
 
 function showCommandsEmptyState(message) {
-  if (!commandsList) {
-    return;
-  }
   toolCommands = [];
-  commandsList.replaceChildren();
   const note = document.createElement("p");
   note.className = "commands-empty";
   note.textContent = message || "Could not load quick actions.";
-  commandsList.append(note);
+  const body = getToolCategoryPanelBody("category-system");
+  if (!body) {
+    return;
+  }
+  const existing = body.querySelector(".commands-empty");
+  if (existing) {
+    existing.textContent = note.textContent;
+    return;
+  }
+  body.append(note);
 }
 
 async function loadAndRenderToolCommands() {
@@ -385,6 +419,17 @@ async function loadAndRenderToolCommands() {
     const commands = await loadToolCommands();
     renderToolCommands(commands);
   } catch (error) {
+    renderSystemPinnedActions();
     showCommandsEmptyState(error.message || "Could not load quick actions.");
   }
+}
+
+async function ensureToolCommandsRendered() {
+  if (Array.isArray(toolCommands) && toolCommands.length > 0) {
+    return;
+  }
+  if (document.querySelector(".settings-app-body .command-button")) {
+    return;
+  }
+  await loadAndRenderToolCommands();
 }

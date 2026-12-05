@@ -21,6 +21,9 @@ function applySystemMetrics(system) {
     cpuTempChip.textContent = "";
     cpuTempChip.classList.remove("cpu-temp-chip--warm", "cpu-temp-chip--hot", "cpu-temp-chip--throttled");
     cpuTempChip.setAttribute("hidden", "");
+    if (typeof syncStatusMetaStrip === "function") {
+      syncStatusMetaStrip();
+    }
     return;
   }
   cpuTempChip.textContent = formatCpuTemp(temp);
@@ -35,6 +38,9 @@ function applySystemMetrics(system) {
     cpuTempChip.classList.add("cpu-temp-chip--throttled");
   }
   cpuTempChip.removeAttribute("hidden");
+  if (typeof syncStatusMetaStrip === "function") {
+    syncStatusMetaStrip();
+  }
 }
 
 async function syncSystemMetrics() {

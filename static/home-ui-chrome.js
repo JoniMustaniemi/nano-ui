@@ -46,3 +46,19 @@ function closeKeyboardPanel() {
   document.body.classList.remove("keyboard-open");
   keyboardPanel.hidden = true;
 }
+
+function syncStatusMetaStrip() {
+  if (!statusMetaStrip) {
+    return;
+  }
+  const items = statusMetaStrip.querySelectorAll(".status-meta-line");
+  let anyVisible = false;
+  for (const item of items) {
+    const visible = !item.hidden && (item.id === "clock-chip" || item.textContent.trim());
+    if (visible) {
+      anyVisible = true;
+      break;
+    }
+  }
+  statusMetaStrip.hidden = !anyVisible;
+}

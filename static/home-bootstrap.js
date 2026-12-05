@@ -21,12 +21,15 @@ commandsToggle.addEventListener("click", () => {
   if (getDisplayState() === "working") {
     return;
   }
-  if (isViewSessionActive() && activeView === "commands") {
+  if (isViewSessionActive()) {
     closeViewSession({ reason: "ui" });
     return;
   }
-  void openViewSession("commands", { source: "ui" });
+  void openHubSession({ source: "ui" });
 });
+if (typeof initHubPanel === "function") {
+  initHubPanel();
+}
 if (viewModalClose) {
   viewModalClose.addEventListener("click", () => closeViewSession({ reason: "ui" }));
 }
@@ -92,6 +95,9 @@ function updateClockChip() {
 
 function startClockChip() {
   updateClockChip();
+  if (typeof syncStatusMetaStrip === "function") {
+    syncStatusMetaStrip();
+  }
   window.setInterval(updateClockChip, 1000);
 }
 
@@ -108,8 +114,20 @@ async function loadNanoVersionFromBackend() {
     const data = await response.json();
     const version = String(data?.version || "").trim();
     nanoVersion.textContent = version ? `v${version}` : "";
+    if (typeof isDebugModeEnabled === "function" && isDebugModeEnabled() && version) {
+      nanoVersion.removeAttribute("hidden");
+    } else {
+      nanoVersion.setAttribute("hidden", "");
+    }
+    if (typeof syncStatusMetaStrip === "function") {
+      syncStatusMetaStrip();
+    }
+    if (typeof syncDebugVersionFromChip === "function") {
+      syncDebugVersionFromChip();
+    }
   } catch {
     nanoVersion.textContent = "";
+    nanoVersion.setAttribute("hidden", "");
   }
 }
 

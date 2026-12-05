@@ -121,6 +121,16 @@ function syncVoiceModeToggleUi() {
   voiceModeToggle.checked = voiceModeEnabled;
   voiceModeToggle.setAttribute("aria-checked", voiceModeEnabled ? "true" : "false");
   voiceModeToggle.disabled = !supported;
+  syncVoiceAppPresentation();
+}
+
+function syncVoiceAppPresentation() {
+  const panel = document.getElementById("view-panel-voice");
+  if (!panel) {
+    return;
+  }
+  panel.dataset.voiceActive = voiceModeEnabled ? "true" : "false";
+  panel.dataset.voiceSupported = isVoiceRecognitionSupported() ? "true" : "false";
 }
 
 function setVoiceSupportNotice(text) {

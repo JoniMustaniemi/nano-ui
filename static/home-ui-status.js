@@ -145,8 +145,24 @@ function revealStatusRolling(content, onComplete) {
   step();
 }
 
+function activityStatusDuplicatesAnswer(headline) {
+  if (!hasVisibleAnswerContent() || !headline) {
+    return false;
+  }
+  const answer = (answerOutput?.textContent || "").trim();
+  const status = headline.trim();
+  if (!answer || !status) {
+    return false;
+  }
+  return answer === status || answer.includes(status) || status.includes(answer);
+}
+
 function shouldShowActivityStatus() {
   if (getDisplayState() === "working") {
+    return false;
+  }
+  const headline = resolveActivityHeadline();
+  if (activityStatusDuplicatesAnswer(headline)) {
     return false;
   }
   if (isWaitingForAnswerActivity()) {

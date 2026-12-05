@@ -18,15 +18,31 @@ function setConnectionStatusPresentation(state, label, detail = "") {
   if (connectionStatusCard) {
     connectionStatusCard.dataset.state = state;
   }
+  if (menuConnectionIndicator) {
+    const showIndicator = state === "offline" || state === "error";
+    menuConnectionIndicator.hidden = !showIndicator;
+  }
   if (connectionStatusBadge) {
     connectionStatusBadge.textContent = label;
   }
+  const message = (detail || "").trim();
+  const connectionAppLead = document.getElementById("connection-app-lead");
+  if (connectionAppLead) {
+    connectionAppLead.textContent = message ? `${label} — ${message}` : label;
+  }
   if (!connectionStatus) {
+    if (typeof syncDebugConnectionStatus === "function") {
+      const healthLabel = message ? `${label} — ${message}` : label;
+      syncDebugConnectionStatus(state, healthLabel);
+    }
     return;
   }
-  const message = (detail || "").trim();
   connectionStatus.textContent = message;
   connectionStatus.hidden = !message;
+  if (typeof syncDebugConnectionStatus === "function") {
+    const healthLabel = message ? `${label} — ${message}` : label;
+    syncDebugConnectionStatus(state, healthLabel);
+  }
 }
 
 async function refreshConnectionStatusBadge() {
@@ -268,13 +284,11 @@ function startConnectionPoll() {
 
 async function openConnectionSettings() {
   if (typeof openViewSession === "function") {
-    await openViewSession("commands", { source: "ui" });
+    await openViewSession("connection", { source: "ui" });
+    return;
   }
   if (typeof initConnectionSettings === "function") {
     initConnectionSettings();
-  }
-  if (typeof setCommandsSection === "function") {
-    setCommandsSection("connection");
   }
 }
 

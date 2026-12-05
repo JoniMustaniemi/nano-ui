@@ -13,8 +13,12 @@
 <link rel="icon" href="./static/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="./static/favicon.svg" />
 
-<link rel="stylesheet" href="./static/home.css?v=active-timers-16" />
-<link rel="stylesheet" href="./static/nano-connection-overlay.css?v=3" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600&display=swap" rel="stylesheet" />
+
+<link rel="stylesheet" href="./static/home.css?v=shell-cool-5" />
+<link rel="stylesheet" href="./static/nano-connection-overlay.css?v=refined-dark-10" />
 <link rel="stylesheet" href="./static/nano-settings.css?v=2" />
 
 <script src="./config.js"></script>
@@ -43,12 +47,14 @@ class="commands-toggle-top bottom-bar-btn"
 type="button"
 aria-expanded="false"
 aria-controls="view-modal-panel"
+aria-label="Menu"
 >
-<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"></path>
-<circle cx="4" cy="14" r="2"></circle>
-<circle cx="12" cy="12" r="2"></circle>
-<circle cx="20" cy="16" r="2"></circle>
+<span id="menu-connection-indicator" class="menu-connection-indicator" hidden aria-hidden="true"></span>
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="3" y="3" width="8" height="8" rx="1.75"/>
+<rect x="13" y="3" width="8" height="8" rx="1.75"/>
+<rect x="3" y="13" width="8" height="8" rx="1.75"/>
+<rect x="13" y="13" width="8" height="8" rx="1.75"/>
 </svg>
 <span class="sr-only">Commands</span>
 </button>
@@ -87,34 +93,56 @@ aria-controls="view-modal-panel"
 <div id="meeting-recap-modals" class="meeting-recap-modals" hidden aria-live="polite"></div>
 
 <div id="nano-debug-panel" class="nano-debug-panel" hidden aria-live="polite">
+<header class="nano-debug-header">
+<span class="nano-debug-header__pulse" aria-hidden="true"></span>
 <p class="nano-debug-title">Debug</p>
+<span id="debug-core-version" class="nano-debug-header__version" data-debug-field="core-version" aria-label="Nano Core version">—</span>
+<span class="nano-debug-header__tag">Client telemetry · server log in Brains</span>
+</header>
 
-<section class="nano-debug-section" aria-label="Nano state">
-<h3 class="nano-debug-section-title">Nano state</h3>
+<div class="nano-debug-body">
+<section class="nano-debug-section" aria-label="Session">
+<h3 class="nano-debug-section-title">Session</h3>
 <dl class="nano-debug-fields">
-<div class="nano-debug-field"><dt>Display</dt><dd data-debug-field="state-display">—</dd></div>
-<div class="nano-debug-field"><dt>Activity</dt><dd data-debug-field="activity-state">—</dd></div>
+<div class="nano-debug-field"><dt title="What the main UI chrome shows">Display</dt><dd data-debug-field="state-display">—</dd></div>
+<div class="nano-debug-field"><dt title="Nano Core activity snapshot">Server state</dt><dd data-debug-field="activity-state">—</dd></div>
 <div class="nano-debug-field"><dt>Headline</dt><dd data-debug-field="activity-headline">—</dd></div>
+<div class="nano-debug-field"><dt>Detail</dt><dd data-debug-field="activity-detail">—</dd></div>
+<div class="nano-debug-field"><dt title="resolveListeningIntent()">Listening as</dt><dd data-debug-field="listening-intent">—</dd></div>
 <div class="nano-debug-field"><dt>View</dt><dd data-debug-field="view-session">—</dd></div>
 <div class="nano-debug-field"><dt>Request</dt><dd data-debug-field="request-in-flight">—</dd></div>
 <div class="nano-debug-field"><dt>Speaking</dt><dd data-debug-field="speaking">—</dd></div>
+<div class="nano-debug-field"><dt title="Answer / confirmation / timer prompt">Waiting for</dt><dd data-debug-field="pending-prompt">—</dd></div>
 </dl>
 </section>
 
-<section class="nano-debug-section" aria-label="Voice">
-<h3 class="nano-debug-section-title">Voice</h3>
+<section class="nano-debug-section" aria-label="Connection">
+<h3 class="nano-debug-section-title">Connection</h3>
 <dl class="nano-debug-fields">
+<div class="nano-debug-field"><dt>API</dt><dd data-debug-field="api-target">—</dd></div>
+<div class="nano-debug-field"><dt>Health</dt><dd data-debug-field="connection-health">—</dd></div>
+<div class="nano-debug-field"><dt>Reconnect</dt><dd data-debug-field="reconnect-mode">—</dd></div>
+<div class="nano-debug-field"><dt>Events (SSE)</dt><dd data-debug-field="events-sse">—</dd></div>
+<div class="nano-debug-field"><dt>Last event id</dt><dd data-debug-field="events-cursor">—</dd></div>
+</dl>
+</section>
+
+<section class="nano-debug-section nano-debug-section--voice" aria-label="Voice">
+<h3 class="nano-debug-section-title">Voice</h3>
+<dl class="nano-debug-fields nano-debug-fields--transcripts">
 <div class="nano-debug-field"><dt>Mode</dt><dd data-debug-field="voice-mode">—</dd></div>
 <div class="nano-debug-field"><dt>Microphone</dt><dd data-debug-field="microphone">—</dd></div>
-<div class="nano-debug-field"><dt>Wake armed</dt><dd data-debug-field="wake-armed">—</dd></div>
-<div class="nano-debug-field"><dt>Follow-up</dt><dd data-debug-field="follow-up">—</dd></div>
-<div class="nano-debug-field"><dt>Presence</dt><dd data-debug-field="presence">—</dd></div>
+<div class="nano-debug-field"><dt title="Browser speech recognition">Recognition</dt><dd data-debug-field="recognition">—</dd></div>
+<div class="nano-debug-field"><dt title="Pi TTS from /api/voice/status">Server TTS</dt><dd data-debug-field="voice-server">—</dd></div>
+<div class="nano-debug-field"><dt title="Post wake-word command window">Wake window</dt><dd data-debug-field="wake-window">—</dd></div>
+<div class="nano-debug-field"><dt>Last error</dt><dd data-debug-field="voice-error">—</dd></div>
 <div class="nano-debug-field"><dt>Live</dt><dd class="nano-debug-value--live" data-debug-field="voice-live">—</dd></div>
 <div class="nano-debug-field"><dt>Final</dt><dd class="nano-debug-value--final" data-debug-field="voice-final">—</dd></div>
 <div class="nano-debug-field"><dt>Buffer</dt><dd class="nano-debug-value--buffer" data-debug-field="voice-buffer">—</dd></div>
 <div class="nano-debug-field"><dt>Submitted</dt><dd class="nano-debug-value--submitted" data-debug-field="voice-submitted">—</dd></div>
 </dl>
 </section>
+</div>
 
 </div>
 
@@ -200,57 +228,176 @@ aria-labelledby="view-modal-title"
 
 <div class="view-modal-body">
 
-<div id="nano-panel-brains" class="view-panel nano-panel" hidden>
+<div id="view-panel-hub" class="view-panel hub-panel" hidden>
+
+<div class="hub-panel-inner">
+
+<p id="hub-views-heading" class="sr-only">Views</p>
+<p id="hub-settings-heading" class="sr-only">Settings</p>
+
+<div class="hub-apps-stage">
+<button type="button" class="hub-panel-dismiss" aria-label="Close apps">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+</button>
+<div class="hub-apps-grid" role="list" aria-label="Apps">
+<button type="button" class="hub-app-tile" role="listitem" data-hub-target="brains">
+<span class="hub-app-icon hub-app-icon--brains" aria-hidden="true"><span class="hub-app-ring">
+<span class="hub-app-ring__glow" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--a" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--b" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--c" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--d" aria-hidden="true"></span>
+<span class="hub-app-ring__core" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9.5 4A5.5 5.5 0 0 0 4 9.5c0 1.2.38 2.31 1.03 3.22L4 20l7.28-1.03A5.5 5.5 0 1 0 9.5 4z"/><path d="M14 8.5c2.5.6 4.5 2.8 4.5 5.5a5.5 5.5 0 0 1-5.5 5.5c-.9 0-1.75-.22-2.5-.6L7 20l1.05-3.45A5.48 5.48 0 0 1 6 14c0-2.9 2.2-5.2 5-5.5"/></svg></span>
+</span></span>
+<span class="hub-app-name">Brains</span>
+</button>
+<button type="button" class="hub-app-tile" role="listitem" data-hub-target="storage">
+<span class="hub-app-icon hub-app-icon--storage" aria-hidden="true"><span class="hub-app-ring">
+<span class="hub-app-ring__glow" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--a" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--b" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--c" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--d" aria-hidden="true"></span>
+<span class="hub-app-ring__core" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg></span>
+</span></span>
+<span class="hub-app-name">Vault</span>
+</button>
+<button type="button" class="hub-app-tile" role="listitem" data-hub-target="calendar">
+<span class="hub-app-icon hub-app-icon--calendar" aria-hidden="true"><span class="hub-app-ring">
+<span class="hub-app-ring__glow" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--a" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--b" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--c" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--d" aria-hidden="true"></span>
+<span class="hub-app-ring__core" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3v3M16 3v3M4 9h16"/><rect x="4" y="6" width="16" height="14" rx="2"/></svg></span>
+</span></span>
+<span class="hub-app-name">Calendar</span>
+</button>
+<button type="button" class="hub-app-tile" role="listitem" data-hub-target="drive">
+<span class="hub-app-icon hub-app-icon--drive" aria-hidden="true"><span class="hub-app-ring">
+<span class="hub-app-ring__glow" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--a" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--b" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--c" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--d" aria-hidden="true"></span>
+<span class="hub-app-ring__core" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 4h5l3 3v13H7l-3-3V4z"/><path d="M14 4v4h4"/></svg></span>
+</span></span>
+<span class="hub-app-name">Drive</span>
+</button>
+<button type="button" class="hub-app-tile" role="listitem" data-hub-target="connection">
+<span class="hub-app-icon hub-app-icon--connection" aria-hidden="true"><span class="hub-app-ring">
+<span class="hub-app-ring__glow" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--a" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--b" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--c" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--d" aria-hidden="true"></span>
+<span class="hub-app-ring__core" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="7" rx="1.5"/><path d="M7 11v7M17 11v7M5 18h14"/></svg></span>
+</span></span>
+<span class="hub-app-name">Connection</span>
+</button>
+<button type="button" class="hub-app-tile" role="listitem" data-hub-target="voice">
+<span class="hub-app-icon hub-app-icon--voice" aria-hidden="true"><span class="hub-app-ring">
+<span class="hub-app-ring__glow" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--a" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--b" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--c" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--d" aria-hidden="true"></span>
+<span class="hub-app-ring__core" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/></svg></span>
+</span></span>
+<span class="hub-app-name">Voice</span>
+</button>
+<button type="button" class="hub-app-tile" role="listitem" data-hub-target="category-timers">
+<span class="hub-app-icon hub-app-icon--timer-actions" aria-hidden="true"><span class="hub-app-ring">
+<span class="hub-app-ring__glow" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--a" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--b" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--c" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--d" aria-hidden="true"></span>
+<span class="hub-app-ring__core" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="13" r="8"/><path d="M12 9v4.5l2.5 2.5M9 3h6"/></svg></span>
+</span></span>
+<span class="hub-app-name">Quick timers</span>
+</button>
+<button type="button" class="hub-app-tile" role="listitem" data-hub-target="category-system">
+<span class="hub-app-icon hub-app-icon--system" aria-hidden="true"><span class="hub-app-ring">
+<span class="hub-app-ring__glow" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--a" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--b" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--c" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--d" aria-hidden="true"></span>
+<span class="hub-app-ring__core" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12h3l2-5 4 10 2-5h7"/></svg></span>
+</span></span>
+<span class="hub-app-name">System</span>
+</button>
+</div>
+</div>
+
+</div>
+
+</div>
+
+<div id="nano-panel-brains" class="view-panel nano-panel console-app console-app--log" hidden>
+
+<section class="console-app__scene console-app__scene--log" aria-label="Brains activity">
+
+<div class="console-app__hero console-app__hero--compact" aria-hidden="true">
+<div class="console-app__glow"></div>
+<div class="console-app__glyph-ring">
+<span class="console-app__ring"></span>
+<span class="console-app__ring console-app__ring--b"></span>
+<span class="console-app__ring console-app__ring--c"></span>
+<span class="console-app__glyph">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9.5 4A5.5 5.5 0 0 0 4 9.5c0 1.2.38 2.31 1.03 3.22L4 20l7.28-1.03A5.5 5.5 0 1 0 9.5 4z"/><path d="M14 8.5c2.5.6 4.5 2.8 4.5 5.5a5.5 5.5 0 0 1-5.5 5.5c-.9 0-1.75-.22-2.5-.6L7 20l1.05-3.45A5.48 5.48 0 0 1 6 14c0-2.9 2.2-5.2 5-5.5"/></svg>
+</span>
+</div>
+</div>
+
+<div class="console-app__deck console-app__deck--log">
 
 <div class="nano-panel-toolbar">
 
 <span class="nano-panel-label">Activity log</span>
 
-<button id="brains-clear" class="ghost panel-action" type="button">
-
-Clear
-
-</button>
+<button id="brains-clear" class="ghost panel-action" type="button">Clear</button>
 
 </div>
 
-<textarea
-
-id="activity-log"
-
-class="terminal"
-
-readonly
-
-spellcheck="false"
-
-placeholder="No internal activity yet."
-
-></textarea>
+<textarea id="activity-log" class="terminal" readonly spellcheck="false" placeholder="No internal activity yet."></textarea>
 
 </div>
 
-<div id="nano-panel-storage" class="view-panel nano-panel" hidden>
+</section>
+
+</div>
+
+<div id="nano-panel-storage" class="view-panel nano-panel console-app console-app--log" hidden>
+
+<section class="console-app__scene console-app__scene--log" aria-label="Vault">
+
+<div class="console-app__hero console-app__hero--compact" aria-hidden="true">
+<div class="console-app__glow"></div>
+<div class="console-app__glyph-ring">
+<span class="console-app__ring"></span>
+<span class="console-app__ring console-app__ring--b"></span>
+<span class="console-app__ring console-app__ring--c"></span>
+<span class="console-app__glyph">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+</span>
+</div>
+</div>
+
+<div class="console-app__deck console-app__deck--log">
 
 <div class="nano-panel-toolbar">
 
-<span class="nano-panel-label">Saved timers</span>
+<span class="nano-panel-label">Persisted state</span>
 
 </div>
 
-<textarea
+<textarea id="storage-log" class="terminal" readonly spellcheck="false" placeholder="Vault is empty."></textarea>
 
-id="storage-log"
+</div>
 
-class="terminal"
-
-readonly
-
-spellcheck="false"
-
-placeholder="No saved timers yet."
-
-></textarea>
+</section>
 
 </div>
 
@@ -414,6 +561,8 @@ placeholder="No saved timers yet."
 
 <div class="drive-stage" aria-label="Drive Q and A">
 
+<div class="drive-stage-aura" aria-hidden="true"></div>
+
 <div class="drive-thread-wrap" aria-label="Conversation">
 
 <div id="drive-thread" class="drive-thread" aria-live="polite"></div>
@@ -474,29 +623,30 @@ placeholder="No saved timers yet."
 
 </div>
 
-<div id="view-panel-commands" class="view-panel view-panel-commands" hidden>
+<div id="view-panel-connection" class="view-panel console-app console-app--connection" hidden>
 
-<div class="commands-page">
+<section class="console-app__scene" aria-label="Connection settings">
 
-<nav class="commands-rail" id="commands-rail" aria-label="Command sections">
-<button type="button" class="commands-rail-btn is-active" data-commands-section="connection" aria-label="Connection" title="Connection" aria-current="true">
-<svg class="commands-rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><path d="M7 11v7M17 11v7M5 18h14"/></svg>
-</button>
-<button type="button" class="commands-rail-btn" data-commands-section="voice" aria-label="Voice" title="Voice">
-<svg class="commands-rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/></svg>
-</button>
-<div id="commands-rail-categories" class="commands-rail-categories"></div>
-</nav>
-
-<div class="commands-stage">
-
-<section id="commands-panel-connection" class="commands-stage-panel commands-connection-settings is-active" data-commands-section="connection" aria-label="Connection settings">
-<header class="commands-stage-header">
-<div class="commands-stage-heading">
-<h3 class="commands-stage-title">Connection</h3>
-<p class="commands-stage-subtitle">Point this UI at your Nano Core API.</p>
+<div class="console-app__layout console-app__layout--connection">
+<div class="console-app__hero console-app__hero--compact" aria-hidden="true">
+<div class="console-app__glow"></div>
+<div class="console-app__glyph-ring">
+<span class="console-app__ring"></span>
+<span class="console-app__ring console-app__ring--b"></span>
+<span class="console-app__ring console-app__ring--c"></span>
+<span class="console-app__glyph">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="3" y="4" width="18" height="7" rx="1.5"/><path d="M7 11v7M17 11v7M5 18h14"/></svg>
+</span>
 </div>
-</header>
+</div>
+
+<div class="console-app__deck">
+
+<p id="connection-app-lead" class="console-app__lead sr-only" aria-live="polite">Checking…</p>
+
+<div class="console-app__surfaces">
+
+<section id="commands-panel-connection" class="commands-connection-settings" aria-label="Connection fields">
 <div class="commands-connection-fields">
 <div class="commands-connection-field">
 <label class="connection-label" for="nano-connection-url">API URL</label>
@@ -519,21 +669,49 @@ placeholder="No saved timers yet."
 </div>
 </section>
 
-<section id="commands-panel-voice" class="commands-stage-panel" data-commands-section="voice" aria-label="Voice settings" hidden>
-<header class="commands-stage-header">
-<div class="commands-stage-heading">
-<h3 class="commands-stage-title">Voice</h3>
-<p class="commands-stage-subtitle">Adjust how the assistant listens and responds.</p>
 </div>
-</header>
-<div class="commands-voice-settings">
-<div class="commands-volume-row">
+
+</div>
+
+</div>
+
+</section>
+
+</div>
+
+<div id="view-panel-voice" class="view-panel voice-app" hidden data-voice-active="false">
+
+<section id="commands-panel-voice" class="voice-app-scene" aria-label="Voice settings">
+
+<div class="voice-app-hero" aria-hidden="true">
+<div class="voice-app-hero__glow"></div>
+<div class="voice-app-orb">
+<span class="voice-app-orb__ring voice-app-orb__ring--a"></span>
+<span class="voice-app-orb__ring voice-app-orb__ring--b"></span>
+<span class="voice-app-orb__ring voice-app-orb__ring--c"></span>
+<span class="voice-app-orb__core">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/></svg>
+</span>
+</div>
+<div class="voice-app-waveform voice-wave-ribbon" data-voice-ribbon aria-hidden="true"></div>
+</div>
+
+<div class="voice-app-deck">
+<p id="voice-app-status" class="voice-app-status" aria-live="polite">Voice on standby.</p>
+
+<div class="voice-app-deck-controls">
+<div class="voice-app-volume-panel">
+<div class="voice-app-volume-panel__head">
+<span class="voice-app-volume-panel__label">Output volume</span>
+<span id="voice-volume-value" class="voice-app-volume-panel__value">50%</span>
+</div>
+<div class="voice-app-volume-panel__track">
 <span class="commands-volume-icon" aria-hidden="true">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
 </span>
 <input
 id="voice-volume"
-class="voice-volume"
+class="voice-volume voice-app-volume"
 type="range"
 min="0"
 max="100"
@@ -541,34 +719,80 @@ step="1"
 value="50"
 aria-label="Voice volume"
 />
-<span id="voice-volume-value" class="voice-volume-value">50%</span>
+<span class="commands-volume-icon commands-volume-icon--loud" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+</span>
 </div>
-<div class="commands-action-grid commands-voice-settings-grid">
-<div class="commands-setting-card">
-<span class="commands-setting-card__icon" aria-hidden="true">
+</div>
+
+<label class="voice-app-mode" for="voice-mode-toggle">
+<span class="voice-app-mode__icon" aria-hidden="true">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 10v4"/><path d="M8 6v12"/><path d="M12 4v16"/><path d="M16 8v8"/><path d="M20 10v4"/></svg>
 </span>
-<div class="commands-setting-card__copy">
-<span class="commands-setting-card__label">Voice mode</span>
-<p class="commands-setting-card__hint">Hands-free wake word and spoken commands.</p>
-</div>
-<label class="commands-switch" for="voice-mode-toggle">
-<input id="voice-mode-toggle" class="commands-switch__input" type="checkbox" role="switch" aria-label="Voice mode" />
-<span class="commands-switch__track" aria-hidden="true"><span class="commands-switch__thumb"></span></span>
+<span class="voice-app-mode__copy">
+<span class="voice-app-mode__title">Voice mode</span>
+<span class="voice-app-mode__hint">Wake word listening and spoken commands</span>
+</span>
+<span class="voice-app-mode__switch">
+<input id="voice-mode-toggle" class="voice-app-mode__switch-input" type="checkbox" role="switch" aria-label="Voice mode" />
+<span class="voice-app-mode__switch-track" aria-hidden="true"><span class="voice-app-mode__switch-thumb"></span></span>
+</span>
 </label>
 </div>
+
+<p id="voice-support-notice" class="voice-support-notice voice-app-notice" hidden></p>
 </div>
-<p id="voice-support-notice" class="voice-support-notice" hidden></p>
-</div>
+
 </section>
 
-<section id="commands-panel-system" class="commands-stage-panel commands-stage-panel--category" data-commands-section="category-system" aria-label="System settings" hidden>
-<header class="commands-stage-header">
-<div class="commands-stage-heading">
-<h3 class="commands-stage-title">System</h3>
-<p class="commands-stage-subtitle">Diagnostics and assistant controls.</p>
 </div>
-</header>
+
+<div id="view-panel-category-timers" class="view-panel console-app console-app--category console-app--timers" hidden>
+
+<section class="console-app__scene" aria-label="Timer actions">
+
+<div class="console-app__layout console-app__layout--timers">
+<div class="console-app__hero console-app__hero--compact" aria-hidden="true">
+<div class="console-app__glow"></div>
+<div class="console-app__glyph-ring">
+<span class="console-app__ring"></span>
+<span class="console-app__ring console-app__ring--b"></span>
+<span class="console-app__ring console-app__ring--c"></span>
+<span class="console-app__glyph">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l2.75 2.75"/></svg>
+</span>
+</div>
+</div>
+
+<div class="console-app__deck" data-tool-category-deck="category-timers">
+<div class="console-app__surfaces" data-tool-category-panel="category-timers"></div>
+</div>
+</div>
+
+</section>
+
+</div>
+
+<div id="view-panel-category-system" class="view-panel console-app console-app--category console-app--system" hidden>
+
+<section class="console-app__scene" aria-label="System actions">
+
+<div class="console-app__layout console-app__layout--system">
+<div class="console-app__hero console-app__hero--compact" aria-hidden="true">
+<div class="console-app__glow"></div>
+<div class="console-app__glyph-ring">
+<span class="console-app__ring"></span>
+<span class="console-app__ring console-app__ring--b"></span>
+<span class="console-app__ring console-app__ring--c"></span>
+<span class="console-app__glyph">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M4 12h3l2-5 4 10 2-5h7"/></svg>
+</span>
+</div>
+</div>
+
+<div class="console-app__deck" data-tool-category-deck="category-system">
+<div class="console-app__surfaces" data-tool-category-panel="category-system">
+<div id="commands-system-pinned-grid" class="commands-action-grid" data-system-pinned-grid></div>
 <div id="commands-system-action-grid" class="commands-action-grid">
 <div class="commands-setting-card">
 <span class="commands-setting-card__icon" aria-hidden="true">
@@ -576,7 +800,7 @@ aria-label="Voice volume"
 </span>
 <div class="commands-setting-card__copy">
 <span class="commands-setting-card__label">Debug mode</span>
-<p class="commands-setting-card__hint">Show live state and voice capture on the home screen.</p>
+<p class="commands-setting-card__hint">Live state and voice capture on the home screen.</p>
 </div>
 <label class="commands-switch" for="debug-mode-toggle">
 <input id="debug-mode-toggle" class="commands-switch__input" type="checkbox" role="switch" aria-label="Debug mode" />
@@ -584,9 +808,15 @@ aria-label="Voice volume"
 </label>
 </div>
 </div>
+</div>
+</div>
+</div>
+
 </section>
 
-<div id="commands-category-panels" class="commands-category-panels"></div>
+</div>
+
+<div id="tool-category-panel-host" hidden aria-hidden="true"></div>
 
 </div>
 
@@ -594,19 +824,12 @@ aria-label="Voice volume"
 
 </div>
 
+<div id="status-meta-strip" class="status-meta-stack" aria-label="Status">
+<p id="weather-chip" class="weather-chip status-meta-line" hidden aria-live="polite"></p>
+<p id="cpu-temp-chip" class="cpu-temp-chip status-meta-line" hidden aria-live="polite"></p>
+<p id="clock-chip" class="clock-chip status-meta-line" aria-hidden="true"></p>
+<p id="nano-version" class="nano-version status-meta-line status-meta-line--dim" hidden aria-label="Nano version"></p>
 </div>
-
-</div>
-
-</div>
-
-<p id="weather-chip" class="weather-chip" hidden aria-live="polite"></p>
-
-<p id="cpu-temp-chip" class="cpu-temp-chip" hidden aria-live="polite"></p>
-
-<p id="clock-chip" class="clock-chip" aria-hidden="true"></p>
-
-<p id="nano-version" class="nano-version" aria-label="Nano version"></p>
 
 </main>
 

@@ -86,6 +86,45 @@ function shouldPauseWakeWordListening() {
   return false;
 }
 
+function getRecognitionPauseReason() {
+  if (!voiceModeEnabled) {
+    return "";
+  }
+  if (recognitionPaused) {
+    return "held";
+  }
+  if (typeof getActiveViewSession === "function" && getActiveViewSession() === "drive") {
+    return "drive view";
+  }
+  if (requestInFlight) {
+    return "request";
+  }
+  if (speakingActive) {
+    return "speaking";
+  }
+  if (countdownCreateInFlight) {
+    return "timer";
+  }
+  if (stopwatchCreateInFlight) {
+    return "stopwatch";
+  }
+  return "";
+}
+
+function getDebugRecognitionStatus() {
+  if (!voiceModeEnabled) {
+    return "off";
+  }
+  if (shouldPauseWakeWordListening()) {
+    const reason = getRecognitionPauseReason();
+    return reason ? `paused (${reason})` : "paused";
+  }
+  if (wakeWordRecognition) {
+    return "active";
+  }
+  return "starting";
+}
+
 function clearWakeWordRestartTimer() {
   if (wakeWordRestartTimer !== null) {
     window.clearTimeout(wakeWordRestartTimer);
@@ -160,6 +199,9 @@ function startWakeWordRecognition() {
       microphoneReady = true;
     }
     clearDebugVoiceCapture();
+    if (typeof clearDebugVoiceError === "function") {
+      clearDebugVoiceError();
+    }
     if (!isVoiceStatusOverridden()) {
       setVoiceStatus(resolveVoiceModeStatusText());
     }
@@ -196,6 +238,9 @@ function startWakeWordRecognition() {
   };
 
   recognition.onerror = (event) => {
+    if (typeof setDebugVoiceError === "function") {
+      setDebugVoiceError(event.error);
+    }
     if (event.error === "not-allowed" || event.error === "service-not-allowed") {
       reportVoiceRecognitionError(event.error);
       return;
@@ -211,6 +256,9 @@ function startWakeWordRecognition() {
   recognition.onend = () => {
     const endedRecognition = wakeWordRecognition;
     wakeWordRecognition = null;
+    if (typeof syncDebugNanoState === "function") {
+      syncDebugNanoState();
+    }
     if (
       endedRecognition &&
       isCoarsePointerDevice() &&

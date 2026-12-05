@@ -33,9 +33,9 @@ const BRAINS_SECTION_PATTERNS = [
 
 const STORAGE_SECTION_PATTERNS = [
   /^(open|show|go to)(\s+the)?\s+(stored data|storage|data)(\s+(tab|section|panel|view))?$/,
-  /\bwhat\s+(is|are)\s+in\s+(the\s+)?(storage|stored data|saved data)\b/,
-  /\b(show|see|view|open|look at|display|pull up|bring up)\b.*\b(saved data|stored data|storage|saved stuff)\b/,
-  /\b(can|could|may|would|let)\s+(i|me|we)\s+(see|view|look at|open|show|have)\b.*\b(saved data|stored data|storage|saved stuff)\b/,
+  /\bwhat\s+(is|are)\s+in\s+(the\s+)?(storage|stored data|saved data|vault)\b/,
+  /\b(show|see|view|open|look at|display|pull up|bring up)\b.*\b(saved data|stored data|storage|saved stuff|vault)\b/,
+  /\b(can|could|may|would|let)\s+(i|me|we)\s+(see|view|look at|open|show|have)\b.*\b(saved data|stored data|storage|saved stuff|vault)\b/,
   /\bcan\s+i\s+see\b.*\b(saved|stored)\s+data\b/,
   /\bwhat\s+data\s+(do\s+you\s+have|is\s+saved|have\s+you\s+saved)\b/,
   /\bwhat\s+did\s+you\s+save\b/,
@@ -261,7 +261,7 @@ function matchUiCommand(message) {
     return { type: "section", target: "storage" };
   }
   if (matchesSectionPatterns(normalized, COMMANDS_SECTION_PATTERNS)) {
-    return { type: "section", target: "commands" };
+    return { type: "section", target: "category-system" };
   }
   const recapCommand = matchCalendarRecapCommand(normalized);
   if (recapCommand) {
@@ -373,7 +373,7 @@ function uiCommandStatusMessage(command) {
   if (command.type === "section") {
     const labels = {
       brains: "Opening Brains.",
-      storage: "Opening saved timers.",
+      storage: "Opening Vault.",
       commands: "Opening commands.",
       calendar: "Opening Calendar.",
     };
