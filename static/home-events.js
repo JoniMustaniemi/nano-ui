@@ -191,6 +191,9 @@ function refreshEvents(snapshot) {
 
 function appendEvent(event) {
   trackActivityEventId(event);
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
   if (!shouldShowActivityEvent(event)) {
     return;
   }
@@ -238,6 +241,9 @@ function closeActivityEventSource() {
   }
   activityEventSource.close();
   activityEventSource = null;
+  if (typeof syncDebugActivityEventStream === "function") {
+    syncDebugActivityEventStream(false);
+  }
 }
 
 function listen(lastEventId = 0) {
@@ -249,7 +255,18 @@ function listen(lastEventId = 0) {
     applyActivityEvent(payload);
     appendEvent(payload);
   });
+  source.onopen = () => {
+    if (typeof syncDebugActivityEventStream === "function") {
+      syncDebugActivityEventStream(true);
+    }
+    if (typeof syncDebugNanoState === "function") {
+      syncDebugNanoState();
+    }
+  };
   source.onerror = () => {
+    if (typeof syncDebugActivityEventStream === "function") {
+      syncDebugActivityEventStream(false);
+    }
     closeActivityEventSource();
     if (reconnectInProgress) {
       return;

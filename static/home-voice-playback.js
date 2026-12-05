@@ -27,10 +27,14 @@ function resolveVoiceModeStatusText() {
 }
 
 function setVoiceStatus(text) {
-  if (!voiceStatus) {
-    return;
+  const message = String(text || "").trim();
+  if (voiceStatus) {
+    voiceStatus.textContent = message;
   }
-  voiceStatus.textContent = text;
+  const appStatus = document.getElementById("voice-app-status");
+  if (appStatus && message) {
+    appStatus.textContent = message;
+  }
   if (typeof renderState === "function") {
     renderState();
   }

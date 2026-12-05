@@ -33,6 +33,7 @@ VOICE_JS_MODULES = (
     "home-voice-pending.js",
     "home-voice-recognition.js",
     "home-voice-playback.js",
+    "home-voice-waveform.js",
 )
 
 UI_JS_MODULES = (
@@ -105,13 +106,17 @@ def test_homepage_shows_standby_ui() -> None:
     assert 'class="footer-cluster"' not in response_text
     assert 'id="input-actions"' in response_text
     assert 'class="input-action-btn"' not in response_text
-    assert 'class="nano-version"' in response_text
+    assert 'id="status-meta-strip"' in response_text
+    assert 'class="status-meta-stack"' in response_text
+    assert 'class="nano-version status-meta-line' in response_text
     assert 'id="cpu-temp-chip"' in response_text
-    assert 'id="cpu-temp-chip" class="cpu-temp-chip" hidden' in response_text
+    assert 'id="cpu-temp-chip" class="cpu-temp-chip status-meta-line" hidden' in response_text
     assert 'id="weather-chip"' in response_text
-    assert 'id="weather-chip" class="weather-chip" hidden' in response_text
+    assert 'id="weather-chip" class="weather-chip status-meta-line" hidden' in response_text
     assert 'id="clock-chip"' in response_text
-    assert 'id="clock-chip" class="clock-chip"' in response_text
+    assert 'class="clock-chip status-meta-line"' in response_text
+    assert 'id="view-panel-hub"' in response_text
+    assert 'data-hub-target="calendar"' in response_text
 
 
 def test_clock_chip_integration() -> None:
@@ -318,12 +323,35 @@ def test_connection_settings_in_commands_panel() -> None:
 
     assert 'id="nano-connection-url"' in html_text
     assert 'id="nano-connection-key"' in html_text
-    assert 'id="commands-rail"' in html_text
     assert 'id="commands-panel-connection"' in html_text
+    assert 'id="view-panel-connection"' in html_text
+    assert "console-app__layout--connection" in html_text
+    assert "view-modal-panel--connection-app" in view_session_js
+    assert 'id="view-panel-voice"' in html_text
+    assert 'id="view-panel-category-system"' in html_text
+    assert 'id="commands-system-pinned-grid"' in html_text
+    assert "SYSTEM_PINNED_UI_ACTIONS" in (
+        STATIC_DIR / "home-tool-commands-data.js"
+    ).read_text(encoding="utf-8")
+    assert "renderSystemPinnedActions" in (STATIC_DIR / "home-tool-commands-render.js").read_text(
+        encoding="utf-8"
+    )
+    assert "System diagnosis" in (STATIC_DIR / "home-tool-commands-data.js").read_text(encoding="utf-8")
+    assert 'data-hub-target="connection"' in html_text
+    assert 'data-hub-target="voice"' in html_text
+    assert 'data-hub-target="category-system"' in html_text
+    assert 'data-hub-target="category-interface"' not in html_text
+    assert 'id="view-panel-category-interface"' not in html_text
+    assert "HIDDEN_TOOL_CATEGORY_VIEW_NAMES" in (
+        STATIC_DIR / "home-tool-commands-data.js"
+    ).read_text(encoding="utf-8")
+    assert "isHiddenToolCategoryView" in (STATIC_DIR / "home-tool-commands-render.js").read_text(
+        encoding="utf-8"
+    )
     assert 'id="connection-status-badge"' in html_text
     assert 'id="view-modal-subtitle"' in html_text
-    assert "commands-page" in html_text
-    assert "commands-rail-btn" in html_text
+    assert "tool-category-panel-host" in html_text
+    assert "ensureToolCommandsRendered" in _load_tool_commands_js()
     assert "refreshConnectionStatusBadge" in settings_js
     assert "connection-help" not in html_text
     assert "http://&lt;PI-IP&gt;:8080" in html_text
@@ -899,12 +927,12 @@ def test_saved_timers_panel_uses_runtime_state() -> None:
     activity_js = _load_home_js()
     view_session_js = (STATIC_DIR / "home-view-session.js").read_text(encoding="utf-8")
 
-    assert "Saved timers" in html_text
+    assert "Vault" in html_text
     assert "buildPersistedStateSnapshot" in activity_js
     assert "refreshStorage" in activity_js
     assert "/api/storage" not in activity_js
     assert "loadStorage" not in activity_js
-    assert 'storage: "Saved timers"' in view_session_js
+    assert 'storage: "Vault"' in view_session_js
 
 
 def test_voice_mode_is_ui_toggle_only() -> None:
@@ -949,7 +977,31 @@ def test_debug_panel_integration() -> None:
     assert 'id="debug-mode-toggle"' in html_text
     assert "initDebugControl" in bootstrap_js
     assert ".nano-debug-panel" in css_text
+    assert "nano-debug-body" in html_text
+    assert "nano-debug-header" in html_text
     assert "updateDebugVoiceRecognition" in debug_js
+    assert "setDebugVoiceError" in debug_js
+    assert "syncDebugConnectionStatus" in debug_js
+    assert "syncDebugActivityEventStream" in debug_js
+    assert "syncDebugSessionFields" in debug_js
+    assert "syncDebugConnectionFields" in debug_js
+    assert "syncDebugVoiceFields" in debug_js
+    assert 'data-debug-field="listening-intent"' in html_text
+    assert 'data-debug-field="connection-health"' in html_text
+    assert 'data-debug-field="recognition"' in html_text
+    assert 'data-debug-field="voice-error"' in html_text
+    assert 'data-debug-field="events-sse"' in html_text
+    assert 'data-debug-field="core-version"' in html_text
+    assert "nano-debug-section--voice" in html_text
+    assert "nano-debug-fields--transcripts" in css_text
+    assert "nano-debug-header__version" in html_text
+    voice_wake_js = (STATIC_DIR / "home-voice-wake.js").read_text(encoding="utf-8")
+    assert "getDebugRecognitionStatus" in voice_wake_js
+    assert "setDebugVoiceError" in voice_wake_js
+    events_js = (STATIC_DIR / "home-events.js").read_text(encoding="utf-8")
+    assert "syncDebugActivityEventStream" in events_js
+    settings_js = (STATIC_DIR / "nano-settings.js").read_text(encoding="utf-8")
+    assert "syncDebugConnectionStatus" in settings_js
     ui_commands_js = _load_ui_commands_js()
     tool_commands_js = _load_tool_commands_js()
     assert "DEBUG_MODE_ON_PATTERNS" in ui_commands_js
@@ -1009,7 +1061,7 @@ def test_calendar_recap_integration() -> None:
     assert "calendar-event-detail-email" in recap_js
     assert "eventSpeechTitle" not in recap_js
     assert "calendar-event-detail-until" in css_text
-    assert "calendar_recap_today" in tool_commands_js
+    assert "calendar_recap_today" in tool_commands_js.split("EXCLUDED_TOOL_COMMAND_IDS", 1)[1]
     assert ".meeting-recap-modals" in css_text
 
 
@@ -1127,9 +1179,7 @@ def test_drive_integration() -> None:
     assert 'id="drive-sources-drawer"' in html_text
     assert 'id="drive-preview-body"' not in html_text
     assert 'drive: "Google Drive"' in view_session_js
-    assert "open_drive" in tool_commands_js
     assert 'open_drive: "drive"' in tool_commands_js
-    assert "client_action: \"open_drive\"" in tool_commands_js
     assert "DRIVE_SECTION_PATTERNS" not in ui_commands_js
     assert 'getActiveViewSession() === "drive"' in voice_js
     assert 'getActiveViewSession() === "drive"' in chat_js

@@ -92,9 +92,9 @@ function ensureConnectionOverlay() {
         <svg class="nano-connection-loader-svg" viewBox="0 0 72 72" focusable="false">
           <defs>
             <linearGradient id="nano-connection-stroke" gradientUnits="userSpaceOnUse" x1="14" y1="10" x2="58" y2="62">
-              <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.12"></stop>
-              <stop offset="42%" stop-color="#a5f3fc" stop-opacity="1"></stop>
-              <stop offset="100%" stop-color="#0891b2" stop-opacity="0.18"></stop>
+              <stop offset="0%" stop-color="#4ecdc4" stop-opacity="0.15"></stop>
+              <stop offset="42%" stop-color="#a8f5f0" stop-opacity="1"></stop>
+              <stop offset="100%" stop-color="#6b8cff" stop-opacity="0.22"></stop>
             </linearGradient>
           </defs>
           <circle class="nano-connection-track" cx="36" cy="36" r="31"></circle>

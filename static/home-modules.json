@@ -25,6 +25,7 @@
   "home-voice-pending.js",
   "home-voice-recognition.js",
   "home-voice-playback.js",
+  "home-voice-waveform.js",
   "home-greeting.js",
   "home-boot.js",
   "home-timer-api.js",

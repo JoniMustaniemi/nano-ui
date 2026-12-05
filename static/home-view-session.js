@@ -1,19 +1,37 @@
 const VIEW_TITLES = {
+  hub: "Apps",
   brains: "Brains",
-  storage: "Saved timers",
-  commands: "Commands",
+  storage: "Vault",
+  connection: "Connection",
+  voice: "Voice",
   calendar: "Calendar",
   drive: "Google Drive",
 };
 
+const TOOL_CATEGORY_VIEWS = {
+  "category-timers": {
+    title: "Quick timers",
+    subtitle: "Start, check, and manage timers.",
+  },
+  "category-system": {
+    title: "System",
+    subtitle: "Diagnostics and assistant controls.",
+  },
+};
+
 const VIEW_SUBTITLES = {
-  commands: "Configure voice and interface commands",
+  hub: "Open a view or settings",
+  connection: "Point this UI at your Nano Core API.",
+  voice: "Volume and hands-free listening",
+  drive: "Ask questions about files your Pi can read.",
 };
 
 const VIEW_OPEN_ACK = {
+  hub: "Opening menu.",
   brains: "Opening Brains.",
-  storage: "Opening saved timers.",
-  commands: "Opening commands.",
+  storage: "Opening Vault.",
+  connection: "Opening connection settings.",
+  voice: "Opening voice settings.",
   calendar: "Opening Calendar.",
   drive: "Opening Google Drive.",
 };
@@ -21,12 +39,69 @@ const VIEW_OPEN_ACK = {
 let viewReturnStack = [];
 
 const VIEW_PANELS = {
+  hub: () => viewPanelHub,
   brains: () => viewPanelBrains,
   storage: () => viewPanelStorage,
-  commands: () => viewPanelCommands,
+  connection: () => viewPanelConnection,
+  voice: () => viewPanelVoice,
   calendar: () => viewPanelCalendar,
   drive: () => viewPanelDrive,
 };
+
+const HUB_APP_TARGETS = new Set([
+  "brains",
+  "storage",
+  "calendar",
+  "drive",
+  "connection",
+  "voice",
+]);
+
+function isToolCategoryView(view) {
+  return typeof view === "string" && view.startsWith("category-");
+}
+
+function isConsoleAppView(view) {
+  return (
+    view === "connection" ||
+    view === "brains" ||
+    view === "storage" ||
+    view === "voice" ||
+    isToolCategoryView(view)
+  );
+}
+
+function registerDynamicToolCategoryView(sectionId, title, subtitle) {
+  if (Object.hasOwn(VIEW_TITLES, sectionId)) {
+    return;
+  }
+  VIEW_TITLES[sectionId] = title;
+  VIEW_SUBTITLES[sectionId] = subtitle || "";
+  VIEW_OPEN_ACK[sectionId] = `Opening ${title}.`;
+  VIEW_PANELS[sectionId] = () => document.getElementById(`view-panel-${sectionId}`);
+}
+
+function initToolCategoryViews() {
+  for (const [sectionId, meta] of Object.entries(TOOL_CATEGORY_VIEWS)) {
+    VIEW_TITLES[sectionId] = meta.title;
+    VIEW_SUBTITLES[sectionId] = meta.subtitle;
+    VIEW_OPEN_ACK[sectionId] = `Opening ${meta.title}.`;
+    VIEW_PANELS[sectionId] = () => document.getElementById(`view-panel-${sectionId}`);
+    HUB_APP_TARGETS.add(sectionId);
+  }
+}
+
+initToolCategoryViews();
+
+function normalizeViewSessionName(view) {
+  if (view === "category-calendar") {
+    return "calendar";
+  }
+  if (view === "commands" || view === "actions") {
+    return "category-system";
+  }
+  return view;
+}
 
 function isViewSessionActive() {
   return viewSessionActive;
@@ -62,24 +137,30 @@ async function loadViewData(view) {
     refreshStorage();
     return;
   }
-  if (view === "commands") {
+  if (view === "connection") {
     if (typeof initConnectionSettings === "function") {
       initConnectionSettings();
     }
     if (typeof refreshConnectionStatusBadge === "function") {
       void refreshConnectionStatusBadge();
     }
-    if (commandsList && !commandsList.querySelector(".command-button")) {
-      await loadAndRenderToolCommands();
-    }
-    if (typeof initCommandsRail === "function") {
-      initCommandsRail();
-    }
-    if (typeof applyCommandsSectionVisual === "function" && typeof currentCommandsSection === "string") {
-      applyCommandsSectionVisual(currentCommandsSection);
-    }
+    return;
+  }
+  if (view === "voice") {
     applyVoiceVolume();
     syncVoiceModeToggleUi();
+    if (typeof syncVoiceAppPresentation === "function") {
+      syncVoiceAppPresentation();
+    }
+    if (typeof resolveVoiceModeStatusText === "function" && typeof setVoiceStatus === "function") {
+      setVoiceStatus(resolveVoiceModeStatusText());
+    }
+    return;
+  }
+  if (isToolCategoryView(view)) {
+    if (typeof ensureToolCommandsRendered === "function") {
+      await ensureToolCommandsRendered();
+    }
     return;
   }
   if (view === "calendar") {
@@ -109,8 +190,9 @@ function setViewModalExpanded(expanded) {
   if (commandsToggle) {
     commandsToggle.setAttribute(
       "aria-expanded",
-      expanded && activeView === "commands" ? "true" : "false"
+      expanded && viewSessionActive ? "true" : "false"
     );
+    commandsToggle.classList.toggle("active", expanded && viewSessionActive);
   }
 }
 
@@ -174,7 +256,16 @@ function applyViewModalHeadline(view) {
     subtitle.hidden = !text;
   }
   if (viewModalPanel) {
-    viewModalPanel.classList.toggle("view-modal-panel--commands", view === "commands");
+    viewModalPanel.classList.toggle("view-modal-panel--commands", false);
+    viewModalPanel.classList.toggle("view-modal-panel--settings", false);
+    viewModalPanel.classList.toggle("view-modal-panel--console-app", isConsoleAppView(view));
+    viewModalPanel.classList.toggle("view-modal-panel--voice-app", view === "voice");
+    viewModalPanel.classList.toggle("view-modal-panel--drive-app", view === "drive");
+    viewModalPanel.classList.toggle("view-modal-panel--connection-app", view === "connection");
+    viewModalPanel.classList.toggle("view-modal-panel--system-app", view === "category-system");
+    viewModalPanel.classList.toggle("view-modal-panel--timers-app", view === "category-timers");
+    viewModalPanel.classList.toggle("view-modal-panel--immersive", view === "calendar");
+    viewModalPanel.classList.toggle("view-modal-panel--hub", view === "hub");
   }
   updateViewModalBack();
 }
@@ -188,6 +279,7 @@ function openViewModalShell(view) {
   viewModal.classList.add("open");
   viewModal.setAttribute("aria-hidden", "false");
   document.body.classList.add("view-modal-open");
+  document.body.classList.toggle("view-hub-active", view === "hub");
   document.body.classList.toggle("view-calendar-active", view === "calendar" || view === "drive");
   setViewModalExpanded(true);
   if (viewModalClose) {
@@ -207,6 +299,7 @@ function closeViewModalShell() {
   viewModal.classList.remove("open");
   viewModal.setAttribute("aria-hidden", "true");
   document.body.classList.remove("view-modal-open");
+  document.body.classList.remove("view-hub-active");
   document.body.classList.remove("view-calendar-active");
   setViewModalExpanded(false);
 }
@@ -219,10 +312,20 @@ async function goBackViewSession() {
   return openViewSession(returnView, { source: viewSessionSource || "ui", fromViewBack: true });
 }
 
-async function openViewSession(view, { source = "ui", fromViewBack = false } = {}) {
+async function openViewSession(view, { source = "ui", fromViewBack = false, commandsSection = null } = {}) {
   if (getDisplayState() === "working") {
     return false;
   }
+  if (commandsSection === "connection") {
+    return openViewSession("connection", { source, fromViewBack });
+  }
+  if (commandsSection === "voice") {
+    return openViewSession("voice", { source, fromViewBack });
+  }
+  if (commandsSection && commandsSection.startsWith("category-")) {
+    return openViewSession(commandsSection, { source, fromViewBack });
+  }
+  view = normalizeViewSessionName(view);
   if (!VIEW_TITLES[view]) {
     return false;
   }
@@ -241,7 +344,6 @@ async function openViewSession(view, { source = "ui", fromViewBack = false } = {
   activeView = view;
   viewSessionActive = true;
   viewSessionSource = source;
-
   applyViewSessionChrome(view);
   if (!openViewModalShell(view)) {
     activeView = previousView;
@@ -300,4 +402,60 @@ function closeViewSession({ reason = "ui", restoreWake = true } = {}) {
 
 function getViewOpenAck(view) {
   return VIEW_OPEN_ACK[view] || "Opening.";
+}
+
+async function openHubSession({ source = "ui" } = {}) {
+  return openViewSession("hub", { source });
+}
+
+async function navigateFromHub(target) {
+  if (target === "category-calendar") {
+    target = "calendar";
+  }
+  if (!target || target === "commands-browse" || target === "actions") {
+    target = "category-system";
+  }
+  if (!HUB_APP_TARGETS.has(target)) {
+    return false;
+  }
+  return openViewSession(target, { source: "ui" });
+}
+
+function resetHubPlainLabels() {
+  document.querySelectorAll(".hub-app-tile").forEach((tile) => {
+    tile.querySelector(".hub-app-label")?.remove();
+    const nameEl = tile.querySelector(".hub-app-name");
+    if (!nameEl) {
+      return;
+    }
+    nameEl.classList.remove("sr-only");
+    delete nameEl.dataset.arcBuilt;
+  });
+}
+
+function initHubPanel() {
+  const hub = viewPanelHub;
+  if (!hub) {
+    return;
+  }
+  resetHubPlainLabels();
+  if (hub.dataset.bound === "true") {
+    return;
+  }
+  hub.dataset.bound = "true";
+  const dismiss = hub.querySelector(".hub-panel-dismiss");
+  if (dismiss) {
+    dismiss.addEventListener("click", () => closeViewSession({ reason: "ui" }));
+  }
+  hub.addEventListener("click", (event) => {
+    const row = event.target.closest(".hub-app-tile[data-hub-target]");
+    if (!row) {
+      return;
+    }
+    void navigateFromHub(row.dataset.hubTarget || "");
+  });
+}
+
+function applyCommandsModalTitle() {
+  // Category views use the modal title from VIEW_TITLES.
 }

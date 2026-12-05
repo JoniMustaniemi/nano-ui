@@ -54,7 +54,7 @@ function syncInputActions() {
 }
 
 function setCommandButtonsDisabled(disabled) {
-  const root = viewPanelCommands || document;
+  const root = document;
   for (const button of root.querySelectorAll(".command-button")) {
     button.disabled = disabled;
   }

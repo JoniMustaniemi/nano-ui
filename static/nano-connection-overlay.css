@@ -38,12 +38,12 @@
 
 .nano-connection-track {
   fill: none;
-  stroke: rgba(34, 211, 238, 0.07);
+  stroke: rgba(78, 205, 196, 0.12);
   stroke-width: 1;
 }
 
 .nano-connection-track--inner {
-  stroke: rgba(34, 211, 238, 0.05);
+  stroke: rgba(107, 140, 255, 0.08);
 }
 
 .nano-connection-arc {
@@ -98,10 +98,10 @@
   height: 5px;
   margin: -2.5px 0 0 -2.5px;
   border-radius: 50%;
-  background: #e0f2fe;
+  background: #b8f5f0;
   box-shadow:
-    0 0 10px rgba(34, 211, 238, 0.55),
-    0 0 22px rgba(34, 211, 238, 0.2);
+    0 0 10px rgba(78, 205, 196, 0.5),
+    0 0 22px rgba(107, 140, 255, 0.2);
   animation: nano-connection-core-glow 2.8s ease-in-out infinite;
 }
 
@@ -130,10 +130,10 @@ body.nano-connection-mode--restarting .nano-connection-loader-core {
 
 .nano-connection-headline {
   margin: 0;
-  font: 600 clamp(1.15rem, 3.5vw, 1.55rem) / 1.25 "Segoe UI", system-ui, sans-serif;
+  font: 600 clamp(1.15rem, 3.5vw, 1.55rem) / 1.25 var(--font-ui, "Inter", system-ui, sans-serif);
   color: rgba(248, 250, 252, 0.96);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-transform: none;
 }
 
 body.nano-connection-mode--rebooting .nano-connection-headline,
@@ -144,8 +144,8 @@ body.nano-connection-mode--restarting .nano-connection-headline {
 .nano-connection-detail {
   margin: 0;
   min-height: 2.6rem;
-  font: 400 clamp(0.82rem, 2.2vw, 0.92rem) / 1.5 "Cascadia Mono", Consolas, "Segoe UI", monospace;
-  color: rgba(186, 230, 253, 0.68);
+  font: 400 clamp(0.82rem, 2.2vw, 0.92rem) / 1.5 var(--font-mono, "IBM Plex Mono", monospace);
+  color: rgba(200, 204, 212, 0.68);
   transition:
     opacity 900ms ease-in-out,
     transform 900ms ease-in-out;

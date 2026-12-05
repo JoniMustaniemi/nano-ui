@@ -9,7 +9,7 @@ Nano Core exposes read-only Google Drive access (library, cache on Pi, Q&A). Nan
 
 ## Opening Drive mode
 
-- **Commands → Interface → Google Drive** (supplemental `open_drive` client action).
+- **Apps → Google Drive** (or voice/tool `open_drive` when configured on the server).
 
 ## How users ask (cache flow)
 

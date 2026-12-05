@@ -1,5 +1,6 @@
 const LAST_COMMAND_CATEGORIES = ["System"];
-const EXCLUDED_COMMAND_CATEGORIES = new Set(["git", "github", "weather"]);
+const EXCLUDED_COMMAND_CATEGORIES = new Set(["git", "github", "weather", "calendar"]);
+const HIDDEN_TOOL_CATEGORY_VIEW_NAMES = new Set(["interface"]);
 const GIT_PR_COMMAND_PATTERN =
   /\b(commit|pull request|pull_request|create pr|gh pr|git push|git commit)\b/i;
 const ACTIVE_TIMERS_COMMAND_PATTERN = /\bactive\s+timers?\b/i;
@@ -23,25 +24,21 @@ const EXCLUDED_TOOL_COMMAND_IDS = new Set([
   "toggle_controls",
   "list_internal_notes",
   "open_commands",
+  "open_calendar",
+  "calendar_recap_today",
   "debug_mode_on",
   "debug_mode_off",
 ]);
+const SYSTEM_PINNED_UI_ACTIONS = [
+  {
+    id: "analyze_system",
+    label: "System diagnosis",
+    message: "Run a system analysis",
+    description: "Plain-language report on database, voice, model, and hardware.",
+  },
+];
+
 const SUPPLEMENTAL_TOOL_COMMANDS = [
-  {
-    id: "calendar_recap_today",
-    label: "Today's meetings",
-    message: "Do I have any meetings today?",
-    category: "Calendar",
-    description: "Summarize today's calendar events.",
-  },
-  {
-    id: "open_drive",
-    label: "Google Drive",
-    message: "",
-    category: "Interface",
-    description: "Ask typed questions about Google Drive files.",
-    client_action: "open_drive",
-  },
   {
     id: "debug_mode_on",
     label: "Debug mode on",
@@ -60,10 +57,9 @@ const SUPPLEMENTAL_TOOL_COMMANDS = [
 
 const COMMAND_ACTION_DESCRIPTIONS = {
   open_brains: "Open the activity and reasoning log.",
-  open_storage: "Browse timers saved on the server.",
-  open_calendar: "Open the full-screen calendar view.",
+  open_storage: "Browse persisted state on the server.",
   open_drive: "Open Google Drive Q&A (typed questions).",
-  calendar_recap_today: "Summarize today's calendar events.",
+  analyze_system: "Plain-language report on database, voice, model, and hardware.",
 };
 const VOICE_YES_NO_PENDING_KINDS = new Set([
   "wipe_confirmation",
@@ -98,7 +94,9 @@ const GENERIC_INPUT_ACTIONS = [
 const VIEW_CLIENT_ACTIONS = {
   open_brains: "brains",
   open_storage: "storage",
-  open_commands: "commands",
+  open_commands: "category-system",
+  open_connection: "connection",
+  open_voice: "voice",
   open_calendar: "calendar",
   open_drive: "drive",
 };
