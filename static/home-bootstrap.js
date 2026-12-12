@@ -145,14 +145,30 @@ async function initApp() {
   await bootstrap();
 }
 
-async function completeStartupAfterConnection() {
+async function initAppWithEssenceArrival() {
+  const arrivalPromise =
+    typeof maybePlayNanoEssenceArrivalIntro === "function"
+      ? maybePlayNanoEssenceArrivalIntro()
+      : Promise.resolve();
   await initApp();
+  await arrivalPromise;
+}
+
+async function completeStartupAfterConnection() {
+  await initAppWithEssenceArrival();
 }
 
 window.completeStartupAfterConnection = completeStartupAfterConnection;
 
 function startNanoApp() {
   startClockChip();
+  if (
+    typeof shouldPlayNanoEssenceArrival === "function" &&
+    shouldPlayNanoEssenceArrival() &&
+    typeof beginNanoEssenceArrivalChrome === "function"
+  ) {
+    beginNanoEssenceArrivalChrome();
+  }
   requestAnimationFrame(async () => {
     initEssence();
     applyControlsVisibility();
@@ -160,7 +176,7 @@ function startNanoApp() {
     if (!connected) {
       return;
     }
-    await initApp();
+    await initAppWithEssenceArrival();
   });
 }
 

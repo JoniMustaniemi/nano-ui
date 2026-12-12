@@ -208,6 +208,12 @@ async function handleConnectionSuccess() {
   connectionCompleting = true;
 
   stopConnectionPoll();
+  if (
+    connectionOverlayMode === "connecting" &&
+    typeof playConnectionOverlaySuccess === "function"
+  ) {
+    await playConnectionOverlaySuccess();
+  }
   hideWaitingOverlay();
 
   if (typeof stateLine !== "undefined" && stateLine) {

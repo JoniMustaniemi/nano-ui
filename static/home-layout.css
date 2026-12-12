@@ -1088,6 +1088,72 @@ body.has-active-stopwatches .essence-zone {
   color: var(--muted);
 }
 
+body.nano-essence-arriving .essence-zone {
+  filter: none;
+}
+
+body.nano-essence-arriving .top-zone .response-zone,
+body.nano-essence-arriving .activity-status,
+body.nano-essence-arrived:not(.nano-essence-welcome-visible) .top-zone .response-zone,
+body.nano-essence-arrived:not(.nano-essence-welcome-visible) .activity-status {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.nano-essence-welcome-visible .top-zone .response-zone {
+  visibility: visible;
+  pointer-events: auto;
+  animation: essenceWelcomeResponseIn 680ms cubic-bezier(0.16, 1, 0.28, 1) forwards;
+}
+
+@keyframes essenceWelcomeResponseIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+body.nano-essence-arriving .essence-canvas-wrap {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.42);
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+body.nano-essence-arriving .essence-zone::before {
+  opacity: 0;
+  visibility: hidden;
+}
+
+body.nano-essence-arrived .essence-canvas-wrap,
+body.nano-essence-arrived #essence-canvas {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+body.nano-essence-arrived .essence-zone::before {
+  visibility: visible;
+}
+
+body.nano-essence-arrived .essence-zone.essence-zone--arrival-reveal::before {
+  opacity: 0.9;
+  visibility: visible;
+  transition: opacity 2.4s cubic-bezier(0.33, 0, 0.2, 1) 0.6s;
+}
+
+.nano-materialize-canvas.nano-materialize-canvas--essence-settle {
+  transition: opacity 720ms cubic-bezier(0.16, 1, 0.28, 1);
+}
+
 .essence-canvas-wrap {
   position: relative;
   display: flex;
@@ -1101,6 +1167,20 @@ body.has-active-stopwatches .essence-zone {
   background: transparent;
   border: none;
   box-shadow: none;
+  -webkit-mask-image: radial-gradient(
+    circle at 50% 50%,
+    #000 0%,
+    #000 46%,
+    rgba(0, 0, 0, 0.55) 58%,
+    transparent 74%
+  );
+  mask-image: radial-gradient(
+    circle at 50% 50%,
+    #000 0%,
+    #000 46%,
+    rgba(0, 0, 0, 0.55) 58%,
+    transparent 74%
+  );
 }
 
 .essence-zone::before {
@@ -1196,6 +1276,20 @@ body[data-display-state="working"] .activity-cursor {
   color: var(--warning);
 }
 
+.essence-particles-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 132%;
+  height: 132%;
+  transform: translate(-50%, -50%);
+  display: block;
+  pointer-events: none;
+  opacity: 1;
+  mix-blend-mode: plus-lighter;
+}
+
 #essence-canvas {
   width: 100%;
   height: 100%;
@@ -1236,7 +1330,18 @@ body[data-display-state="working"] .activity-cursor {
 }
 
 body.nano-materialize-active .essence-zone {
+  position: relative;
+  z-index: 56;
   filter: brightness(1.06);
+}
+
+body.nano-materialize-active .essence-canvas-wrap {
+  position: relative;
+  z-index: 2;
+}
+
+body.nano-materialize-active .essence-zone::before {
+  z-index: 0;
 }
 
 .keyboard-panel {

@@ -62,6 +62,12 @@ function applyBootCompleteUI({ title, detail }) {
   renderState();
 }
 
+function sleepForBootPoll(ms) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
 async function pollStatusUntilBootIdChanges(
   previousBootId,
   { timeoutMs = 180_000, intervalMs = 2_000 } = {},
@@ -83,10 +89,80 @@ async function pollStatusUntilBootIdChanges(
     } catch (_error) {
       // Keep polling until timeout.
     }
-    await new Promise((resolve) => {
-      window.setTimeout(resolve, intervalMs);
-    });
+    await sleepForBootPoll(intervalMs);
   }
+  return null;
+}
+
+async function waitForRebootRecovery(
+  previousBootId,
+  { timeoutMs = 180_000, intervalMs = 2_000, downtimeGraceMs = 55_000 } = {},
+) {
+  const baseline = String(previousBootId || "").trim();
+  const deadline = Date.now() + timeoutMs;
+  let sawDowntime = false;
+
+  while (Date.now() < deadline) {
+    let healthOk = false;
+    try {
+      const health = await nanoFetch("/api/health");
+      healthOk = health.ok;
+    } catch (_error) {
+      healthOk = false;
+    }
+
+    if (!healthOk) {
+      sawDowntime = true;
+      await sleepForBootPoll(intervalMs);
+      continue;
+    }
+
+    if (typeof loadSnapshot !== "function") {
+      if (sawDowntime) {
+        return { boot: { id: baseline, reboot_pending: false } };
+      }
+      await sleepForBootPoll(intervalMs);
+      continue;
+    }
+
+    try {
+      const snapshot = await loadSnapshot();
+      const boot = snapshot?.boot || {};
+      const nextBootId = String(boot.id || "").trim();
+      const rebootPending = boot.reboot_pending === true;
+
+      if (baseline && nextBootId && nextBootId !== baseline) {
+        return snapshot;
+      }
+
+      if (sawDowntime && !rebootPending) {
+        return snapshot;
+      }
+
+      if (sawDowntime && nextBootId) {
+        const stored = readStoredBootId();
+        if (stored && nextBootId !== stored) {
+          return snapshot;
+        }
+      }
+
+      if (!baseline && sawDowntime && nextBootId && !rebootPending) {
+        return snapshot;
+      }
+    } catch (_error) {
+      if (!healthOk) {
+        sawDowntime = true;
+      }
+    }
+
+    if (!sawDowntime && Date.now() > deadline - timeoutMs + downtimeGraceMs) {
+      // Allow continuing even if the API never dropped (fast/local reboot).
+      sawDowntime = true;
+    }
+
+    await sleepForBootPoll(intervalMs);
+  }
+
   return null;
 }
 

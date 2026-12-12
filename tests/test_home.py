@@ -185,6 +185,8 @@ def test_homepage_uses_remote_api_client() -> None:
 
     assert "./static/nano-api.js" in html_text
     assert "./static/nano-connection-overlay.js" in html_text
+    assert "./static/nano-connection-particles.js" in html_text
+    assert html_text.index("nano-connection-particles.js") < html_text.index("nano-connection-overlay.js")
     assert "./static/nano-settings.js" in html_text
     assert "./static/nano-connection-overlay.css" in html_text
     assert 'type="importmap"' in html_text
@@ -372,6 +374,35 @@ def test_connection_settings_in_commands_panel() -> None:
     assert "WAITING_MESSAGES" not in settings_js
     assert "initConnectionSettings" in view_session_js
     assert "body.nano-connection-active .view-modal" in overlay_css
+    particles_js = (STATIC_DIR / "nano-connection-particles.js").read_text(encoding="utf-8")
+    assert "startConnectionParticles" in particles_js
+    assert "collapseConnectionParticles" in particles_js
+    assert "waitConnectionParticleCycleComplete" in particles_js
+    assert "setConnectionParticlesFailed" in particles_js
+    assert "syncEssenceAmbientParticles" in particles_js
+    assert "collapseEssenceAmbientParticles" in particles_js
+    assert "releaseEssenceAmbientParticles" in particles_js
+    assert "seedEssenceIdleParticle" in particles_js
+    assert "stepConnectionDrift" in particles_js
+    assert 'behavior: "idle"' in particles_js
+    assert "essence-particles-canvas" in html_text
+    assert "essence-particles-canvas" in (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
+    essence_js = (STATIC_DIR / "home-ui-essence.js").read_text(encoding="utf-8")
+    assert "syncEssenceAmbientParticles" in essence_js
+    assert "essenceAmbientRelease" in essence_js
+    assert "essenceAmbientReleaseDelay" in essence_js
+    assert "resolveEssenceBurstExpansion" in particles_js
+    assert "burst-settle" in particles_js
+    assert "burstDelayMs" in particles_js
+    assert "releaseEssenceAmbientParticles" in essence_js
+    assert "startConnectionParticles" in overlay_js
+    assert "playConnectionOverlaySuccess" in overlay_js
+    assert "decodeConnectionText" in overlay_js
+    assert "nano-connection-particles" in overlay_js
+    assert "nano-connection-loader-svg" not in overlay_js
+    assert "nano-connection-arc" not in overlay_css
+    assert ".nano-decode-glyph" in overlay_css
+    assert "playConnectionOverlaySuccess" in settings_js
     assert "getStoredUrlValidationError" in settings_js
     assert "handleConnectionAuthFailure" in settings_js
     assert "isWrongApiKeyError" in settings_js
@@ -503,9 +534,13 @@ def test_boot_state_sync() -> None:
     assert "rebootPendingFromStatus" in events_js
     assert "restartPendingFromStatus" in events_js
     assert "beginNanoReconnect" in events_js
-    assert "pollStatusUntilBootIdChanges" in reconnect_js
+    assert "waitForRebootRecovery" in boot_js
+    assert "pollStatusUntilBootIdChanges" in boot_js
+    assert "waitForRebootRecovery" in reconnect_js
     assert "pollStatusUntilServiceRestart" in reconnect_js
     assert "captureRestartBaseline" in reconnect_js
+    assert "playSystemCommandVoiceAck" in reconnect_js
+    assert "playSystemCommandVoiceAck" in chat_js
     assert "resolvePendingReconnectKind" in reconnect_js
     assert "isSystemCommandGlitchResponse" in reconnect_js
     assert "pendingReconnectKind" in chat_js
@@ -609,7 +644,9 @@ def test_keyboard_compose_gesture() -> None:
     html_text = _load_index_html()
 
     assert "home-nano-materialize.js" in modules
-    assert modules.index("home-nano-materialize.js") < modules.index("home-view-session.js")
+    assert "home-nano-arrival.js" in modules
+    assert modules.index("home-nano-materialize.js") < modules.index("home-nano-arrival.js")
+    assert modules.index("home-nano-arrival.js") < modules.index("home-view-session.js")
     assert "home-keyboard-gesture.js" in modules
     assert 'id="nano-materialize-canvas"' in html_text
     assert "NANO_MATERIALIZE_PRESETS" in materialize_js
@@ -621,6 +658,43 @@ def test_keyboard_compose_gesture() -> None:
     assert '"keyboard-compose"' in materialize_js
     assert '"hub-sequence"' in materialize_js
     assert '"hub-tile-compose"' in materialize_js
+    assert "hubComposeSustain" in materialize_js
+    assert "HUB_TILE_DECOMPOSE_JITTER_LANES" in materialize_js
+    assert "HUB_TILE_DECOMPOSE_STAGGER_STEP" in materialize_js
+    assert "shuffleHubComposeTiles" in materialize_js
+    assert "applyHubDecomposeTimingJitter" in materialize_js
+    assert "HUB_TILE_COMPOSE_BATCH_SIZE" not in materialize_js
+    assert "hubComposeIconRevealReady" not in materialize_js
+    assert '"essence-arrival"' in materialize_js
+    assert "converge-orb-form" in materialize_js
+    assert "screen-bottom" in materialize_js
+    assert "particle.converge" in materialize_js
+    assert "manageEssencePresent" in materialize_js
+    assert "collapseEssenceAmbientParticles" in materialize_js
+    assert "collapseAmbientParticles" in materialize_js
+    assert "releaseAmbientParticles" in materialize_js
+    assert "essenceAmbientRelease" in materialize_js
+    assert "playNanoEssenceArrivalIntro" in materialize_js
+    assert "sampleEssenceCoreTargetPoint" in materialize_js
+    assert "essenceCoreSpin" in materialize_js
+    assert "convergeTarget" in materialize_js
+    assert "drawEssenceArrivalFrame" in materialize_js
+    assert "drawEssenceArrivalAtmosphere" in materialize_js
+    assert "NANO_ESSENCE_ARRIVAL_TOTAL_MS" in materialize_js
+    arrival_js = (STATIC_DIR / "home-nano-arrival.js").read_text(encoding="utf-8")
+    assert "maybePlayNanoEssenceArrivalIntro" in arrival_js
+    assert "Here I am." in arrival_js
+    assert "How can I be of assistance?" in arrival_js
+    assert "finishEssenceArrivalCopy" in arrival_js
+    assert "nano-essence-welcome-visible" in arrival_js
+    assert "isEssenceArrivalSuppressingCopy" in arrival_js
+    assert "presentEssenceArrivalLine" in arrival_js
+    assert "onRevealComplete" in (STATIC_DIR / "home-ui-answer.js").read_text(encoding="utf-8")
+    assert "nano-essence-welcome-visible" in layout_css
+    bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
+    assert "initAppWithEssenceArrival" in bootstrap_js
+    assert "beginNanoEssenceArrivalChrome" in bootstrap_js
+    assert "nano-essence-arriving" in layout_css
     assert '"slot"' in materialize_js
     assert "unifiedStream" in materialize_js
     assert "hubOrbitForm" in materialize_js
@@ -629,18 +703,59 @@ def test_keyboard_compose_gesture() -> None:
     assert "hubOrbitHandoff" in materialize_js
     assert "hubContinuousStream" in materialize_js
     assert "HUB_ORBIT_LEFT_ANGLE" in materialize_js
+    assert "HUB_ORBIT_ATTACH_ANGLE" in materialize_js
+    assert "hubEssenceOccludeFactor" in materialize_js
+    assert "anchorHubEmitToNanoCore" in materialize_js
+    assert "hubEmitFromCore" in materialize_js
+    assert '"bearing"' in materialize_js.split('"hub-tile-compose"', 1)[1]
     assert "MATERIALIZE_PARTICLE_COUNT" in materialize_js
     assert 'preset: "view-panel"' in view_session_js
+    assert "launchIconRect" in view_session_js
+    assert "viewPanelTether" in materialize_js
+    assert "view-modal--particle-compose" in components_css
     assert "playHubTileComposeSequence" in materialize_js
+    assert "playHubTileDecomposeSequence" in materialize_js
+    assert "drawHubTileDecomposeFrame" in materialize_js
+    assert "HUB_TILE_DECOMPOSE_STAGGER_SPAN_MS" in materialize_js
+    assert "assignHubDecomposeDelays" in materialize_js
+    assert "createHubDecomposeJobs" in materialize_js
+    assert "hubTileDecomposeFlashProgress" in materialize_js
+    assert "hubReturnToNanoCore" in materialize_js
+    assert "hubReturnOrbitWhirl" in materialize_js
+    assert "resolveHubReturnOrbitSpin" in materialize_js
+    assert "resolveHubReturnRingSpinAngle" in materialize_js
+    assert "hubDecomposeOrbitSpin" in materialize_js
+    assert "softenHubDecomposeTileConfig" not in materialize_js
+    assert "HUB_DECOMPOSE_NANO_CORE_PULL" in materialize_js
     assert "playHubTileComposeSequence" in view_session_js
+    assert "playHubTileDecomposeSequence" in view_session_js
+    assert "dissolveHubMaterializeTile" in view_session_js
+    assert "collapseHubMaterializeTile" not in view_session_js
+    assert "runHubCloseDecomposeIfNeeded" in view_session_js
+    assert "view-hub-closing" in components_css
+    assert "view-modal--hub-closing" in view_session_js
+    assert "hideHubAppsGridForCloseOutro" in view_session_js
+    assert "hub-apps-stage--particles-only" in components_css
+    assert "view-modal--instant-dismiss" in components_css
     assert "collectHubTileTargetRects" in view_session_js
-    assert "hub-materialize-target--revealed" in components_css
+    assert "hub-materialize-target--departed" in components_css
+    assert "hub-materialize-target--revealed" not in components_css
     assert "essence-zone--nano-present" in materialize_js
     assert "clearEssenceNanoPresent" in materialize_js
     assert "essence-zone--nano-recessed" in materialize_js
     assert "orb-form" in materialize_js
     assert "drawOrbMaterializeBloom" in materialize_js
     assert "hub-app-icon--formed" in view_session_js
+    assert "unveilHubMaterializeTile" in view_session_js
+    assert "hub-icon-commit" in components_css
+    assert "hub-compose-ring-spin" not in components_css
+    assert 'ghost: { style: "ring"' in materialize_js.split('"hub-tile-compose"', 1)[1]
+    bloom_idx = materialize_js.index("async function runHubTileMaterializeBloom")
+    assert "drawOrbMaterializeBloom" in materialize_js[bloom_idx : bloom_idx + 2200]
+    decompose_draw_idx = materialize_js.index("function drawHubTileDecomposeFrame")
+    assert "drawOrbMaterializeBloom" in materialize_js[decompose_draw_idx : decompose_draw_idx + 1600]
+    assert "HUB_STREAM_VISIBILITY_BOOST" in materialize_js
+    assert "runHubTileMaterializeBloomBatch" not in materialize_js
     assert "essence-zone--nano-present" in layout_css
     assert "body.view-hub-active .top-zone .response-zone" in layout_css
     assert "view-modal--composing" in components_css
@@ -656,6 +771,8 @@ def test_keyboard_compose_gesture() -> None:
     assert "var(--font-display)" in layout_css.split("keyboard-composer-input", 1)[1].split(".keyboard-composer-send", 1)[0]
     assert 'placeholder=' not in html_text.split('id="message"')[1].split("></textarea>", 1)[0]
     assert "playKeyboardComposeEffect" in chrome_js
+    assert "You can type now." in chrome_js
+    assert "announceKeyboardReady" in chrome_js
     assert 'await submitMessage(message, "text")' in chat_js
     assert "closeKeyboardPanel();" in chat_js.split("async function sendMessage", 1)[1].split("async function acknowledgeRequest", 1)[0]
     assert "function openKeyboardPanel" not in answer_js

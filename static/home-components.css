@@ -65,9 +65,13 @@
 }
 
 .view-modal.open.view-modal--composing {
-  background: transparent;
+  background: rgba(0, 0, 0, 0.42);
   pointer-events: none;
-  transition: background 420ms ease, opacity 200ms ease, visibility 200ms ease;
+  transition: background 480ms ease, opacity 200ms ease, visibility 200ms ease;
+}
+
+.view-modal.open.view-modal--composing.view-modal--particle-compose {
+  background: rgba(0, 0, 0, 0.5);
 }
 
 .view-modal.open.view-modal--handoff {
@@ -76,24 +80,40 @@
 
 .view-modal--composing .view-modal-panel {
   opacity: 0;
-  transform: scale(0.985);
-  filter: blur(3px);
+  transform: scale(0.972) translateY(10px);
+  filter: blur(7px) brightness(1.12);
   transition:
     opacity 520ms cubic-bezier(0.22, 1, 0.28, 1),
     transform 520ms cubic-bezier(0.22, 1, 0.28, 1),
     filter 520ms ease;
 }
 
+.view-modal--particle-compose.view-modal--composing .view-modal-panel {
+  opacity: 0.04;
+  transform: scale(0.982) translateY(6px);
+  filter: blur(5px) brightness(1.08);
+}
+
 .view-modal--handoff .view-modal-panel {
-  opacity: 0.35;
-  transform: scale(0.992);
-  filter: blur(1px);
+  opacity: 0.28;
+  transform: scale(0.988) translateY(3px);
+  filter: blur(2px) brightness(1.04);
+}
+
+.view-modal--particle-compose.view-modal--handoff .view-modal-panel {
+  opacity: 0.38;
+  transform: scale(0.992) translateY(2px);
+  filter: blur(1.5px) brightness(1.02);
 }
 
 .view-modal--handoff-ready .view-modal-panel {
   opacity: 1;
-  transform: scale(1);
-  filter: blur(0);
+  transform: scale(1) translateY(0);
+  filter: blur(0) brightness(1);
+  transition:
+    opacity 680ms cubic-bezier(0.22, 1, 0.28, 1),
+    transform 680ms cubic-bezier(0.22, 1, 0.28, 1),
+    filter 640ms ease;
 }
 
 .view-modal.open * {
@@ -826,6 +846,29 @@ body.view-hub-active .view-panel.hub-panel.active {
   box-shadow: none;
 }
 
+/* Hub tiles only render through the materialize session; prevent legacy pre-formed chrome from flashing. */
+.view-modal:not(.view-modal--hub-materialize)
+  .hub-panel
+  :is(.hub-apps-grid, .hub-app-tile, .hub-panel-dismiss) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+body.view-hub-closing .view-modal-panel--hub:has(.hub-apps-stage--particles-only) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+body.view-hub-closing .view-modal-panel--hub:has(.hub-apps-stage--particles-only)::before,
+body.view-hub-closing .view-modal-panel--hub:has(.hub-apps-stage--particles-only)::after {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
 body.view-hub-active .view-modal {
   padding: 0;
   align-items: stretch;
@@ -923,10 +966,61 @@ body.view-hub-active .view-modal-panel.view-modal-panel--hub::after {
   pointer-events: none;
 }
 
+body.view-hub-closing .view-modal--hub-materialize,
+body.view-hub-closing .hub-panel-dismiss,
+body.view-hub-closing .hub-app-tile {
+  pointer-events: none;
+}
+
+body.view-hub-closing .hub-panel-dismiss {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+body.view-hub-closing .hub-app-tile.hub-materialize-target--departed,
+body.view-hub-closing .hub-app-tile.hub-materialize-target--pending {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+body.view-hub-closing .hub-app-tile.hub-materialize-target--departed :is(.hub-app-icon, .hub-app-name) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  animation: none !important;
+  filter: none !important;
+}
+
+body.view-hub-closing .hub-apps-stage--particles-only .hub-apps-grid,
+body.view-hub-closing .hub-apps-stage--particles-only .hub-app-tile,
+body.view-hub-closing .hub-apps-stage--particles-only .hub-panel-dismiss {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.view-modal.view-modal--instant-dismiss {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
+}
+
+.view-modal.view-modal--instant-dismiss .view-modal-panel--hub,
+.view-modal.view-modal--instant-dismiss .hub-apps-stage {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
 .hub-apps-stage--composing.hub-apps-stage--intro-done .hub-panel-dismiss {
   opacity: 1;
   pointer-events: auto;
   transition: opacity 360ms ease 120ms;
+}
+
+.hub-app-tile.hub-materialize-target--pending,
+.hub-app-tile.hub-materialize-target--departed {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .view-modal--hub-materialize
@@ -937,81 +1031,65 @@ body.view-hub-active .view-modal-panel.view-modal-panel--hub::after {
   pointer-events: none;
 }
 
-.hub-app-tile.hub-materialize-target--pending {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.hub-app-tile.hub-materialize-target--revealed {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-}
-
-.hub-app-tile.hub-materialize-target--revealed .hub-app-icon {
-  opacity: 0;
-}
-
 .view-modal--hub-materialize .hub-app-tile.hub-materialize-target--unveiled .hub-app-icon,
 .view-modal--hub-materialize .hub-app-tile.hub-materialize-target--unveiled .hub-app-name {
   visibility: visible;
   pointer-events: auto;
 }
 
+.view-modal--hub-materialize .hub-app-tile.hub-materialize-target--unveiled .hub-app-name {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 560ms cubic-bezier(0.22, 1, 0.28, 1) 160ms,
+    transform 560ms cubic-bezier(0.22, 1, 0.28, 1) 160ms;
+}
+
 .hub-app-tile.hub-materialize-target--unveiled .hub-app-icon {
-  animation: hub-icon-emerge 640ms cubic-bezier(0.22, 1, 0.28, 1) 60ms forwards;
+  opacity: 1;
+  animation: hub-icon-commit 720ms cubic-bezier(0.22, 1, 0.28, 1) both;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.28, 1);
 }
 
-.hub-app-tile.hub-materialize-target--unveiled .hub-app-icon--formed .hub-app-ring__band,
-.hub-app-tile.hub-materialize-target--unveiled .hub-app-icon--formed .hub-app-ring__core,
-.hub-app-tile.hub-materialize-target--unveiled .hub-app-icon--formed .hub-app-ring__glow {
-  animation-play-state: running;
-}
-
-.hub-app-tile.hub-materialize-target--revealed:not(.hub-materialize-target--unveiled) .hub-app-name {
-  opacity: 0;
-  visibility: hidden;
-}
-
-.hub-app-tile.hub-materialize-target--revealed:not(.hub-materialize-target--unveiled)
-  .hub-app-icon--formed
-  :is(.hub-app-ring__band, .hub-app-ring__core, .hub-app-ring__glow) {
+.hub-app-tile.hub-materialize-target--unveiled .hub-app-icon--formed .hub-app-ring__band {
   animation: none !important;
-  opacity: 0;
+  opacity: 0.76;
+  transform: translate(-50%, -50%) scale(1);
 }
 
-@keyframes hub-icon-emerge {
+.hub-app-tile.hub-materialize-target--unveiled .hub-app-icon--formed .hub-app-ring__glow {
+  animation: none !important;
+  opacity: 0.88;
+  filter: blur(11px);
+}
+
+.hub-app-tile.hub-materialize-target--unveiled .hub-app-icon--formed .hub-app-ring__core {
+  animation: none !important;
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.hub-app-tile.hub-materialize-target--unveiled .hub-app-icon--formed .hub-app-ring__core svg {
+  animation: none !important;
+  opacity: 0.94;
+  transform: scale(1);
+}
+
+@keyframes hub-icon-commit {
   0% {
-    opacity: 0;
-    filter: blur(8px) brightness(1.4);
+    opacity: 1;
+    filter: blur(2px) brightness(1.1) saturate(1.05);
   }
 
-  60% {
-    opacity: 0.7;
-    filter: blur(3px) brightness(1.1);
+  55% {
+    opacity: 1;
+    filter: blur(0.8px) brightness(1.04) saturate(1.02);
   }
 
   100% {
     opacity: 1;
-    filter: blur(0) brightness(1);
+    filter: blur(0) brightness(1) saturate(1);
   }
-}
-
-.hub-app-tile.hub-materialize-target--unveiled .hub-app-icon--formed .hub-app-ring__glow {
-  opacity: 0.9;
-  animation: hub-orb-glow-formed 820ms cubic-bezier(0.22, 1, 0.28, 1) forwards;
-}
-
-.hub-app-tile.hub-materialize-target--unveiled .hub-app-icon--formed .hub-app-ring__core {
-  animation: hub-orb-core-formed 760ms cubic-bezier(0.22, 1, 0.28, 1) forwards;
-}
-
-.hub-app-tile.hub-materialize-target--revealed:not(.hub-materialize-target--unveiled)
-  .hub-app-icon--formed
-  .hub-app-ring__band {
-  opacity: 0 !important;
-  animation: none !important;
 }
 
 .hub-panel {
@@ -1403,37 +1481,13 @@ body.view-hub-active .hub-panel-dismiss:hover {
 
 @keyframes hub-orb-band-formed {
   0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.72);
-  }
-
-  100% {
-    opacity: 0.72;
+    opacity: 0.68;
     transform: translate(-50%, -50%) scale(1);
   }
-}
-
-@keyframes hub-orb-core-formed {
-  0% {
-    opacity: 0.2;
-    transform: translate(-50%, -50%) scale(0.78);
-  }
 
   100% {
-    opacity: 1;
+    opacity: 0.76;
     transform: translate(-50%, -50%) scale(1);
-  }
-}
-
-@keyframes hub-orb-glow-formed {
-  0% {
-    opacity: 0.15;
-    filter: blur(16px);
-  }
-
-  100% {
-    opacity: 0.88;
-    filter: blur(11px);
   }
 }
 
@@ -1488,11 +1542,6 @@ body.view-hub-active .hub-panel-dismiss:hover {
 .hub-app-icon--voice {
   --hub-accent: #f08070;
   color: #f08070;
-}
-
-.hub-app-icon--calendar-sync {
-  --hub-accent: #7aa0ff;
-  color: #7aa0ff;
 }
 
 .hub-app-icon--timer-actions {

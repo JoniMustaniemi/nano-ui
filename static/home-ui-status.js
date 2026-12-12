@@ -176,6 +176,15 @@ function isBaseAnswerContent(content) {
 }
 
 function restoreBaseAnswer() {
+  if (
+    typeof isEssenceArrivalSuppressingCopy === "function" &&
+    isEssenceArrivalSuppressingCopy()
+  ) {
+    if (typeof clearAnswerOutput === "function") {
+      clearAnswerOutput();
+    }
+    return;
+  }
   if (getDisplayState() === "working" || requestInFlight) {
     answerClearPending = true;
     return;
@@ -203,6 +212,13 @@ function clearActivityStatusDisplay() {
 }
 
 function renderActivityStatus(options = {}) {
+  if (
+    typeof isEssenceArrivalSuppressingCopy === "function" &&
+    isEssenceArrivalSuppressingCopy()
+  ) {
+    clearActivityStatusDisplay();
+    return;
+  }
   if (!shouldShowActivityStatus()) {
     clearActivityStatusDisplay();
     clearStatusClearTimer();
