@@ -191,6 +191,8 @@ def test_homepage_uses_remote_api_client() -> None:
     assert "./static/nano-connection-overlay.css" in html_text
     assert 'type="importmap"' in html_text
     assert "three.module.min.js" in html_text
+    assert "./static/nano-low-spec.js" in html_text
+    assert html_text.index("nano-low-spec.js") < html_text.index("essence_visualizer.js")
     assert 'type="module" src="./static/essence_visualizer.js' in html_text
     assert "three.min.js" not in html_text
     assert "./static/home-entry.js" in html_text
@@ -1234,6 +1236,40 @@ def test_debug_panel_integration() -> None:
     assert "setDebugModeEnabled" in ui_commands_js
     assert "debug_mode_on" in tool_commands_js
     assert "debug_mode_off" in tool_commands_js
+
+
+def test_low_spec_mode_and_hub_responsive_layout() -> None:
+    html_text = _load_index_html()
+    low_spec_js = (STATIC_DIR / "nano-low-spec.js").read_text(encoding="utf-8")
+    dom_js = (STATIC_DIR / "home-dom.js").read_text(encoding="utf-8")
+    state_js = (STATIC_DIR / "home-state.js").read_text(encoding="utf-8")
+    bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
+    materialize_js = (STATIC_DIR / "home-nano-materialize.js").read_text(encoding="utf-8")
+    particles_js = (STATIC_DIR / "nano-connection-particles.js").read_text(encoding="utf-8")
+    essence_js = (STATIC_DIR / "essence_visualizer.js").read_text(encoding="utf-8")
+    essence_ui_js = (STATIC_DIR / "home-ui-essence.js").read_text(encoding="utf-8")
+    ui_commands_js = _load_ui_commands_js()
+    layout_css = (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
+    components_css = (STATIC_DIR / "home-components.css").read_text(encoding="utf-8")
+
+    assert 'id="low-spec-mode-toggle"' in html_text
+    assert "lowSpecModeToggle" in dom_js
+    assert "LOW_SPEC_MODE_STORAGE_KEY" in state_js
+    assert "lowSpecModeEnabled" in state_js
+    assert "initLowSpecControl" in low_spec_js
+    assert "shouldReduceHeavyMotion" in low_spec_js
+    assert "initLowSpecControl" in bootstrap_js
+    assert "shouldReduceHeavyMotion" in materialize_js
+    assert "shouldReduceHeavyMotion" in particles_js
+    assert "setLowPower" in essence_js
+    assert "shouldReduceHeavyMotion" in essence_ui_js
+    assert "LOW_SPEC_MODE_ON_PATTERNS" in ui_commands_js
+    assert '"low_spec_mode"' in ui_commands_js
+    assert "html.nano-low-spec" in layout_css
+    assert "--hub-essence-reserve" in layout_css
+    assert "body.view-hub-active .status-meta-stack" in layout_css
+    assert "repeat(4, var(--hub-tile))" in components_css
+    assert "max-height: calc(100dvh" in components_css
 
 
 def test_calendar_recap_integration() -> None:

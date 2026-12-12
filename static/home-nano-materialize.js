@@ -617,6 +617,9 @@ function sampleEmitAngle(materializeConfig, flowDown) {
 }
 
 function prefersReducedNanoMotion() {
+  if (typeof shouldReduceHeavyMotion === "function") {
+    return shouldReduceHeavyMotion();
+  }
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 

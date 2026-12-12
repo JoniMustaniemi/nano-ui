@@ -26,6 +26,7 @@
 <script defer src="./static/nano-connection-particles.js?v=7"></script>
 <script defer src="./static/nano-connection-overlay.js?v=2"></script>
 <script defer src="./static/nano-settings.js?v=4"></script>
+<script src="./static/nano-low-spec.js?v=1"></script>
 <script type="importmap">
 {
   "imports": {
@@ -33,7 +34,7 @@
   }
 }
 </script>
-<script type="module" src="./static/essence_visualizer.js?v=idle-essence-4"></script>
+<script type="module" src="./static/essence_visualizer.js?v=idle-essence-5"></script>
 <script type="module" src="./static/home-entry.js?v=module-entry-23"></script>
 
 </head>
@@ -795,6 +796,19 @@ aria-label="Voice volume"
 <div class="console-app__surfaces" data-tool-category-panel="category-system">
 <div id="commands-system-pinned-grid" class="commands-action-grid" data-system-pinned-grid></div>
 <div id="commands-system-action-grid" class="commands-action-grid">
+<div class="commands-setting-card">
+<span class="commands-setting-card__icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 2L4 14h7l-1 8 10-14h-7l0-6z"/></svg>
+</span>
+<div class="commands-setting-card__copy">
+<span class="commands-setting-card__label">Low performance mode</span>
+<p class="commands-setting-card__hint">Shorter animations and lighter graphics. Turn off on faster devices for the full look.</p>
+</div>
+<label class="commands-switch" for="low-spec-mode-toggle">
+<input id="low-spec-mode-toggle" class="commands-switch__input" type="checkbox" role="switch" aria-label="Low performance mode" checked />
+<span class="commands-switch__track" aria-hidden="true"><span class="commands-switch__thumb"></span></span>
+</label>
+</div>
 <div class="commands-setting-card">
 <span class="commands-setting-card__icon" aria-hidden="true">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 9V5.5a2.5 2.5 0 0 1 5 0V9"/><path d="M5 9h14l-1 10H6L5 9z"/><path d="M10 13h4"/></svg>
