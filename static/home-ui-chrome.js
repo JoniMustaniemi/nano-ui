@@ -31,20 +31,76 @@ function toggleControlsHidden() {
   setControlsHidden(!controlsHidden);
 }
 
-function openKeyboardPanel() {
+function measureOrbForKeyboard() {
+  if (typeof measureEssenceOrb === "function") {
+    return measureEssenceOrb();
+  }
+  return {
+    x: window.innerWidth / 2,
+    y: window.innerHeight * 0.52,
+    radius: Math.min(window.innerWidth, window.innerHeight) * 0.16,
+  };
+}
+
+function bloomEssenceForKeyboard() {
+  if (typeof bloomEssenceOrb === "function") {
+    bloomEssenceOrb();
+  }
+}
+
+async function openKeyboardPanel() {
   if (getDisplayState() === "working") {
     return;
   }
   keyboardOpen = true;
   keyboardPanel.hidden = false;
+  keyboardPanel.classList.add("keyboard-panel--composing");
   document.body.classList.add("keyboard-open");
+  bloomEssenceForKeyboard();
+
+  const orb = measureOrbForKeyboard();
+  const composerEl = keyboardPanel.querySelector(".keyboard-composer");
+  const panelRect = composerEl
+    ? composerEl.getBoundingClientRect()
+    : keyboardPanel.getBoundingClientRect();
+
+  const beginKeyboardHandoff = () => {
+    keyboardPanel.classList.remove("keyboard-panel--composing");
+    keyboardPanel.classList.add("keyboard-panel--handoff");
+    requestAnimationFrame(() => {
+      keyboardPanel.classList.add("keyboard-panel--handoff-ready");
+    });
+  };
+
+  if (typeof playKeyboardComposeEffect === "function") {
+    await playKeyboardComposeEffect(orb, panelRect, { onHandoff: beginKeyboardHandoff });
+  } else {
+    beginKeyboardHandoff();
+    await new Promise((resolve) => window.setTimeout(resolve, 480));
+  }
+
+  await new Promise((resolve) => window.setTimeout(resolve, 720));
+  keyboardPanel.classList.remove("keyboard-panel--handoff", "keyboard-panel--handoff-ready");
   messageBox.focus();
 }
 
 function closeKeyboardPanel() {
   keyboardOpen = false;
+  if (typeof clearEssenceNanoPresent === "function") {
+    clearEssenceNanoPresent();
+  }
+  document.body.classList.remove("nano-materialize-active");
   document.body.classList.remove("keyboard-open");
+  keyboardPanel.classList.remove(
+    "keyboard-panel--composing",
+    "keyboard-panel--handoff",
+    "keyboard-panel--handoff-ready",
+  );
   keyboardPanel.hidden = true;
+  const composeCanvas = document.getElementById("nano-materialize-canvas");
+  if (composeCanvas) {
+    composeCanvas.hidden = true;
+  }
 }
 
 function syncStatusMetaStrip() {

@@ -161,27 +161,25 @@ aria-label="Menu"
 
 </section>
 
+<canvas id="nano-materialize-canvas" class="nano-materialize-canvas" hidden aria-hidden="true"></canvas>
+
 <section id="keyboard-panel" class="keyboard-panel" hidden>
 
 <label class="sr-only" for="message">Message for Nano</label>
 
-<textarea
+<div class="keyboard-composer" role="group" aria-label="Message Nano">
 
-id="message"
+<textarea id="message" class="keyboard-composer-input" rows="1" aria-label="Message" spellcheck="true"></textarea>
 
-placeholder="Type to Nano... (Enter to send)"
+<button id="send" class="keyboard-composer-send" type="button" aria-label="Send message" tabindex="-1">
 
-rows="3"
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
 
-></textarea>
-
-<div class="keyboard-actions">
-
-<button id="send" type="button">Send</button>
+</button>
 
 </div>
 
-<p id="reply-status" class="reply-status"></p>
+<p id="reply-status" class="keyboard-composer-status"></p>
 
 </section>
 
