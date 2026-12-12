@@ -23,7 +23,7 @@ const VIEW_SUBTITLES = {
   hub: "Open a view or settings",
   connection: "Point this UI at your Nano Core API.",
   voice: "Volume and hands-free listening",
-  drive: "Ask questions about files your Pi can read.",
+  drive: "Ask questions about files in your Nano folder on Drive.",
 };
 
 const VIEW_OPEN_ACK = {

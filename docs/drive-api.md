@@ -6,6 +6,7 @@ Nano Core exposes read-only Google Drive access (library, cache on Pi, Q&A). Nan
 
 - Valid `token.json` with `drive.readonly` (re-run `nano-core auth-google` after enabling the Drive API in GCP).
 - The Google account on the Pi must be able to open files listed in the library.
+- Put files Nano should read in a Drive folder named **Nano** (direct children only). That folder name is fixed in nano-core; users cannot pick another folder in the UI.
 
 ## Opening Drive mode
 
