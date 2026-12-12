@@ -947,6 +947,9 @@ function shouldRunEssenceAmbientParticles() {
     return false;
   }
   if (document.body.classList.contains("nano-materialize-active")) {
+    if (document.body.classList.contains("view-hub-releasing")) {
+      return true;
+    }
     return false;
   }
   if (document.body.classList.contains("nano-essence-arriving")) {
@@ -1178,6 +1181,9 @@ function shouldRetryEssenceAmbientSync() {
     return false;
   }
   if (document.body.classList.contains("nano-materialize-active")) {
+    if (document.body.classList.contains("view-hub-releasing")) {
+      return true;
+    }
     return false;
   }
   if (typeof reconnectInProgress !== "undefined" && reconnectInProgress) {

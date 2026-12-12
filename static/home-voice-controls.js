@@ -197,7 +197,17 @@ function stopVoiceInputStream() {
   voiceInputStream = null;
 }
 
+function shouldAcquireVoiceInputStream() {
+  if (typeof isCoarsePointerDevice === "function" && isCoarsePointerDevice()) {
+    return false;
+  }
+  return true;
+}
+
 async function ensureVoiceInputStream() {
+  if (!shouldAcquireVoiceInputStream()) {
+    return true;
+  }
   if (isVoiceInputStreamActive()) {
     return true;
   }

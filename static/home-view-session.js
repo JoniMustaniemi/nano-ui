@@ -26,8 +26,10 @@ const VIEW_SUBTITLES = {
   drive: "Ask questions about files in your Nano folder on Drive.",
 };
 
+const HUB_OPEN_LINE = "Regenerating user interface.";
+
 const VIEW_OPEN_ACK = {
-  hub: "Opening menu.",
+  hub: HUB_OPEN_LINE,
   brains: "Opening Brains.",
   storage: "Opening Vault.",
   connection: "Opening connection settings.",
@@ -107,12 +109,43 @@ function isViewSessionActive() {
   return viewSessionActive;
 }
 
+function canDismissHubFromEssenceClick() {
+  return (
+    viewSessionActive &&
+    activeView === "hub" &&
+    document.body.classList.contains("view-hub-active") &&
+    !hubCloseAnimationActive &&
+    !hubCloseShellFadeStarted
+  );
+}
+
+function dismissHubFromEssenceClick() {
+  if (!canDismissHubFromEssenceClick()) {
+    return false;
+  }
+  void closeViewSession({ reason: "ui" });
+  return true;
+}
+
+window.dismissHubFromEssenceClick = dismissHubFromEssenceClick;
+
 function getActiveViewSession() {
   return viewSessionActive ? activeView : null;
 }
 
 function isViewSessionVoiceGated() {
   return viewSessionActive;
+}
+
+function hideAllViewPanels() {
+  for (const getPanel of Object.values(VIEW_PANELS)) {
+    const panel = getPanel();
+    if (!panel) {
+      continue;
+    }
+    panel.setAttribute("hidden", "");
+    panel.classList.remove("active");
+  }
 }
 
 function showViewPanel(view) {
@@ -197,6 +230,9 @@ function setViewModalExpanded(expanded) {
 }
 
 function prepareViewSwitch(fromView) {
+  if (fromView === "hub") {
+    document.querySelector(".hub-apps-stage")?.classList.add("hub-apps-stage--switching");
+  }
   if (fromView === "calendar") {
     if (typeof closeCalendarDayPanel === "function") {
       closeCalendarDayPanel();
@@ -270,6 +306,24 @@ function applyViewModalHeadline(view) {
   updateViewModalBack();
 }
 
+function resetViewModalPanelChrome() {
+  if (!viewModalPanel) {
+    return;
+  }
+  viewModalPanel.classList.remove(
+    "view-modal-panel--commands",
+    "view-modal-panel--settings",
+    "view-modal-panel--console-app",
+    "view-modal-panel--voice-app",
+    "view-modal-panel--drive-app",
+    "view-modal-panel--connection-app",
+    "view-modal-panel--system-app",
+    "view-modal-panel--timers-app",
+    "view-modal-panel--immersive",
+    "view-modal-panel--hub",
+  );
+}
+
 function clearViewModalMaterializeClasses() {
   if (!viewModal) {
     return;
@@ -279,6 +333,8 @@ function clearViewModalMaterializeClasses() {
     "view-modal--handoff",
     "view-modal--handoff-ready",
     "view-modal--particle-compose",
+    "view-modal--section-open",
+    "view-modal--section-closing",
   );
 }
 
@@ -373,6 +429,34 @@ function dissolveHubMaterializeTile(index) {
   icon?.getAnimations?.().forEach((animation) => animation.cancel());
 }
 
+function presentHubShellInstantly() {
+  showViewPanel("hub");
+  for (let index = 0; index < getHubMaterializeTiles().length; index += 1) {
+    unveilHubMaterializeTile(index);
+  }
+  finishHubMaterializePresentation();
+  if (viewModal) {
+    viewModal.classList.remove(
+      "view-modal--hub-intro",
+      "view-modal--composing",
+      "view-modal--handoff",
+      "view-modal--handoff-ready",
+    );
+    viewModal.classList.add("view-modal--hub-materialize", "view-modal--hub-ready");
+  }
+  clearViewModalMaterializeClasses();
+}
+
+function handleViewModalCloseRequest() {
+  if (viewSessionActive && activeView !== "hub" && viewReturnStack.length > 0) {
+    void goBackViewSession();
+    return;
+  }
+  void closeViewSession({ reason: "ui" });
+}
+
+window.handleViewModalCloseRequest = handleViewModalCloseRequest;
+
 function finishHubMaterializePresentation() {
   if (viewModal) {
     viewModal.classList.remove("view-modal--hub-intro");
@@ -415,6 +499,7 @@ function clearHubMaterializeClasses() {
       "hub-apps-stage--composing",
       "hub-apps-stage--intro-done",
       "hub-apps-stage--particles-only",
+      "hub-apps-stage--switching",
     );
   }
   for (const tile of getHubMaterializeTiles()) {
@@ -427,26 +512,64 @@ function clearHubMaterializeClasses() {
   }
 }
 
-async function openViewModalShell(view) {
+async function openViewModalShell(view, { fromViewBack = false } = {}) {
   if (!viewModal || !viewModalTitle || !viewModalPanel) {
     return false;
   }
   const isHub = view === "hub";
   applyViewModalHeadline(view);
-  showViewPanel(view);
   clearViewModalMaterializeClasses();
   clearHubMaterializeClasses();
-  viewModal.classList.add("open", "view-modal--composing");
-  if (!isHub) {
-    viewModal.classList.add("view-modal--particle-compose");
+  if (isHub && fromViewBack) {
+    pendingViewLaunchIconRect = null;
+    viewModal.classList.add("open");
+    presentHubShellInstantly();
+    viewModal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("view-modal-open");
+    document.body.classList.add("view-hub-active");
+    document.body.classList.remove("view-calendar-active");
+    setViewModalExpanded(true);
+    if (typeof bloomEssenceOrb === "function") {
+      bloomEssenceOrb();
+    }
+    if (viewModalClose) {
+      viewModalClose.focus();
+    }
+    return true;
   }
+  if (!isHub) {
+    consumePendingViewLaunchIconRect();
+    showViewPanel(view);
+    viewModal.classList.add("open");
+    viewModal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("view-modal-open");
+    if (document.body.classList.contains("view-hub-active")) {
+      document.body.classList.remove("view-hub-active");
+    }
+    document.body.classList.toggle("view-calendar-active", view === "calendar" || view === "drive");
+    setViewModalExpanded(true);
+    if (typeof setEssenceNanoPresent === "function") {
+      setEssenceNanoPresent(true);
+    }
+    if (viewModalClose) {
+      viewModalClose.focus();
+    }
+    return true;
+  }
+
+  showViewPanel(view);
+  viewModal.classList.add("open", "view-modal--composing");
   if (isHub) {
     pendingViewLaunchIconRect = null;
     viewModal.classList.add("view-modal--hub-materialize", "view-modal--hub-intro");
     resetHubMaterializeTiles();
+    announceHubOpenLine();
   }
   viewModal.setAttribute("aria-hidden", "false");
   document.body.classList.add("view-modal-open");
+  if (!isHub && document.body.classList.contains("view-hub-active")) {
+    document.body.classList.remove("view-hub-active");
+  }
   document.body.classList.toggle("view-hub-active", isHub);
   document.body.classList.toggle("view-calendar-active", view === "calendar" || view === "drive");
   setViewModalExpanded(true);
@@ -461,14 +584,6 @@ async function openViewModalShell(view) {
     typeof measureEssenceOrb === "function"
       ? measureEssenceOrb()
       : { x: window.innerWidth / 2, y: window.innerHeight * 0.52, radius: 80 };
-
-  const beginViewHandoff = () => {
-    viewModal.classList.remove("view-modal--composing");
-    viewModal.classList.add("view-modal--handoff");
-    requestAnimationFrame(() => {
-      viewModal.classList.add("view-modal--handoff-ready");
-    });
-  };
 
   const finishHubNanoIntro = () => {
     viewModal.classList.remove("view-modal--hub-intro");
@@ -500,14 +615,6 @@ async function openViewModalShell(view) {
         finishHubNanoIntro();
         await new Promise((resolve) => window.setTimeout(resolve, 480));
       }
-    } else {
-      const panelRect = viewModalPanel.getBoundingClientRect();
-      const launchIconRect = consumePendingViewLaunchIconRect();
-      await runMaterialize(orb, panelRect, {
-        preset: "view-panel",
-        launchIconRect,
-        onHandoff: beginViewHandoff,
-      });
     }
   } else if (isHub) {
     viewModal.classList.remove("view-modal--hub-intro");
@@ -516,12 +623,9 @@ async function openViewModalShell(view) {
     }
     viewModal.classList.remove("view-modal--composing");
     await new Promise((resolve) => window.setTimeout(resolve, 480));
-  } else {
-    beginViewHandoff();
-    await new Promise((resolve) => window.setTimeout(resolve, 480));
   }
 
-  await new Promise((resolve) => window.setTimeout(resolve, isHub ? 280 : 520));
+  await new Promise((resolve) => window.setTimeout(resolve, 280));
   clearViewModalMaterializeClasses();
   if (isHub) {
     finishHubMaterializePresentation();
@@ -532,13 +636,17 @@ async function openViewModalShell(view) {
     );
   }
 
-  if (viewModalClose) {
+  if (isHub && viewModalClose) {
     viewModalClose.focus();
   }
   return true;
 }
 
-function closeViewModalShell() {
+async function closeViewModalShell({
+  awaitHubFade = false,
+  hubSoftSettle = false,
+  skipInstantDismiss = false,
+} = {}) {
   if (!viewModal) {
     return;
   }
@@ -546,24 +654,57 @@ function closeViewModalShell() {
   if (active instanceof HTMLElement && viewModal.contains(active)) {
     active.blur();
   }
-  hideHubAppsGridForCloseOutro();
-  // Hide the shell before clearing materialize classes so legacy hub chrome cannot flash.
-  viewModal.classList.add("view-modal--instant-dismiss");
-  viewModal.classList.remove("open");
-  viewModal.setAttribute("aria-hidden", "true");
-  document.body.classList.remove("view-modal-open");
-  if (viewPanelHub) {
-    viewPanelHub.setAttribute("hidden", "");
-    viewPanelHub.classList.remove("active");
+
+  endSectionOpenChrome();
+  endSectionCloseChrome();
+
+  if (
+    !hubCloseAnimationActive &&
+    !document.body.classList.contains("view-hub-closing") &&
+    typeof dismissNanoMaterializeCanvas === "function"
+  ) {
+    dismissNanoMaterializeCanvas();
   }
+
+  const hubFadeInFlight = hubCloseShellFadeStarted;
+  if (!hubFadeInFlight) {
+    hideHubAppsGridForCloseOutro();
+    if (!skipInstantDismiss) {
+      viewModal.classList.add("view-modal--instant-dismiss");
+    }
+    viewModal.classList.remove("open");
+    viewModal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("view-modal-open");
+  } else if (awaitHubFade && !hubSoftSettle) {
+    await waitHubCloseShellFadeMs();
+  }
+
+  hideAllViewPanels();
+  resetViewModalPanelChrome();
   clearHubMaterializeClasses();
   clearViewModalMaterializeClasses();
+  viewModal.classList.remove("open");
+  document.body.classList.remove("view-modal-open");
   document.body.classList.remove("view-hub-active");
   document.body.classList.remove("view-calendar-active");
   document.body.classList.remove("view-hub-closing");
+  document.body.classList.remove("nano-materialize-active");
   setViewModalExpanded(false);
-  viewModal.classList.remove("view-modal--hub-closing", "view-modal--instant-dismiss");
-  if (typeof clearEssenceNanoPresent === "function") {
+  viewModal.classList.remove(
+    "view-modal--hub-closing",
+    "view-modal--instant-dismiss",
+    "view-modal--hub-shell-fade",
+  );
+  if (hubSoftSettle) {
+    document.body.classList.add("view-hub-wake-settled");
+    window.requestAnimationFrame(() => {
+      document.body.classList.remove("view-hub-releasing", "view-hub-wake-settled");
+    });
+  } else {
+    document.body.classList.remove("view-hub-releasing");
+  }
+  hubCloseShellFadeStarted = false;
+  if (!hubSoftSettle && typeof clearEssenceNanoPresent === "function") {
     clearEssenceNanoPresent();
   }
 }
@@ -609,7 +750,7 @@ async function openViewSession(view, { source = "ui", fromViewBack = false, comm
   viewSessionActive = true;
   viewSessionSource = source;
   applyViewSessionChrome(view);
-  if (!(await openViewModalShell(view))) {
+  if (!(await openViewModalShell(view, { fromViewBack }))) {
     activeView = previousView;
     viewSessionActive = previousSessionActive;
     viewSessionSource = previousSessionSource;
@@ -644,6 +785,78 @@ async function openViewSession(view, { source = "ui", fromViewBack = false, comm
 }
 
 let hubCloseAnimationActive = false;
+let hubCloseShellFadeStarted = false;
+function applySectionLaunchTransform(launchIconRect) {
+  if (!viewModalPanel || !launchIconRect || launchIconRect.width < 2) {
+    return;
+  }
+  const cx = launchIconRect.left + launchIconRect.width / 2;
+  const cy = launchIconRect.top + launchIconRect.height / 2;
+  const panel = viewModalPanel.getBoundingClientRect();
+  const originX = ((cx - panel.left) / Math.max(1, panel.width)) * 100;
+  const originY = ((cy - panel.top) / Math.max(1, panel.height)) * 100;
+  viewModalPanel.style.setProperty("--section-launch-origin-x", `${originX}%`);
+  viewModalPanel.style.setProperty("--section-launch-origin-y", `${originY}%`);
+}
+
+function clearSectionLaunchTransform() {
+  viewModalPanel?.style.removeProperty("--section-launch-origin-x");
+  viewModalPanel?.style.removeProperty("--section-launch-origin-y");
+}
+
+function beginSectionOpenChrome(launchIconRect) {
+  document.body.classList.add("view-section-opening");
+  applySectionLaunchTransform(launchIconRect);
+}
+
+function endSectionOpenChrome() {
+  document.body.classList.remove("view-section-opening");
+  clearSectionLaunchTransform();
+  viewModal?.classList.remove("view-modal--section-open");
+}
+
+function endSectionCloseChrome() {
+  document.body.classList.remove("view-section-closing");
+  viewModal?.classList.remove("view-modal--section-closing");
+}
+
+async function runAppSectionCloseIfNeeded() {
+  return;
+}
+
+window.runAppSectionCloseIfNeeded = runAppSectionCloseIfNeeded;
+
+const HUB_CLOSE_SHELL_FADE_MS = 680;
+
+function waitHubCloseShellFadeMs(ms = HUB_CLOSE_SHELL_FADE_MS) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function endViewSessionForHubRelease() {
+  viewReturnStack = [];
+  viewSessionActive = false;
+  activeView = null;
+  viewSessionSource = null;
+  if (typeof clearActivityStatusDisplay === "function") {
+    clearActivityStatusDisplay();
+  }
+}
+
+function beginHubCloseShellFade() {
+  if (hubCloseShellFadeStarted || !viewModal) {
+    return false;
+  }
+  hubCloseShellFadeStarted = true;
+  endViewSessionForHubRelease();
+  hideHubAppsGridForCloseOutro();
+  document.body.classList.add("view-hub-releasing");
+  document.body.classList.remove("view-hub-closing");
+  viewModal.classList.remove("view-modal--hub-closing");
+  viewModal.setAttribute("aria-hidden", "true");
+  return true;
+}
+
+window.beginHubCloseShellFade = beginHubCloseShellFade;
 
 async function runHubCloseDecomposeIfNeeded() {
   const isHub =
@@ -683,28 +896,68 @@ async function runHubCloseDecomposeIfNeeded() {
 
 async function closeViewSession({ reason = "ui", restoreWake = true } = {}) {
   if (!viewSessionActive) {
-    closeViewModalShell();
+    await closeViewModalShell();
     resetViewSessionListening();
     return;
   }
+  const closingHub =
+    activeView === "hub" && document.body.classList.contains("view-hub-active");
   await runHubCloseDecomposeIfNeeded();
-  viewReturnStack = [];
-  viewSessionActive = false;
-  activeView = null;
-  viewSessionSource = null;
+  if (viewSessionActive) {
+    endViewSessionForHubRelease();
+  }
   resetViewSessionListening();
-  closeViewModalShell();
+  if (closingHub && hubCloseShellFadeStarted) {
+    if (typeof restoreBaseAnswer === "function") {
+      restoreBaseAnswer();
+    } else if (typeof clearActivityStatusDisplay === "function") {
+      clearActivityStatusDisplay();
+    }
+    renderState();
+  }
+  await closeViewModalShell({
+    hubSoftSettle: closingHub && hubCloseShellFadeStarted,
+  });
   controlsHidden = true;
   closeKeyboardPanel();
+  if (!closingHub || !hubCloseShellFadeStarted) {
+    applyControlsVisibility();
+    if (restoreWake) {
+      returnToWakeDetection({ skipRenderState: false });
+    }
+    renderState();
+    return;
+  }
   applyControlsVisibility();
   if (restoreWake) {
-    returnToWakeDetection();
+    returnToWakeDetection({ skipRenderState: true });
   }
-  renderState();
 }
 
 function getViewOpenAck(view) {
   return VIEW_OPEN_ACK[view] || "Opening.";
+}
+
+function announceHubOpenLine() {
+  const line = HUB_OPEN_LINE;
+  const useVoice =
+    typeof voiceAvailable !== "undefined" &&
+    voiceAvailable &&
+    typeof playVoice === "function";
+  const reducedMotion =
+    typeof prefersReducedNanoMotion === "function" && prefersReducedNanoMotion();
+
+  if (typeof setAnswer === "function") {
+    setAnswer(line, {
+      animate: !reducedMotion,
+      bypassSpeechGuard: true,
+      deferClearUntilSpeech: useVoice,
+    });
+  }
+
+  if (useVoice) {
+    void playVoice(line, { skipAnswerUpdate: true });
+  }
 }
 
 async function openHubSession({ source = "ui" } = {}) {

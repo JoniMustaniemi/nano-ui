@@ -272,6 +272,102 @@ const NANO_MATERIALIZE_PRESETS = {
       branchLengthScale: 0.78,
     },
   },
+  "app-section-open": {
+    durationMs: 2160,
+    handoffProgress: 0.74,
+    particleCount: 300,
+    target: { distribution: "fill", flow: "auto" },
+    ghost: { style: "panel" },
+    timing: {
+      emitDelayMax: 0.18,
+      emitTravelRatio: 0.11,
+      pathEase: "linear",
+      travelFadeIn: 0.12,
+      ghostLineStart: 0.36,
+      orbBurstRatio: 0.22,
+    },
+    motion: {
+      continuousFlow: true,
+      uniformPath: true,
+      follow: 0.3,
+      viewPanelTether: true,
+      followSettleFrom: 0.88,
+      pathCurvature: 1.32,
+      pathSplit: 0.32,
+      pathMessiness: 0.98,
+      wanderScale: 0.9,
+    },
+    emit: {
+      directionMode: "tri",
+      sectorSpread: Math.PI / 4.5,
+      fromCenter: true,
+      burstRadiusMin: 0.08,
+      burstRadiusMax: 0.42,
+    },
+    visual: {
+      alphaScale: 0.46,
+      strandScale: 4.1,
+      lineScale: 0.36,
+      headScale: 0.4,
+      strokeAlpha: 0.6,
+      headAlpha: 0.36,
+      softHead: true,
+      trailPoints: 14,
+      useRibbonTrail: true,
+      branchCount: 2,
+      branchSpread: 2.4,
+      branchAlpha: 0.3,
+      branchLengthScale: 0.7,
+    },
+  },
+  "app-section-close": {
+    durationMs: 1840,
+    handoffProgress: 1,
+    particleCount: 260,
+    target: { distribution: "fill", flow: "auto" },
+    ghost: { style: "panel" },
+    timing: {
+      emitDelayMax: 0.14,
+      emitTravelRatio: 0.1,
+      pathEase: "linear",
+      travelFadeIn: 0.1,
+      ghostLineStart: 0.34,
+      orbBurstRatio: 0.2,
+    },
+    motion: {
+      continuousFlow: true,
+      uniformPath: true,
+      follow: 0.28,
+      viewPanelTether: true,
+      followSettleFrom: 0.86,
+      pathCurvature: 1.28,
+      pathSplit: 0.3,
+      pathMessiness: 0.92,
+      wanderScale: 0.85,
+    },
+    emit: {
+      directionMode: "tri",
+      sectorSpread: Math.PI / 4.8,
+      fromCenter: true,
+      burstRadiusMin: 0.08,
+      burstRadiusMax: 0.4,
+    },
+    visual: {
+      alphaScale: 0.42,
+      strandScale: 3.8,
+      lineScale: 0.34,
+      headScale: 0.38,
+      strokeAlpha: 0.56,
+      headAlpha: 0.34,
+      softHead: true,
+      trailPoints: 12,
+      useRibbonTrail: true,
+      branchCount: 1,
+      branchSpread: 2.2,
+      branchAlpha: 0.28,
+      branchLengthScale: 0.68,
+    },
+  },
   "essence-arrival": {
     durationMs: 4200,
     handoffProgress: 0.94,
@@ -2905,6 +3001,8 @@ function extractMaterializeCallbacks(options = {}) {
       typeof options.onSectionDissolve === "function" ? options.onSectionDissolve : null,
     onSectionCollapse:
       typeof options.onSectionCollapse === "function" ? options.onSectionCollapse : null,
+    onReverseHandoff:
+      typeof options.onReverseHandoff === "function" ? options.onReverseHandoff : null,
   };
 }
 
@@ -3121,22 +3219,34 @@ async function finishMaterializeCanvas(options = {}) {
     return;
   }
   const { ctx, width, height } = resizeMaterializeCanvas(canvas, { resetBuffer: false });
-  ctx?.clearRect(0, 0, width, height);
-  await fadeOutMaterializeCanvas(canvas, options);
+  const hubClosing = document.body.classList.contains("view-hub-closing");
+  if (hubClosing && typeof window.beginHubCloseShellFade === "function") {
+    window.beginHubCloseShellFade();
+  }
+  if (options.preserveLastFrame !== true) {
+    ctx?.clearRect(0, 0, width, height);
+  }
+  const fadeMode = options.mode ?? (hubClosing ? "essence-settle" : "default");
+  await fadeOutMaterializeCanvas(canvas, { mode: fadeMode });
   canvas.hidden = true;
   canvas.classList.remove(
     "nano-materialize-canvas--fade-out",
     "nano-materialize-canvas--essence-settle",
   );
-  document.body.classList.remove("nano-materialize-active");
-  if (typeof updateEssenceState === "function") {
-    const releaseAmbient =
-      options.mode !== "essence-settle" && options.essenceAmbientRelease !== false;
-    updateEssenceState({
-      essenceAmbientRelease: releaseAmbient,
-      essenceAmbientReleaseDelay: releaseAmbient ? 120 : 0,
-    });
+  if (!hubClosing) {
+    document.body.classList.remove("nano-materialize-active");
+    if (typeof updateEssenceState === "function") {
+      const releaseAmbient =
+        options.mode !== "essence-settle" && options.essenceAmbientRelease !== false;
+      updateEssenceState({
+        essenceAmbientRelease: releaseAmbient,
+        essenceAmbientReleaseDelay: releaseAmbient ? 120 : 0,
+      });
+    }
+    return;
   }
+
+  document.body.classList.remove("nano-materialize-active");
 }
 
 const HUB_TILE_COMPOSE_SPEED = 1.5 * 1.3;
@@ -3470,6 +3580,286 @@ async function playHubTileComposeSequence(orb, targetRects, options = {}) {
   await finishMaterializeCanvas();
 }
 
+const APP_SECTION_OPEN_TOTAL_MS = 2160;
+const APP_SECTION_CLOSE_TOTAL_MS = 1840;
+const APP_SECTION_HANDOFF_PROGRESS = 0.74;
+const APP_SECTION_PANEL_MORPH_END = 0.62;
+
+function validMaterializeRect(rect) {
+  return Boolean(rect && rect.width > 2 && rect.height > 2);
+}
+
+function lerpMaterializeRect(a, b, t) {
+  const u = Math.max(0, Math.min(1, t));
+  return {
+    left: a.left + (b.left - a.left) * u,
+    top: a.top + (b.top - a.top) * u,
+    width: a.width + (b.width - a.width) * u,
+    height: a.height + (b.height - a.height) * u,
+  };
+}
+
+function resolvePanelHeaderAnchorRect(panelRect, view) {
+  const header =
+    document.getElementById("view-modal-header") ||
+    document.querySelector("#view-modal-panel .view-modal-header");
+  if (header) {
+    const bounds = header.getBoundingClientRect();
+    if (validMaterializeRect(bounds)) {
+      return {
+        left: bounds.left,
+        top: bounds.top,
+        width: bounds.width,
+        height: bounds.height,
+      };
+    }
+  }
+  const immersive = view === "calendar" || view === "drive";
+  const height = immersive
+    ? Math.min(96, Math.max(56, panelRect.height * 0.13))
+    : Math.min(72, Math.max(48, panelRect.height * 0.1));
+  const width = Math.min(panelRect.width * 0.74, 520);
+  return {
+    left: panelRect.left + (panelRect.width - width) / 2,
+    top: panelRect.top + (immersive ? 10 : 14),
+    width,
+    height,
+  };
+}
+
+function resolveHubTileRectForView(view) {
+  if (!view || view === "hub") {
+    return null;
+  }
+  let target = view;
+  if (target === "calendar") {
+    target = "calendar";
+  }
+  if (target === "category-calendar") {
+    target = "calendar";
+  }
+  const tile = document.querySelector(`.hub-app-tile[data-hub-target="${target}"]`);
+  const icon = tile?.querySelector(".hub-app-icon") || tile;
+  if (!icon) {
+    return null;
+  }
+  const bounds = icon.getBoundingClientRect();
+  return validMaterializeRect(bounds) ? bounds : null;
+}
+
+function squareRectAround(bounds, scale = 1) {
+  const size = Math.max(bounds.width, bounds.height) * scale;
+  const cx = bounds.left + bounds.width / 2;
+  const cy = bounds.top + bounds.height / 2;
+  return {
+    left: cx - size / 2,
+    top: cy - size / 2,
+    width: size,
+    height: size,
+  };
+}
+
+function resolveSectionPanelSeedRect(launchIconRect, panelRect, view) {
+  if (validMaterializeRect(launchIconRect)) {
+    return squareRectAround(launchIconRect, 1.04);
+  }
+  const header = resolvePanelHeaderAnchorRect(panelRect, view);
+  const width = Math.min(panelRect.width * 0.48, Math.max(header.width, 180));
+  const height = Math.min(panelRect.height * 0.12, Math.max(header.height * 0.85, 52));
+  return {
+    left: panelRect.left + (panelRect.width - width) / 2,
+    top: panelRect.top + Math.max(10, header.top - panelRect.top),
+    width,
+    height,
+  };
+}
+
+function resolveSectionPanelEndRect(target, view, panelRect, launchIconRect) {
+  if (target === "hub") {
+    const tileRect = resolveHubTileRectForView(view);
+    if (validMaterializeRect(tileRect)) {
+      return squareRectAround(tileRect, 1.04);
+    }
+  }
+  return resolveSectionPanelSeedRect(launchIconRect, panelRect, view);
+}
+
+function drawSectionPanelOrbTether(ctx, width, height, progress, orb, config) {
+  const burstRatio = config.timing.orbBurstRatio ?? 0.22;
+  const introProgress = Math.min(1, progress / Math.max(0.001, burstRatio * 1.35));
+  let tetherStrength = easeOutCubic(introProgress) * 0.46;
+  if (progress > 0.22) {
+    tetherStrength = Math.max(0.3, tetherStrength - smoothstep((progress - 0.22) / 0.58) * 0.14);
+  }
+  drawOrbBurst(ctx, width, height, 1, orb, 1, { sustainStrength: tetherStrength });
+}
+
+function drawSectionPanelMaterializeLayers(
+  ctx,
+  width,
+  height,
+  progress,
+  orb,
+  panelRect,
+  frameRect,
+  config,
+  particles,
+  { particleScale = 1, ghostStrength = 1 } = {},
+) {
+  const particleProgress = Math.max(0, Math.min(1, progress));
+  if (particleProgress > 0.02 && particleScale > 0.03) {
+    drawMaterializeFrame(
+      ctx,
+      width,
+      height,
+      particles,
+      particleProgress,
+      orb,
+      panelRect,
+      {
+        ...config,
+        frameAlphaScale: particleScale * 0.68,
+        motion: {
+          ...config.motion,
+          viewPanelTether: true,
+          hubOrbitForm: false,
+          hubEssenceTether: true,
+        },
+        ghost: { style: "none" },
+      },
+      { clearCanvas: false, drawOrbEffects: false, skipGhost: true },
+    );
+  }
+  if (ghostStrength > 0.04 && validMaterializeRect(frameRect)) {
+    drawMaterializeGhost(ctx, frameRect, ghostStrength, "panel");
+  }
+}
+
+async function playAppSectionOpenSequence(orb, panelRect, options = {}) {
+  const callbacks = extractMaterializeCallbacks(options);
+  const launchIconRect = options.launchIconRect ?? null;
+  const view = options.view ?? null;
+  const seedRect = resolveSectionPanelSeedRect(launchIconRect, panelRect, view);
+
+  if (!validMaterializeRect(seedRect) || !validMaterializeRect(panelRect)) {
+    callbacks.onHandoff?.();
+    return;
+  }
+
+  if (prefersReducedNanoMotion()) {
+    callbacks.onHandoff?.();
+    return;
+  }
+
+  setEssenceNanoPresent(true);
+  const config = resolveNanoMaterializeConfig({ preset: "app-section-open" });
+  const particles = createMaterializeParticles(orb, panelRect, config);
+
+  await runMaterializeAnimation({
+    durationMs: APP_SECTION_OPEN_TOTAL_MS,
+    handoffProgress: 2,
+    retainCanvas: true,
+    collapseAmbientParticles: true,
+    releaseAmbientParticles: false,
+    drawFrame: (ctx, width, height, progress) => {
+      ctx.clearRect(0, 0, width, height);
+      drawSectionPanelOrbTether(ctx, width, height, progress, orb, config);
+
+      const morphU = easeInOutCubic(Math.min(1, progress / APP_SECTION_PANEL_MORPH_END));
+      const frameRect = lerpMaterializeRect(seedRect, panelRect, morphU);
+      const particleProgress = Math.min(1, progress * 1.06);
+      const particleFade =
+        progress > 0.58 ? 1 - easeInOutCubic((progress - 0.58) / 0.38) : 1;
+      const ghostStrength = Math.min(1, 0.56 + morphU * 0.44) * particleFade;
+
+      drawSectionPanelMaterializeLayers(
+        ctx,
+        width,
+        height,
+        particleProgress,
+        orb,
+        panelRect,
+        frameRect,
+        config,
+        particles,
+        { particleScale: particleFade, ghostStrength },
+      );
+    },
+  });
+
+  callbacks.onHandoff?.();
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await finishMaterializeCanvas({ preserveLastFrame: true });
+}
+
+async function playAppSectionCloseSequence(orb, panelRect, options = {}) {
+  const callbacks = extractMaterializeCallbacks(options);
+  const target = options.target === "hub" ? "hub" : "wake";
+  const view = options.view ?? null;
+  const endRect = resolveSectionPanelEndRect(
+    target,
+    view,
+    panelRect,
+    options.launchIconRect ?? null,
+  );
+
+  if (!validMaterializeRect(endRect) || !validMaterializeRect(panelRect)) {
+    callbacks.onReverseHandoff?.();
+    callbacks.onHandoff?.();
+    return;
+  }
+
+  if (prefersReducedNanoMotion()) {
+    callbacks.onReverseHandoff?.();
+    callbacks.onHandoff?.();
+    return;
+  }
+
+  callbacks.onReverseHandoff?.();
+  setEssenceNanoPresent(true);
+
+  const config = resolveNanoMaterializeConfig({ preset: "app-section-close" });
+  const particles = createMaterializeParticles(orb, panelRect, config);
+
+  await runMaterializeAnimation({
+    durationMs: APP_SECTION_CLOSE_TOTAL_MS,
+    handoffProgress: 2,
+    retainCanvas: true,
+    chainCompose: true,
+    collapseAmbientParticles: false,
+    releaseAmbientParticles: false,
+    drawFrame: (ctx, width, height, progress) => {
+      ctx.clearRect(0, 0, width, height);
+      const retreat = easeInOutCubic(progress);
+      drawSectionPanelOrbTether(ctx, width, height, Math.max(0.15, 1 - retreat * 0.78), orb, config);
+
+      const frameRect = lerpMaterializeRect(panelRect, endRect, retreat);
+      const particleProgress = Math.max(0, 1 - retreat * 1.08);
+      const particleRamp = progress < 0.18 ? progress / 0.18 : 1;
+      const ghostStrength = 1 - retreat * 0.88;
+
+      drawSectionPanelMaterializeLayers(
+        ctx,
+        width,
+        height,
+        particleProgress,
+        orb,
+        panelRect,
+        frameRect,
+        config,
+        particles,
+        { particleScale: particleRamp, ghostStrength },
+      );
+    },
+  });
+
+  callbacks.onHandoff?.();
+  await finishMaterializeCanvas({
+    preserveLastFrame: target === "hub",
+    mode: target === "wake" ? "essence-settle" : "default",
+  });
+}
+
 /** Randomized start offsets for parallel hub close (creation played in reverse). */
 const HUB_TILE_DECOMPOSE_STAGGER_SPAN_MS = 2000;
 /** How far return streams pull into the essence orb center on the final travel segment. */
@@ -3662,7 +4052,6 @@ async function playHubTileDecomposeSequence(orb, targetRects, options = {}) {
     1680,
     Math.round((keyboardPreset.durationMs / HUB_TILE_COMPOSE_SPEED) * 1.2),
   );
-  const outroMs = Math.round(hubTileDurationMs * keyboardPreset.timing.orbBurstRatio);
   const mainMs =
     HUB_TILE_DECOMPOSE_STAGGER_SPAN_MS + HUB_TILE_BLOOM_MS + hubTileDurationMs + 160;
 
@@ -3676,7 +4065,7 @@ async function playHubTileDecomposeSequence(orb, targetRects, options = {}) {
     handoffProgress: 2,
     retainCanvas: true,
     chainCompose: true,
-    collapseAmbientParticles: true,
+    collapseAmbientParticles: false,
     releaseAmbientParticles: false,
     drawFrame: (ctx, width, height, progress) => {
       const globalMs = progress * mainMs;
@@ -3708,24 +4097,12 @@ async function playHubTileDecomposeSequence(orb, targetRects, options = {}) {
   hubPanel?.setAttribute("hidden", "");
   hubPanel?.classList.remove("active");
 
-  await runMaterializeAnimation({
-    durationMs: Math.max(720, outroMs),
-    handoffProgress: 2,
-    chainCompose: true,
-    collapseAmbientParticles: false,
-    releaseAmbientParticles: false,
-    drawFrame: (ctx, width, height, progress) => {
-      ctx.clearRect(0, 0, width, height);
-      const rev = 1 - easeInOutCubic(progress);
-      const introTarget = rev * HUB_COMPOSE_ORB_TETHER_TARGET;
-      drawOrbBurst(ctx, width, height, 1, orb, 1, {
-        sustainStrength: tickHubComposeOrbTether(introTarget, 0.22),
-      });
-    },
-  });
+  if (typeof window.beginHubCloseShellFade === "function") {
+    window.beginHubCloseShellFade();
+  }
 
   callbacks.onHandoff?.();
-  await finishMaterializeCanvas();
+  await finishMaterializeCanvas({ preserveLastFrame: true });
 }
 
 const NANO_ESSENCE_ARRIVAL_TOTAL_MS = 6200;
@@ -3790,6 +4167,36 @@ async function playNanoEssenceArrivalIntro(options = {}) {
   return { welcome: options.welcome ?? NANO_ESSENCE_ARRIVAL_WELCOME };
 }
 
+function dismissNanoMaterializeCanvas() {
+  const canvas = document.getElementById("nano-materialize-canvas");
+  if (canvas) {
+    canvas.hidden = true;
+    canvas.classList.remove(
+      "nano-materialize-canvas--fade-out",
+      "nano-materialize-canvas--essence-settle",
+    );
+    try {
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      }
+    } catch (_error) {
+      /* ignore */
+    }
+  }
+  document.body.classList.remove("nano-materialize-active");
+  if (typeof updateEssenceState === "function") {
+    updateEssenceState({
+      essenceAmbientRelease: true,
+      essenceAmbientReleaseDelay: 0,
+    });
+  }
+}
+
+window.dismissNanoMaterializeCanvas = dismissNanoMaterializeCanvas;
 window.NANO_MATERIALIZE_DEFAULTS = NANO_MATERIALIZE_DEFAULTS;
 window.NANO_MATERIALIZE_PRESETS = NANO_MATERIALIZE_PRESETS;
 window.resolveNanoMaterializeConfig = resolveNanoMaterializeConfig;
@@ -3802,6 +4209,10 @@ window.playNanoMaterializeEffect = playNanoMaterializeEffect;
 window.playNanoMaterializeSequence = playNanoMaterializeSequence;
 window.playHubTileComposeSequence = playHubTileComposeSequence;
 window.playHubTileDecomposeSequence = playHubTileDecomposeSequence;
+window.playAppSectionOpenSequence = playAppSectionOpenSequence;
+window.playAppSectionCloseSequence = playAppSectionCloseSequence;
+window.resolvePanelHeaderAnchorRect = resolvePanelHeaderAnchorRect;
+window.resolveHubTileRectForView = resolveHubTileRectForView;
 window.prefersReducedNanoMotion = prefersReducedNanoMotion;
 window.playKeyboardComposeEffect = playKeyboardComposeEffect;
 window.playNanoEssenceArrivalIntro = playNanoEssenceArrivalIntro;

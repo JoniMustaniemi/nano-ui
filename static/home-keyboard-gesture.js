@@ -37,6 +37,10 @@ function onEssencePointerUp(event) {
   if (event.button !== 0 && event.pointerType === "mouse") {
     return;
   }
+  if (typeof dismissHubFromEssenceClick === "function" && dismissHubFromEssenceClick()) {
+    resetDoubleClickTap();
+    return;
+  }
   if (!canOpenKeyboardGesture()) {
     resetDoubleClickTap();
     return;
