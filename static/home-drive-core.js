@@ -19,7 +19,7 @@ const DRIVE_COPY = {
   questionAria: "Question",
   sendAria: "Send question",
   drawerTitle: "Select file",
-  drawerSubtitle: "Files your Pi can read. Tap one to load it for questions.",
+  drawerSubtitle: "Files in your Nano folder on Drive. Tap one to load it for questions.",
   closeDrawer: "Close",
   libraryListAria: "Google Drive files",
   loadMore: "Load more",

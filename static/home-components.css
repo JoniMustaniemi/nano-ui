@@ -4300,7 +4300,7 @@ body.view-modal-open .nano-debug-panel {
   gap: 14px;
   width: min(100vw - 2rem, 22.5rem);
   max-width: 100%;
-  padding: 20px 18px 24px;
+  padding: 22px 24px 24px 20px;
   border: 1px solid rgba(var(--drive-accent-rgb), 0.16);
   border-right: none;
   border-radius: 16px 0 0 16px;
@@ -4309,8 +4309,7 @@ body.view-modal-open .nano-debug-panel {
     -12px 0 44px rgba(0, 0, 0, 0.48),
     0 0 40px rgba(var(--drive-accent-rgb), 0.06),
     inset 1px 0 0 rgba(var(--drive-accent-rgb), 0.12);
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   transform: translate3d(100%, 0, 0);
   pointer-events: none;
   transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -4351,9 +4350,10 @@ body.view-modal-open .nano-debug-panel {
 
 .drive-drawer-header {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   padding-bottom: 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -4381,10 +4381,13 @@ body.view-modal-open .nano-debug-panel {
 
 .drive-close-sources {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  align-self: flex-start;
   width: 36px;
   height: 36px;
+  margin-top: 1px;
   padding: 0;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -4413,6 +4416,7 @@ body.view-modal-open .nano-debug-panel {
   flex: 1 1 auto;
   gap: 10px;
   min-height: 0;
+  overflow: hidden;
   padding-top: 4px;
 }
 
@@ -4428,11 +4432,14 @@ body.view-modal-open .nano-debug-panel {
 
 .drive-library-list {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 6px;
-  max-height: min(52dvh, 420px);
+  min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 2px;
+  scrollbar-gutter: stable;
 }
 
 .drive-library-empty {
@@ -4485,6 +4492,7 @@ body.view-modal-open .nano-debug-panel {
 }
 
 .drive-library-more {
+  flex-shrink: 0;
   width: 100%;
   margin-top: 4px;
   padding: 9px 14px;
