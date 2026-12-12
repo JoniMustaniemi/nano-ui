@@ -112,7 +112,10 @@ function decodeConnectionText(element, text, { durationMs = CONNECTION_DETAIL_DE
   const liveRegion = element.closest("[aria-live]");
   element.classList.remove("is-decoded");
 
-  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion =
+    typeof shouldReduceHeavyMotion === "function"
+      ? shouldReduceHeavyMotion()
+      : window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   if (reducedMotion || !content) {
     element.textContent = content;
     element.classList.add("is-decoded");

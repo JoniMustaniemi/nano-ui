@@ -171,6 +171,14 @@ body.nano-connection-mode--restarting .nano-decode-glyph {
   }
 }
 
+html.nano-low-spec .nano-connection-headline.is-shimmer {
+  animation: none;
+}
+
+html.nano-low-spec :is(.nano-connection-overlay, .nano-connection-shell, .nano-connection-detail) {
+  transition: none;
+}
+
 body.nano-connection-active .view-modal {
   z-index: 1050;
 }

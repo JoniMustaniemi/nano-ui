@@ -375,6 +375,9 @@ class EssenceVisualizer {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
     this.mini = Boolean(options.mini);
+    this.lowPower = document.documentElement.classList.contains("nano-low-spec");
+    this.minFrameIntervalMs = this.lowPower ? 1000 / 30 : 0;
+    this.lastPresentTs = 0;
     this.state = "standby";
     this.target = shaderParamsForState("standby");
     this.current = shaderParamsForState("standby");
@@ -399,11 +402,11 @@ class EssenceVisualizer {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       alpha: true,
-      antialias: true,
-      powerPreference: "high-performance",
+      antialias: !this.lowPower,
+      powerPreference: this.lowPower ? "low-power" : "high-performance",
       premultipliedAlpha: false,
     });
-    this.renderer.setPixelRatio(this.mini ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 3));
+    this._applyRendererPixelRatio();
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.autoClear = true;
 
@@ -433,6 +436,7 @@ class EssenceVisualizer {
     this.bloomMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bloomMaterial);
     this.scene.add(this.bloomMesh);
     this.scene.add(this.mesh);
+    this.bloomMesh.visible = !this.lowPower;
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
@@ -441,11 +445,32 @@ class EssenceVisualizer {
     this.rafId = requestAnimationFrame(this.tick);
   }
 
+  _maxPixelRatio() {
+    if (this.lowPower) {
+      return 1;
+    }
+    return this.mini ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 3);
+  }
+
+  _applyRendererPixelRatio() {
+    this.renderer.setPixelRatio(this._maxPixelRatio());
+  }
+
+  setLowPower(enabled) {
+    const next = Boolean(enabled);
+    if (this.lowPower === next) {
+      return;
+    }
+    this.lowPower = next;
+    this.minFrameIntervalMs = next ? 1000 / 30 : 0;
+    this.bloomMesh.visible = !next;
+    this._applyRendererPixelRatio();
+    this.resize();
+  }
+
   resize() {
     const rect = this.canvas.getBoundingClientRect();
-    const dpr = this.mini
-      ? Math.min(window.devicePixelRatio || 1, 2)
-      : Math.min(window.devicePixelRatio || 1, 3);
+    const dpr = this._maxPixelRatio();
     this.width = Math.max(Math.round(rect.width * dpr), 1);
     this.height = Math.max(Math.round(rect.height * dpr), 1);
     this.renderer.setSize(this.width, this.height, false);
@@ -540,6 +565,14 @@ class EssenceVisualizer {
   }
 
   tick(timestamp) {
+    if (this.minFrameIntervalMs > 0 && this.lastPresentTs) {
+      if (timestamp - this.lastPresentTs < this.minFrameIntervalMs) {
+        this.rafId = requestAnimationFrame(this.tick);
+        return;
+      }
+    }
+    this.lastPresentTs = timestamp;
+
     const rawDt = this.lastTs ? (timestamp - this.lastTs) / 1000 : 1 / 60;
     const dt = Math.min(0.033, Math.max(0.001, rawDt));
     this.lastTs = timestamp;

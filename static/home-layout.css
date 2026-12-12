@@ -1544,6 +1544,32 @@ body.keyboard-open .keyboard-panel.keyboard-panel--handoff-ready .keyboard-compo
   }
 }
 
+html.nano-low-spec *,
+html.nano-low-spec *::before,
+html.nano-low-spec *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+html.nano-low-spec .console-app__glyph-ring .console-app__ring {
+  animation: none !important;
+}
+
+body.view-hub-active {
+  --hub-essence-reserve: min(48dvh, calc(min(88vw, 64vh) * var(--essence-size-scale, 1.775)));
+}
+
+@media (max-height: 740px) {
+  body.view-hub-active {
+    --essence-size-scale: 1.25;
+  }
+}
+
+body.view-hub-active .status-meta-stack {
+  opacity: 0.55;
+}
+
 textarea {
   width: 100%;
   min-height: 88px;

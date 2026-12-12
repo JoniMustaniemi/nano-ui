@@ -52,6 +52,9 @@ function connectionBezier(t, p0, p1, p2, p3) {
 }
 
 function prefersReducedConnectionMotion() {
+  if (typeof shouldReduceHeavyMotion === "function") {
+    return shouldReduceHeavyMotion();
+  }
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 }
 

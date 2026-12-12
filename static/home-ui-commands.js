@@ -192,6 +192,23 @@ const DEBUG_MODE_OFF_PATTERNS = [
   /\b(can|could|may|would)\s+(you|i|we)\s+(turn off|disable|stop|close|hide|exit)\b.*\bdebug\b/,
 ];
 
+const LOW_SPEC_MODE_ON_PATTERNS = [
+  /^turn on low performance( mode)?$/,
+  /^enable low performance( mode)?$/,
+  /^start low performance( mode)?$/,
+  /^turn on low spec( mode)?$/,
+  /^enable low spec( mode)?$/,
+  /\b(turn on|enable|start)\b.*\b(low performance|low spec)( mode)?\b/,
+];
+
+const LOW_SPEC_MODE_OFF_PATTERNS = [
+  /^turn off low performance( mode)?$/,
+  /^disable low performance( mode)?$/,
+  /^turn off low spec( mode)?$/,
+  /^disable low spec( mode)?$/,
+  /\b(turn off|disable|stop)\b.*\b(low performance|low spec)( mode)?\b/,
+];
+
 const CLOSE_PATTERNS = [
   /^close$/,
   /^hide$/,
@@ -250,6 +267,12 @@ function matchUiCommand(message) {
   }
   if (matchesSectionPatterns(normalized, DEBUG_MODE_OFF_PATTERNS)) {
     return { type: "debug_mode", action: "off" };
+  }
+  if (matchesSectionPatterns(normalized, LOW_SPEC_MODE_ON_PATTERNS)) {
+    return { type: "low_spec_mode", action: "on" };
+  }
+  if (matchesSectionPatterns(normalized, LOW_SPEC_MODE_OFF_PATTERNS)) {
+    return { type: "low_spec_mode", action: "off" };
   }
   if (matchesCloseCommand(message)) {
     return { type: "close" };
@@ -325,6 +348,13 @@ function tryHandleUiCommand(message, source = "ui") {
     return true;
   }
 
+  if (command.type === "low_spec_mode") {
+    if (typeof setLowSpecModeEnabled === "function") {
+      setLowSpecModeEnabled(command.action === "on");
+    }
+    return true;
+  }
+
   if (command.type === "close") {
     if (isViewSessionActive()) {
       closeViewSession({ reason: source === "voice" ? "voice" : "ui" });
@@ -366,6 +396,9 @@ function uiCommandStatusMessage(command) {
   }
   if (command.type === "debug_mode") {
     return command.action === "on" ? "Debug mode on." : "Debug mode off.";
+  }
+  if (command.type === "low_spec_mode") {
+    return command.action === "on" ? "Low performance mode on." : "Low performance mode off.";
   }
   if (command.type === "close") {
     return "Closed.";

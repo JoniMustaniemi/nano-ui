@@ -34,12 +34,21 @@ function updateEssenceState(options = {}) {
     }
     return;
   }
+  if (typeof shouldReduceHeavyMotion === "function" && shouldReduceHeavyMotion()) {
+    if (typeof stopEssenceAmbientParticles === "function") {
+      stopEssenceAmbientParticles();
+    }
+    return;
+  }
   if (typeof syncEssenceAmbientParticles === "function") {
     syncEssenceAmbientParticles(state);
   }
 }
 
 function initEssenceAmbientParticles() {
+  if (typeof shouldReduceHeavyMotion === "function" && shouldReduceHeavyMotion()) {
+    return;
+  }
   if (typeof syncEssenceAmbientParticles === "function") {
     syncEssenceAmbientParticles("standby");
   }

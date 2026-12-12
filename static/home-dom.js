@@ -23,6 +23,7 @@ const voiceVolumeInput = document.getElementById("voice-volume");
 const voiceVolumeValue = document.getElementById("voice-volume-value");
 const voiceModeToggle = document.getElementById("voice-mode-toggle");
 const debugModeToggle = document.getElementById("debug-mode-toggle");
+const lowSpecModeToggle = document.getElementById("low-spec-mode-toggle");
 const nanoDebugPanel = document.getElementById("nano-debug-panel");
 const voiceSupportNotice = document.getElementById("voice-support-notice");
 const cpuTempChip = document.getElementById("cpu-temp-chip");
