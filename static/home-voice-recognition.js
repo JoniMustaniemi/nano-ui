@@ -50,6 +50,16 @@ async function connectBrowserMicrophone() {
   if (!streamReady) {
     return false;
   }
+  if (usesAndroidVadListening()) {
+    if (isVoiceInputStreamActive()) {
+      microphoneReady = true;
+    }
+    ensureWakeWordListeningActive();
+    return true;
+  }
+  if (wakeWordRecognition) {
+    return true;
+  }
   if (startWakeWordRecognition()) {
     return true;
   }
