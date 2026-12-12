@@ -57,6 +57,7 @@ async function sendMessage() {
   }
   await submitMessage(message, "text");
   messageBox.value = "";
+  closeKeyboardPanel();
 }
 
 async function acknowledgeRequest(source, commandHint) {

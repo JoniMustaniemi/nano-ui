@@ -17,7 +17,7 @@ Nano UI runs in the browser. Nano Core runs on the Raspberry Pi. Together they h
 
 ### Chat and voice
 
-- **Text** — type a message and get a reply on screen
+- **Text** — double-click the essence orb on the home screen to type a message (keyboard closes after send); voice remains the main way to talk to Nano
 - **Voice** — say “hey nano”, then ask or command; Nano can speak back on the Raspberry Pi speaker
 - **Push-to-talk** — hold the mic button to speak from the browser when voice is available
 - **Follow-ups** — Nano can ask yes/no questions or wait for a short answer (for example when confirming something)

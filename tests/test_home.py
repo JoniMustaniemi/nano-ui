@@ -595,6 +595,72 @@ def test_pending_input_actions() -> None:
     assert "normalizePendingOptions" not in ui_js
 
 
+def test_keyboard_compose_gesture() -> None:
+    modules = json.loads((STATIC_DIR / "home-modules.json").read_text(encoding="utf-8"))
+    gesture_js = (STATIC_DIR / "home-keyboard-gesture.js").read_text(encoding="utf-8")
+    chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
+    layout_css = (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
+    chrome_js = (STATIC_DIR / "home-ui-chrome.js").read_text(encoding="utf-8")
+    answer_js = (STATIC_DIR / "home-ui-answer.js").read_text(encoding="utf-8")
+
+    materialize_js = (STATIC_DIR / "home-nano-materialize.js").read_text(encoding="utf-8")
+    view_session_js = (STATIC_DIR / "home-view-session.js").read_text(encoding="utf-8")
+    components_css = (STATIC_DIR / "home-components.css").read_text(encoding="utf-8")
+    html_text = _load_index_html()
+
+    assert "home-nano-materialize.js" in modules
+    assert modules.index("home-nano-materialize.js") < modules.index("home-view-session.js")
+    assert "home-keyboard-gesture.js" in modules
+    assert 'id="nano-materialize-canvas"' in html_text
+    assert "NANO_MATERIALIZE_PRESETS" in materialize_js
+    assert "resolveNanoMaterializeConfig" in materialize_js
+    assert "registerNanoMaterializePreset" in materialize_js
+    assert "playNanoMaterialize" in materialize_js
+    assert "playNanoMaterializeEffect" in materialize_js
+    assert "playKeyboardComposeEffect" in materialize_js
+    assert '"keyboard-compose"' in materialize_js
+    assert '"hub-sequence"' in materialize_js
+    assert '"hub-tile-compose"' in materialize_js
+    assert '"slot"' in materialize_js
+    assert "unifiedStream" in materialize_js
+    assert "hubOrbitForm" in materialize_js
+    assert "computeHubOrbitFormKinematics" in materialize_js
+    assert "streamChaos" in materialize_js
+    assert "hubOrbitHandoff" in materialize_js
+    assert "hubContinuousStream" in materialize_js
+    assert "HUB_ORBIT_LEFT_ANGLE" in materialize_js
+    assert "MATERIALIZE_PARTICLE_COUNT" in materialize_js
+    assert 'preset: "view-panel"' in view_session_js
+    assert "playHubTileComposeSequence" in materialize_js
+    assert "playHubTileComposeSequence" in view_session_js
+    assert "collectHubTileTargetRects" in view_session_js
+    assert "hub-materialize-target--revealed" in components_css
+    assert "essence-zone--nano-present" in materialize_js
+    assert "clearEssenceNanoPresent" in materialize_js
+    assert "essence-zone--nano-recessed" in materialize_js
+    assert "orb-form" in materialize_js
+    assert "drawOrbMaterializeBloom" in materialize_js
+    assert "hub-app-icon--formed" in view_session_js
+    assert "essence-zone--nano-present" in layout_css
+    assert "body.view-hub-active .top-zone .response-zone" in layout_css
+    assert "view-modal--composing" in components_css
+    assert ".essence-zone" in gesture_js
+    assert "openKeyboardPanel" in gesture_js
+    assert "DOUBLE_CLICK_MS" in gesture_js
+    assert "DOUBLE_CLICK_MAX_DIST_PX" in gesture_js
+    assert "keyboard-composer" in layout_css
+    assert "keyboard-panel--handoff" in layout_css
+    assert 'class="keyboard-composer-input"' in html_text
+    assert "caret-color" in layout_css
+    assert "keyboard-composer-input" in layout_css
+    assert "var(--font-display)" in layout_css.split("keyboard-composer-input", 1)[1].split(".keyboard-composer-send", 1)[0]
+    assert 'placeholder=' not in html_text.split('id="message"')[1].split("></textarea>", 1)[0]
+    assert "playKeyboardComposeEffect" in chrome_js
+    assert 'await submitMessage(message, "text")' in chat_js
+    assert "closeKeyboardPanel();" in chat_js.split("async function sendMessage", 1)[1].split("async function acknowledgeRequest", 1)[0]
+    assert "function openKeyboardPanel" not in answer_js
+
+
 def test_voice_pending_answer_clears_waiting_state() -> None:
     chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
     greeting_js = (STATIC_DIR / "home-greeting.js").read_text(encoding="utf-8")

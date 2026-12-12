@@ -87,22 +87,6 @@ function resetVoiceListeningMode() {
   currentAnswerPendingKind = null;
 }
 
-function openKeyboardPanel() {
-  if (getDisplayState() === "working") {
-    return;
-  }
-  keyboardOpen = true;
-  keyboardPanel.hidden = false;
-  document.body.classList.add("keyboard-open");
-  messageBox.focus();
-}
-
-function closeKeyboardPanel() {
-  keyboardOpen = false;
-  document.body.classList.remove("keyboard-open");
-  keyboardPanel.hidden = true;
-}
-
 function cancelAnswerReveal() {
   if (answerRevealTimer !== null) {
     window.clearTimeout(answerRevealTimer);
