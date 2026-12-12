@@ -359,7 +359,7 @@ function resetLocalActivityAfterVoiceResponse() {
   }
 }
 
-function returnToWakeDetection() {
+function returnToWakeDetection({ skipRenderState = false } = {}) {
   waitingForVoiceAnswer = false;
   waitingForFollowUp = false;
   waitingForPresence = false;
@@ -383,5 +383,7 @@ function returnToWakeDetection() {
     setVoiceStatus(voiceIdleStatusMessage());
   }
   void syncVoiceListeningState();
-  renderState();
+  if (!skipRenderState) {
+    renderState();
+  }
 }

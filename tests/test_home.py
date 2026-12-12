@@ -237,7 +237,8 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert 'nanoFetch("/api/voice/command"' not in activity_js
     assert 'submitMessage(message, "voice")' in voice_js
     assert "SpeechRecognition" in voice_js
-    assert "recognition.continuous = true" in voice_js
+    assert "recognition.continuous = !mobileRecognition" in voice_js
+    assert "shouldAcquireVoiceInputStream" in voice_js
     assert "connectBrowserMicrophoneIfEnabled" in activity_js
     assert "waitingForVoiceAnswer" in voice_js
     assert 'source === "voice"' in chat_js
@@ -606,7 +607,7 @@ def test_confirmation_answer_clears_waiting_state() -> None:
     assert "suppressPendingRearm" in chat_js
     assert "resetStandbySnapshot()" in chat_js
     assert "returnToWakeDetection()" in chat_js
-    assert "renderState();" in voice_js.split("function returnToWakeDetection()")[1]
+    assert "renderState();" in voice_js.split("function returnToWakeDetection(", 1)[1]
     assert "suppressPendingRearm" in greeting_js
 
 
@@ -663,6 +664,15 @@ def test_keyboard_compose_gesture() -> None:
     assert "HUB_TILE_DECOMPOSE_STAGGER_STEP" in materialize_js
     assert "shuffleHubComposeTiles" in materialize_js
     assert "applyHubDecomposeTimingJitter" in materialize_js
+    assert "HUB_TILE_COMPOSE_MAX_ACTIVE" in materialize_js
+    assert "HUB_TILE_COMPOSE_MIN_CADENCE_MS" in materialize_js
+    assert "resolveHubComposeCadenceMs" in materialize_js
+    assert "assignHubComposeStartMs" in materialize_js
+    assert "createHubComposeJobs" in materialize_js
+    assert "drawHubTileComposeFrame" in materialize_js
+    assert "resolveHubComposeForwardProgress" in materialize_js
+    assert "hubTileComposeShouldUnveil" in materialize_js
+    assert "for (const entry of tileOrder)" not in materialize_js
     assert "HUB_TILE_COMPOSE_BATCH_SIZE" not in materialize_js
     assert "hubComposeIconRevealReady" not in materialize_js
     assert '"essence-arrival"' in materialize_js
@@ -709,10 +719,24 @@ def test_keyboard_compose_gesture() -> None:
     assert "hubEmitFromCore" in materialize_js
     assert '"bearing"' in materialize_js.split('"hub-tile-compose"', 1)[1]
     assert "MATERIALIZE_PARTICLE_COUNT" in materialize_js
-    assert 'preset: "view-panel"' in view_session_js
+    assert "consumePendingViewLaunchIconRect" in view_session_js
+    assert "playAppSectionCloseSequence" in materialize_js
+    assert "runAppSectionCloseIfNeeded" in view_session_js
+    assert "dismissNanoMaterializeCanvas" in materialize_js
+    assert "hideAllViewPanels" in view_session_js
+    assert '"app-section-open"' in materialize_js
+    assert '"app-section-close"' in materialize_js
+    assert "resolveSectionPanelSeedRect" in materialize_js
+    assert 'distribution: "fill"' in materialize_js.split('"app-section-open"', 1)[1].split(
+        '"essence-arrival"', 1
+    )[0]
     assert "launchIconRect" in view_session_js
     assert "viewPanelTether" in materialize_js
     assert "view-modal--particle-compose" in components_css
+    assert "view-modal--section-open" in components_css
+    assert "view-section-opening" in layout_css
+    assert "view-section-closing" in layout_css
+    assert "hub-apps-stage--switching" in components_css
     assert "playHubTileComposeSequence" in materialize_js
     assert "playHubTileDecomposeSequence" in materialize_js
     assert "drawHubTileDecomposeFrame" in materialize_js
@@ -727,14 +751,24 @@ def test_keyboard_compose_gesture() -> None:
     assert "hubDecomposeOrbitSpin" in materialize_js
     assert "softenHubDecomposeTileConfig" not in materialize_js
     assert "HUB_DECOMPOSE_NANO_CORE_PULL" in materialize_js
+    assert "HUB_OPEN_LINE" in view_session_js
+    assert "Regenerating user interface." in view_session_js
+    assert "announceHubOpenLine" in view_session_js
     assert "playHubTileComposeSequence" in view_session_js
     assert "playHubTileDecomposeSequence" in view_session_js
     assert "dissolveHubMaterializeTile" in view_session_js
     assert "collapseHubMaterializeTile" not in view_session_js
     assert "runHubCloseDecomposeIfNeeded" in view_session_js
     assert "view-hub-closing" in components_css
+    assert "view-hub-releasing" in components_css
     assert "view-modal--hub-closing" in view_session_js
     assert "hideHubAppsGridForCloseOutro" in view_session_js
+    assert "beginHubCloseShellFade" in view_session_js
+    assert "endViewSessionForHubRelease" in view_session_js
+    assert "view-hub-releasing" in view_session_js
+    assert "preserveLastFrame" in materialize_js
+    particles_js = (STATIC_DIR / "nano-connection-particles.js").read_text(encoding="utf-8")
+    assert "view-hub-releasing" in particles_js
     assert "hub-apps-stage--particles-only" in components_css
     assert "view-modal--instant-dismiss" in components_css
     assert "collectHubTileTargetRects" in view_session_js
@@ -760,6 +794,13 @@ def test_keyboard_compose_gesture() -> None:
     assert "body.view-hub-active .top-zone .response-zone" in layout_css
     assert "view-modal--composing" in components_css
     assert ".essence-zone" in gesture_js
+    assert "dismissHubFromEssenceClick" in gesture_js
+    assert "dismissHubFromEssenceClick" in view_session_js
+    assert "handleViewModalCloseRequest" in view_session_js
+    assert "presentHubShellInstantly" in view_session_js
+    assert 'showViewPanel("hub")' in view_session_js
+    assert "resetViewModalPanelChrome" in view_session_js
+    assert "body.view-hub-active .view-modal.open .hub-panel" in components_css
     assert "openKeyboardPanel" in gesture_js
     assert "DOUBLE_CLICK_MS" in gesture_js
     assert "DOUBLE_CLICK_MAX_DIST_PX" in gesture_js

@@ -31,7 +31,11 @@ if (typeof initHubPanel === "function") {
   initHubPanel();
 }
 if (viewModalClose) {
-  viewModalClose.addEventListener("click", () => closeViewSession({ reason: "ui" }));
+  const closeViewModal =
+    typeof handleViewModalCloseRequest === "function"
+      ? handleViewModalCloseRequest
+      : () => closeViewSession({ reason: "ui" });
+  viewModalClose.addEventListener("click", closeViewModal);
 }
 if (viewModalBack) {
   viewModalBack.addEventListener("click", () => {
@@ -41,7 +45,11 @@ if (viewModalBack) {
 if (viewModalPanel) {
   viewModalPanel.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      closeViewSession({ reason: "ui" });
+      if (typeof handleViewModalCloseRequest === "function") {
+        handleViewModalCloseRequest();
+      } else {
+        closeViewSession({ reason: "ui" });
+      }
     }
   });
 }

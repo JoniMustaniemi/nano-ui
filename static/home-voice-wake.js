@@ -189,15 +189,14 @@ function startWakeWordRecognition() {
 
   const recognition = new SpeechRecognition();
   wakeWordRecognition = recognition;
-  recognition.continuous = true;
+  const mobileRecognition = isCoarsePointerDevice();
+  recognition.continuous = !mobileRecognition;
   recognition.interimResults = true;
   recognition.lang = VOICE_RECOGNITION_LANG;
 
   recognition.onstart = () => {
     lastRecognitionStartAt = Date.now();
-    if (isVoiceInputStreamActive() || !microphoneReady) {
-      microphoneReady = true;
-    }
+    microphoneReady = true;
     clearDebugVoiceCapture();
     if (typeof clearDebugVoiceError === "function") {
       clearDebugVoiceError();
@@ -259,20 +258,7 @@ function startWakeWordRecognition() {
     if (typeof syncDebugNanoState === "function") {
       syncDebugNanoState();
     }
-    if (
-      endedRecognition &&
-      isCoarsePointerDevice() &&
-      !shouldPauseWakeWordListening()
-    ) {
-      try {
-        endedRecognition.start();
-        wakeWordRecognition = endedRecognition;
-        return;
-      } catch (_error) {
-        // Fall through to a throttled fresh start.
-      }
-    }
-    scheduleWakeWordRestart();
+    scheduleWakeWordRestart(mobileRecognition ? MOBILE_RECOGNITION_RESTART_MIN_MS : 300);
   };
 
   try {

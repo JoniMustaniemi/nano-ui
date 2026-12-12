@@ -70,8 +70,18 @@
   transition: background 480ms ease, opacity 200ms ease, visibility 200ms ease;
 }
 
-.view-modal.open.view-modal--composing.view-modal--particle-compose {
-  background: rgba(0, 0, 0, 0.5);
+.view-modal.open.view-modal--composing.view-modal--particle-compose,
+.view-modal.open.view-modal--composing.view-modal--section-open {
+  background: rgba(0, 0, 0, 0.48);
+}
+
+body.view-section-opening .view-modal.open.view-modal--composing.view-modal--section-open {
+  background: rgba(0, 0, 0, 0.48);
+  transition: background 640ms cubic-bezier(0.22, 1, 0.28, 1), opacity 200ms ease, visibility 200ms ease;
+}
+
+body.view-section-opening .view-modal.open.view-modal--handoff-ready.view-modal--section-open {
+  background: rgba(0, 0, 0, 0.72);
 }
 
 .view-modal.open.view-modal--handoff {
@@ -94,6 +104,43 @@
   filter: blur(5px) brightness(1.08);
 }
 
+.view-modal--section-open.view-modal--composing .view-modal-panel,
+.view-modal--section-open.view-modal--handoff:not(.view-modal--handoff-ready) .view-modal-panel {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: scale(0.992) translateY(6px);
+  filter: blur(0) brightness(1);
+  transition: none;
+}
+
+.view-modal--section-open.view-modal--composing .view-modal-panel {
+  filter: blur(0) brightness(1);
+}
+
+.view-modal--section-open.view-modal--section-closing .view-modal-panel {
+  opacity: 0;
+  transform: scale(0.988) translateY(6px);
+  filter: blur(5px) brightness(1.06);
+  transition:
+    opacity 560ms cubic-bezier(0.22, 1, 0.28, 1),
+    transform 560ms cubic-bezier(0.22, 1, 0.28, 1),
+    filter 520ms ease;
+}
+
+body.view-section-closing .view-modal.open {
+  background: rgba(0, 0, 0, 0.55);
+  transition: background 560ms cubic-bezier(0.22, 1, 0.28, 1);
+}
+
+.hub-apps-stage--switching,
+.hub-apps-stage--switching .hub-app-tile,
+.hub-apps-stage--switching .hub-panel-dismiss {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 .view-modal--handoff .view-modal-panel {
   opacity: 0.28;
   transform: scale(0.988) translateY(3px);
@@ -114,6 +161,25 @@
     opacity 680ms cubic-bezier(0.22, 1, 0.28, 1),
     transform 680ms cubic-bezier(0.22, 1, 0.28, 1),
     filter 640ms ease;
+}
+
+.view-modal--section-open.view-modal--handoff-ready .view-modal-panel {
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform-origin: var(--section-launch-origin-x, 50%) var(--section-launch-origin-y, 42%);
+}
+
+body.view-section-opening .view-modal.open.view-modal--section-open {
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 1;
+  transition:
+    background 680ms cubic-bezier(0.22, 1, 0.28, 1),
+    opacity 0ms linear,
+    visibility 0ms linear;
+}
+
+body.view-section-opening .view-modal.open.view-modal--section-open.view-modal--handoff-ready {
+  background: rgba(0, 0, 0, 0.72);
 }
 
 .view-modal.open * {
@@ -942,6 +1008,25 @@ body.view-hub-active .view-modal-panel.view-modal-panel--hub::after {
 }
 
 .view-modal.open.view-modal--hub-materialize:not(.view-modal--hub-intro) {
+  pointer-events: none;
+}
+
+body.view-hub-active .view-modal.open,
+body.view-hub-active .view-modal.open.view-modal--hub-ready {
+  pointer-events: none;
+}
+
+body.view-hub-active .view-modal.open .view-modal-panel,
+body.view-hub-active .view-modal.open .view-modal-body,
+body.view-hub-active .view-modal.open .hub-panel,
+body.view-hub-active .view-modal.open .hub-panel-inner,
+body.view-hub-active .view-modal.open .hub-apps-stage,
+body.view-hub-active .view-modal.open .hub-apps-grid {
+  pointer-events: none;
+}
+
+body.view-hub-active .view-modal.open .hub-app-tile.hub-materialize-target--unveiled,
+body.view-hub-active .view-modal.open .hub-panel-dismiss {
   pointer-events: auto;
 }
 
@@ -996,6 +1081,55 @@ body.view-hub-closing .hub-apps-stage--particles-only .hub-panel-dismiss {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
+}
+
+body.view-hub-releasing .view-modal.open {
+  background: transparent !important;
+  pointer-events: none;
+}
+
+body.view-hub-releasing.view-hub-active .top-zone .response-zone,
+body.view-hub-releasing .top-zone .response-zone {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 560ms cubic-bezier(0.22, 1, 0.28, 1) 40ms, visibility 560ms ease 40ms;
+}
+
+body.view-hub-releasing .top-zone .activity-status {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+body.view-hub-releasing .commands-toggle-top {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.28, 1) 90ms, visibility 420ms ease 90ms;
+}
+
+body.view-hub-releasing .essence-zone,
+body.view-hub-releasing.view-hub-active .essence-zone,
+body.view-hub-releasing .essence-zone.essence-zone--nano-present {
+  opacity: 1;
+  filter: brightness(1.08);
+  transition: opacity 520ms ease, filter 640ms cubic-bezier(0.22, 1, 0.28, 1);
+}
+
+body.view-hub-releasing.nano-materialize-active .essence-zone {
+  filter: brightness(1.08);
+}
+
+body.view-hub-wake-settled .essence-zone,
+body.view-hub-wake-settled .essence-zone.essence-zone--nano-present {
+  opacity: 1;
+  filter: brightness(1.08);
+}
+
+body.view-hub-wake-settled .top-zone .response-zone {
+  opacity: 1;
+  visibility: visible;
 }
 
 .view-modal.view-modal--instant-dismiss {

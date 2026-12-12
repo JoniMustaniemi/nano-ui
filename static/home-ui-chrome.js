@@ -99,11 +99,8 @@ async function openKeyboardPanel() {
 }
 
 function closeKeyboardPanel() {
+  const wasOpen = keyboardOpen;
   keyboardOpen = false;
-  if (typeof clearEssenceNanoPresent === "function") {
-    clearEssenceNanoPresent();
-  }
-  document.body.classList.remove("nano-materialize-active");
   document.body.classList.remove("keyboard-open");
   keyboardPanel.classList.remove(
     "keyboard-panel--composing",
@@ -111,6 +108,13 @@ function closeKeyboardPanel() {
     "keyboard-panel--handoff-ready",
   );
   keyboardPanel.hidden = true;
+  if (!wasOpen) {
+    return;
+  }
+  if (typeof clearEssenceNanoPresent === "function") {
+    clearEssenceNanoPresent();
+  }
+  document.body.classList.remove("nano-materialize-active");
   const composeCanvas = document.getElementById("nano-materialize-canvas");
   if (composeCanvas) {
     composeCanvas.hidden = true;

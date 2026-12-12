@@ -158,11 +158,29 @@ body.keyboard-open .essence-zone,
 }
 
 body.view-hub-active .top-zone .response-zone,
-body.view-hub-active .top-zone .activity-status {
+body.view-hub-active .top-zone .activity-status,
+body.view-section-opening.view-modal-open .top-zone .response-zone,
+body.view-section-opening.view-modal-open .top-zone .activity-status,
+body.view-section-closing.view-modal-open .top-zone .response-zone,
+body.view-section-closing.view-modal-open .top-zone .activity-status {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition: opacity 240ms ease, visibility 240ms ease;
+}
+
+body.view-section-opening.view-modal-open .commands-toggle-top,
+body.view-section-closing.view-modal-open .commands-toggle-top {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 220ms ease, visibility 220ms ease;
+}
+
+body.view-section-opening.view-modal-open .essence-zone,
+body.view-section-closing.view-modal-open .essence-zone {
+  opacity: 1;
+  filter: brightness(1.08);
 }
 
 body.view-hub-active .commands-toggle-top {
@@ -305,6 +323,19 @@ body.view-hub-active.view-modal-open .shell::before {
 }
 
 body.view-hub-active.view-modal-open .shell::after {
+  opacity: 0.16;
+}
+
+body.view-hub-releasing .shell::before,
+body.view-hub-releasing .shell::after {
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.28, 1);
+}
+
+body.view-hub-releasing.view-hub-active.view-modal-open .shell::before {
+  opacity: 1;
+}
+
+body.view-hub-releasing.view-hub-active.view-modal-open .shell::after {
   opacity: 0.16;
 }
 
@@ -1012,6 +1043,9 @@ body.has-active-stopwatches .essence-zone {
   background: transparent;
   gap: clamp(6px, 1vh, 12px);
   touch-action: manipulation;
+  transition:
+    opacity 420ms ease,
+    filter 720ms cubic-bezier(0.22, 1, 0.28, 1);
 }
 
 .essence-zone.essence-zone--compose-charge::before {
@@ -1288,6 +1322,7 @@ body[data-display-state="working"] .activity-cursor {
   pointer-events: none;
   opacity: 1;
   mix-blend-mode: plus-lighter;
+  transition: opacity 480ms cubic-bezier(0.22, 1, 0.28, 1);
 }
 
 #essence-canvas {
