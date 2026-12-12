@@ -3148,11 +3148,28 @@ const HUB_TILE_FLASH_REVEAL_PROGRESS = 0.44;
 const HUB_TILE_DECOMPOSE_JITTER_LANES = 3;
 const HUB_TILE_DECOMPOSE_STAGGER_STEP = 0.14;
 const HUB_STREAM_VISIBILITY_BOOST = 1.08;
+const HUB_TILE_COMPOSE_MAX_ACTIVE = 3;
+/** Minimum spacing between new hub compose streams (steady cadence caps concurrent jobs at MAX_ACTIVE). */
+const HUB_TILE_COMPOSE_MIN_CADENCE_MS = 520;
+const HUB_TILE_COMPOSE_MAIN_PAD_MS = 220;
 
 function resolveHubComposeLocalProgress(progress, config) {
   const skew = config.hubComposeTimeSkew ?? 0;
   const scale = Math.max(0.72, config.hubComposeTimeScale ?? 1);
   return Math.max(0, Math.min(1.4, (progress - skew) / scale));
+}
+
+/** Compose open: same skew/scale variety as decompose, but guaranteed to hit progress 1 at composeT 1. */
+function resolveHubComposeForwardProgress(composeT, config) {
+  const t = Math.max(0, Math.min(1, composeT));
+  if (!(config.hubComposeTimeSkew || config.hubComposeTimeScale)) {
+    return t;
+  }
+  const atEnd = resolveHubComposeLocalProgress(1, config);
+  if (atEnd <= 0.001) {
+    return t;
+  }
+  return Math.min(1, resolveHubComposeLocalProgress(t, config) / atEnd);
 }
 
 function applyHubDecomposeTimingJitter(config, order) {
@@ -3194,6 +3211,134 @@ function shuffleHubComposeTiles(rects) {
     entries[j] = swap;
   }
   return entries;
+}
+
+function resolveHubComposeCadenceMs(jobDuration, maxActive = HUB_TILE_COMPOSE_MAX_ACTIVE) {
+  const slots = Math.max(1, maxActive);
+  return Math.max(HUB_TILE_COMPOSE_MIN_CADENCE_MS, Math.ceil(jobDuration / slots));
+}
+
+function assignHubComposeStartMs(
+  entryCount,
+  composeMs,
+  bloomMs,
+  maxActive = HUB_TILE_COMPOSE_MAX_ACTIVE,
+) {
+  if (entryCount <= 0) {
+    return { startMsList: [], mainMs: 0, cadenceMs: 0 };
+  }
+  const jobDuration = composeMs + bloomMs;
+  const cadenceMs = resolveHubComposeCadenceMs(jobDuration, maxActive);
+  const startMsList = Array.from({ length: entryCount }, (_, order) => order * cadenceMs);
+  const lastStart = startMsList[startMsList.length - 1];
+  const mainMs = lastStart + jobDuration + HUB_TILE_COMPOSE_MAIN_PAD_MS;
+  return { startMsList, mainMs, cadenceMs };
+}
+
+function hubTileComposeShouldUnveil(localMs, job) {
+  if (localMs < job.composeMs) {
+    return false;
+  }
+  const bloomLocalMs = localMs - job.composeMs;
+  if (bloomLocalMs >= job.bloomMs) {
+    return true;
+  }
+  const bloomProgress = bloomLocalMs / job.bloomMs;
+  const flashProgress = hubTileBloomFlashProgress(bloomProgress);
+  return flashProgress >= HUB_TILE_FLASH_REVEAL_PROGRESS;
+}
+
+function drawHubTileComposeFrame(ctx, width, height, localMs, orb, job) {
+  if (localMs < 0) {
+    return false;
+  }
+
+  const { composeMs, bloomMs, tileConfig, particles, targetRect } = job;
+
+  if (localMs <= composeMs) {
+    const composeT = Math.min(1, localMs / composeMs);
+    const materializeProgress = resolveHubComposeForwardProgress(composeT, tileConfig);
+    if (materializeProgress > 0.003) {
+      drawMaterializeFrame(
+        ctx,
+        width,
+        height,
+        particles,
+        materializeProgress,
+        orb,
+        targetRect,
+        tileConfig,
+        {
+          clearCanvas: false,
+          drawOrbEffects: false,
+        },
+      );
+      return true;
+    }
+    return false;
+  }
+
+  const bloomLocalMs = localMs - composeMs;
+  if (bloomLocalMs <= bloomMs) {
+    const bloomProgress = bloomLocalMs / bloomMs;
+    const flashProgress = hubTileBloomFlashProgress(bloomProgress);
+    const particleFade = resolveHubBloomStreamFade(flashProgress);
+    if (particles && tileConfig && orb && particleFade > 0.02) {
+      const streamConfig = {
+        ...tileConfig,
+        frameAlphaScale: particleFade,
+        motion: { ...tileConfig.motion, hubEssenceTether: true },
+      };
+      const streamProgress = resolveHubBloomStreamProgress(bloomProgress, tileConfig);
+      drawMaterializeFrame(
+        ctx,
+        width,
+        height,
+        particles,
+        streamProgress,
+        orb,
+        targetRect,
+        streamConfig,
+        {
+          clearCanvas: false,
+          drawOrbEffects: false,
+        },
+      );
+    }
+    if (flashProgress > 0) {
+      drawOrbMaterializeBloom(ctx, targetRect, flashProgress);
+    }
+    return true;
+  }
+
+  return false;
+}
+
+function createHubComposeJobs(orb, rects, hubTileDurationMs) {
+  const shuffled = shuffleHubComposeTiles(rects);
+  const composeMs = hubTileDurationMs;
+  const bloomMs = HUB_TILE_BLOOM_MS;
+  const { startMsList, mainMs } = assignHubComposeStartMs(shuffled.length, composeMs, bloomMs);
+  const baseConfig = resolveNanoMaterializeConfig({
+    preset: "hub-tile-compose",
+    durationMs: hubTileDurationMs,
+  });
+
+  const jobs = shuffled.map((entry, order) => {
+    const tileConfig = applyHubDecomposeTimingJitter(baseConfig, order);
+    return {
+      index: entry.index,
+      targetRect: entry.targetRect,
+      startMs: startMsList[order],
+      composeMs,
+      bloomMs,
+      tileConfig,
+      particles: createMaterializeParticles(orb, entry.targetRect, tileConfig),
+      unveiled: false,
+    };
+  });
+
+  return { jobs, mainMs };
 }
 
 async function runHubTileMaterializeBloom(
@@ -3289,36 +3434,36 @@ async function playHubTileComposeSequence(orb, targetRects, options = {}) {
   });
   callbacks.onIntroComplete?.();
 
-  const tileOrder = shuffleHubComposeTiles(rects);
-  let composeIndex = 0;
+  const { jobs, mainMs } = createHubComposeJobs(orb, rects, hubTileDurationMs);
 
-  for (const entry of tileOrder) {
-    const { index, targetRect } = entry;
-    const tileConfig = resolveNanoMaterializeConfig({
-      preset: "hub-tile-compose",
-      durationMs: hubTileDurationMs,
-    });
-    const particles = createMaterializeParticles(orb, targetRect, tileConfig);
-    const isLast = composeIndex === tileOrder.length - 1;
-    composeIndex += 1;
+  await runMaterializeAnimation({
+    durationMs: mainMs,
+    handoffProgress: 2,
+    retainCanvas: true,
+    chainCompose: true,
+    collapseAmbientParticles: true,
+    releaseAmbientParticles: false,
+    drawFrame: (ctx, width, height, progress) => {
+      const globalMs = progress * mainMs;
+      ctx.clearRect(0, 0, width, height);
+      drawHubComposeOrbTether(ctx, width, height, orb);
 
-    await runMaterializeAnimation({
-      durationMs: tileConfig.durationMs,
-      handoffProgress: 2,
-      retainCanvas: true,
-      chainCompose: true,
-      collapseAmbientParticles: composeIndex === 1,
-      releaseAmbientParticles: false,
-      drawFrame: (ctx, width, height, progress) => {
-        drawMaterializeFrame(ctx, width, height, particles, progress, orb, targetRect, tileConfig);
-      },
-    });
-    await runHubTileMaterializeBloom(targetRect, callbacks, index, {
-      retainCanvas: !isLast,
-      particles,
-      tileConfig,
-      orb,
-    });
+      for (const job of jobs) {
+        const localMs = globalMs - job.startMs;
+        if (!job.unveiled && hubTileComposeShouldUnveil(localMs, job)) {
+          job.unveiled = true;
+          callbacks.onSectionUnveil?.(job.index);
+        }
+        drawHubTileComposeFrame(ctx, width, height, localMs, orb, job);
+      }
+    },
+  });
+
+  for (const job of jobs) {
+    if (!job.unveiled) {
+      job.unveiled = true;
+      callbacks.onSectionUnveil?.(job.index);
+    }
   }
 
   callbacks.onHandoff?.();

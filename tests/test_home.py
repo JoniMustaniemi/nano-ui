@@ -663,6 +663,15 @@ def test_keyboard_compose_gesture() -> None:
     assert "HUB_TILE_DECOMPOSE_STAGGER_STEP" in materialize_js
     assert "shuffleHubComposeTiles" in materialize_js
     assert "applyHubDecomposeTimingJitter" in materialize_js
+    assert "HUB_TILE_COMPOSE_MAX_ACTIVE" in materialize_js
+    assert "HUB_TILE_COMPOSE_MIN_CADENCE_MS" in materialize_js
+    assert "resolveHubComposeCadenceMs" in materialize_js
+    assert "assignHubComposeStartMs" in materialize_js
+    assert "createHubComposeJobs" in materialize_js
+    assert "drawHubTileComposeFrame" in materialize_js
+    assert "resolveHubComposeForwardProgress" in materialize_js
+    assert "hubTileComposeShouldUnveil" in materialize_js
+    assert "for (const entry of tileOrder)" not in materialize_js
     assert "HUB_TILE_COMPOSE_BATCH_SIZE" not in materialize_js
     assert "hubComposeIconRevealReady" not in materialize_js
     assert '"essence-arrival"' in materialize_js
