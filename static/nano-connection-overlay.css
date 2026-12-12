@@ -3,124 +3,63 @@
   inset: 0;
   z-index: 1100;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  padding: 1.25rem;
+  padding: 1.25rem 1.25rem clamp(3rem, 14vh, 9rem);
   background: radial-gradient(ellipse 120% 80% at 50% 40%, rgba(8, 20, 28, 0.55), rgba(0, 0, 0, 0.92) 72%);
   pointer-events: none;
+  opacity: 1;
+  transition:
+    opacity 900ms cubic-bezier(0.33, 0, 0.2, 1),
+    background 900ms cubic-bezier(0.33, 0, 0.2, 1);
+}
+
+.nano-connection-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  transition: opacity 900ms cubic-bezier(0.33, 0, 0.2, 1);
 }
 
 .nano-connection-overlay[hidden] {
   display: none;
 }
 
+.nano-connection-overlay.is-leaving {
+  opacity: 0;
+  background: radial-gradient(
+    ellipse 120% 80% at 50% 40%,
+    rgba(8, 20, 28, 0),
+    rgba(0, 0, 0, 0) 72%
+  );
+}
+
+.nano-connection-overlay.is-leaving .nano-connection-particles {
+  opacity: 0;
+}
+
+
 .nano-connection-shell {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 1.35rem;
   width: min(100%, 34rem);
   text-align: center;
   pointer-events: auto;
+  transition:
+    opacity 450ms cubic-bezier(0.33, 0, 0.2, 1),
+    transform 450ms cubic-bezier(0.33, 0, 0.2, 1),
+    filter 450ms ease;
 }
 
-.nano-connection-loader {
-  position: relative;
-  width: clamp(3.5rem, 12vw, 4.25rem);
-  height: clamp(3.5rem, 12vw, 4.25rem);
-  margin: 0 auto;
-}
-
-.nano-connection-loader-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.nano-connection-track {
-  fill: none;
-  stroke: rgba(78, 205, 196, 0.12);
-  stroke-width: 1;
-}
-
-.nano-connection-track--inner {
-  stroke: rgba(107, 140, 255, 0.08);
-}
-
-.nano-connection-arc {
-  fill: none;
-  stroke: url(#nano-connection-stroke);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.nano-connection-arc--outer {
-  stroke-width: 1.85;
-  stroke-dasharray: 52 143;
-  animation: nano-connection-dash-outer 3.2s ease-in-out infinite alternate;
-}
-
-.nano-connection-arc--mid {
-  stroke-width: 1.45;
-  stroke-dasharray: 34 110;
-  opacity: 0.88;
-  animation: nano-connection-dash-mid 2.7s ease-in-out infinite alternate;
-}
-
-.nano-connection-arc--inner {
-  stroke-width: 1.15;
-  stroke-dasharray: 22 72;
-  opacity: 0.72;
-  animation: nano-connection-dash-inner 2.2s ease-in-out infinite alternate;
-}
-
-.nano-connection-rot {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.nano-connection-rot--a {
-  animation: nano-connection-spin 4.4s linear infinite;
-}
-
-.nano-connection-rot--b {
-  animation: nano-connection-spin 7.2s linear infinite reverse;
-}
-
-.nano-connection-rot--c {
-  animation: nano-connection-spin 3.3s linear infinite;
-}
-
-.nano-connection-loader-core {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 5px;
-  height: 5px;
-  margin: -2.5px 0 0 -2.5px;
-  border-radius: 50%;
-  background: #b8f5f0;
-  box-shadow:
-    0 0 10px rgba(78, 205, 196, 0.5),
-    0 0 22px rgba(107, 140, 255, 0.2);
-  animation: nano-connection-core-glow 2.8s ease-in-out infinite;
-}
-
-body.nano-connection-mode--rebooting .nano-connection-arc,
-body.nano-connection-mode--restarting .nano-connection-arc {
-  stroke: #fcd34d;
-}
-
-body.nano-connection-mode--rebooting .nano-connection-track,
-body.nano-connection-mode--restarting .nano-connection-track {
-  stroke: rgba(251, 191, 36, 0.12);
-}
-
-body.nano-connection-mode--rebooting .nano-connection-loader-core,
-body.nano-connection-mode--restarting .nano-connection-loader-core {
-  background: #fde68a;
-  box-shadow:
-    0 0 10px rgba(251, 191, 36, 0.5),
-    0 0 22px rgba(251, 191, 36, 0.22);
+.nano-connection-overlay.is-success .nano-connection-shell {
+  opacity: 0;
+  transform: translateY(8px);
+  filter: blur(4px);
 }
 
 .nano-connection-copy {
@@ -131,14 +70,39 @@ body.nano-connection-mode--restarting .nano-connection-loader-core {
 .nano-connection-headline {
   margin: 0;
   font: 600 clamp(1.15rem, 3.5vw, 1.55rem) / 1.25 var(--font-ui, "Inter", system-ui, sans-serif);
-  color: rgba(248, 250, 252, 0.96);
   letter-spacing: 0.02em;
   text-transform: none;
+  color: rgba(248, 250, 252, 0.96);
+  background-image: linear-gradient(
+    100deg,
+    rgba(248, 250, 252, 0.96) 0%,
+    rgba(248, 250, 252, 0.96) 40%,
+    rgb(168, 245, 240) 50%,
+    rgba(248, 250, 252, 0.96) 60%,
+    rgba(248, 250, 252, 0.96) 100%
+  );
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.nano-connection-headline.is-shimmer {
+  animation: nano-connection-shimmer 1.4s cubic-bezier(0.33, 0, 0.2, 1) 1 forwards;
 }
 
 body.nano-connection-mode--rebooting .nano-connection-headline,
 body.nano-connection-mode--restarting .nano-connection-headline {
   color: rgba(254, 243, 199, 0.95);
+  background-image: linear-gradient(
+    100deg,
+    rgba(254, 243, 199, 0.95) 0%,
+    rgba(254, 243, 199, 0.95) 40%,
+    rgb(252, 211, 77) 50%,
+    rgba(254, 243, 199, 0.95) 60%,
+    rgba(254, 243, 199, 0.95) 100%
+  );
 }
 
 .nano-connection-detail {
@@ -147,8 +111,9 @@ body.nano-connection-mode--restarting .nano-connection-headline {
   font: 400 clamp(0.82rem, 2.2vw, 0.92rem) / 1.5 var(--font-mono, "IBM Plex Mono", monospace);
   color: rgba(200, 204, 212, 0.68);
   transition:
-    opacity 900ms ease-in-out,
-    transform 900ms ease-in-out;
+    opacity 420ms ease-in-out,
+    transform 420ms ease-in-out,
+    filter 420ms ease-in-out;
 }
 
 body.nano-connection-mode--rebooting .nano-connection-detail,
@@ -158,81 +123,51 @@ body.nano-connection-mode--restarting .nano-connection-detail {
 
 .nano-connection-detail.is-fading {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(4px);
+  filter: blur(3px);
 }
 
-@keyframes nano-connection-spin {
+.nano-connection-overlay.is-failed .nano-connection-detail {
+  color: rgba(226, 232, 240, 0.78);
+}
+
+.nano-decode-glyph {
+  color: rgba(78, 205, 196, 0.5);
+  -webkit-text-fill-color: rgba(78, 205, 196, 0.5);
+  text-shadow: 0 0 8px rgba(78, 205, 196, 0.35);
+}
+
+.nano-connection-headline .nano-decode-glyph {
+  font-family: var(--font-mono, "IBM Plex Mono", monospace);
+  font-weight: 500;
+}
+
+body.nano-connection-mode--rebooting .nano-decode-glyph,
+body.nano-connection-mode--restarting .nano-decode-glyph {
+  color: rgba(251, 191, 36, 0.5);
+  -webkit-text-fill-color: rgba(251, 191, 36, 0.5);
+  text-shadow: 0 0 8px rgba(251, 191, 36, 0.3);
+}
+
+@keyframes nano-connection-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
   to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes nano-connection-dash-outer {
-  0% {
-    stroke-dasharray: 40 155;
-    stroke-dashoffset: 0;
-  }
-
-  100% {
-    stroke-dasharray: 78 117;
-    stroke-dashoffset: -28;
-  }
-}
-
-@keyframes nano-connection-dash-mid {
-  0% {
-    stroke-dasharray: 26 118;
-    stroke-dashoffset: 6;
-  }
-
-  100% {
-    stroke-dasharray: 52 92;
-    stroke-dashoffset: -18;
-  }
-}
-
-@keyframes nano-connection-dash-inner {
-  0% {
-    stroke-dasharray: 16 78;
-    stroke-dashoffset: 4;
-  }
-
-  100% {
-    stroke-dasharray: 34 60;
-    stroke-dashoffset: -12;
-  }
-}
-
-@keyframes nano-connection-core-glow {
-  0%,
-  100% {
-    opacity: 0.75;
-    transform: scale(0.92);
-  }
-
-  50% {
-    opacity: 1;
-    transform: scale(1);
+    background-position: 0% 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nano-connection-rot--a,
-  .nano-connection-rot--b,
-  .nano-connection-rot--c {
+  .nano-connection-headline.is-shimmer {
     animation: none;
   }
 
-  .nano-connection-arc--outer,
-  .nano-connection-arc--mid,
-  .nano-connection-arc--inner {
-    animation: none;
-    stroke-dasharray: 64 131;
-    stroke-dashoffset: 0;
-  }
-
-  .nano-connection-loader-core {
-    animation: nano-connection-core-glow 2.8s ease-in-out infinite;
+  .nano-connection-overlay,
+  .nano-connection-shell,
+  .nano-connection-detail {
+    transition: none;
   }
 }
 
@@ -242,8 +177,6 @@ body.nano-connection-active .view-modal {
 
 @media (max-width: 640px) {
   .nano-connection-overlay {
-    align-items: flex-end;
-    justify-content: center;
     padding: 0 1.25rem 3.25rem;
   }
 

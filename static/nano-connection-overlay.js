@@ -71,10 +71,108 @@ const CONNECTION_PERSONALITY_MESSAGES = [
 ];
 
 const CONNECTION_MESSAGE_ROTATE_MS = 12_000;
-const CONNECTION_MESSAGE_FADE_MS = 900;
+const CONNECTION_MESSAGE_FADE_MS = 420;
+const CONNECTION_HEADLINE_DECODE_MS = 700;
+const CONNECTION_DETAIL_DECODE_MS = 1100;
+const CONNECTION_OVERLAY_LEAVE_MS = 900;
+const CONNECTION_OVERLAY_CYCLE_SETTLE_MS = 200;
+const CONNECTION_OVERLAY_POST_COLLAPSE_MS = 120;
+const CONNECTION_OVERLAY_CYCLE_FALLBACK_MS = 4600;
+const CONNECTION_DECODE_GLYPHS = "·:/<>-_=+*abcdefhknrstuxz0123456789";
+const CONNECTION_DECODE_GLYPH_REFRESH_MS = 55;
 
 let connectionOverlayMessageIndex = -1;
 let connectionOverlayMessageTimer = null;
+const connectionDecodeFrames = new WeakMap();
+
+function escapeConnectionText(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function randomConnectionGlyph() {
+  return CONNECTION_DECODE_GLYPHS[Math.floor(Math.random() * CONNECTION_DECODE_GLYPHS.length)];
+}
+
+function cancelConnectionDecode(element) {
+  const entry = connectionDecodeFrames.get(element);
+  if (!entry) {
+    return;
+  }
+  cancelAnimationFrame(entry.frame);
+  connectionDecodeFrames.delete(element);
+  entry.resolve();
+}
+
+function decodeConnectionText(element, text, { durationMs = CONNECTION_DETAIL_DECODE_MS } = {}) {
+  if (!element) {
+    return Promise.resolve();
+  }
+  cancelConnectionDecode(element);
+  const content = String(text || "");
+  const liveRegion = element.closest("[aria-live]");
+  element.classList.remove("is-decoded");
+
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion || !content) {
+    element.textContent = content;
+    element.classList.add("is-decoded");
+    return Promise.resolve();
+  }
+
+  const chars = [...content];
+  const resolveAt = chars.map((_, index) => (index / chars.length) * 0.72 + Math.random() * 0.28);
+  const glyphs = chars.map(() => randomConnectionGlyph());
+  const start = performance.now();
+  let lastGlyphRefresh = start;
+  liveRegion?.setAttribute("aria-busy", "true");
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      element.textContent = content;
+      element.classList.add("is-decoded");
+      liveRegion?.removeAttribute("aria-busy");
+      resolve();
+    };
+
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / durationMs);
+      if (now - lastGlyphRefresh >= CONNECTION_DECODE_GLYPH_REFRESH_MS) {
+        lastGlyphRefresh = now;
+        for (let index = 0; index < glyphs.length; index += 1) {
+          glyphs[index] = randomConnectionGlyph();
+        }
+      }
+
+      let html = "";
+      let pending = "";
+      for (let index = 0; index < chars.length; index += 1) {
+        const char = chars[index];
+        if (progress >= resolveAt[index] || /\s/u.test(char)) {
+          if (pending) {
+            html += `<span class="nano-decode-glyph">${escapeConnectionText(pending)}</span>`;
+            pending = "";
+          }
+          html += escapeConnectionText(char);
+        } else {
+          pending += glyphs[index];
+        }
+      }
+      if (pending) {
+        html += `<span class="nano-decode-glyph">${escapeConnectionText(pending)}</span>`;
+      }
+      element.innerHTML = html;
+
+      if (progress >= 1) {
+        connectionDecodeFrames.delete(element);
+        finish();
+        return;
+      }
+      connectionDecodeFrames.set(element, { frame: requestAnimationFrame(step), resolve: finish });
+    };
+
+    connectionDecodeFrames.set(element, { frame: requestAnimationFrame(step), resolve: finish });
+  });
+}
 
 function ensureConnectionOverlay() {
   let overlay = document.getElementById("nano-connection-overlay");
@@ -87,30 +185,8 @@ function ensureConnectionOverlay() {
   overlay.className = "nano-connection-overlay";
   overlay.hidden = true;
   overlay.innerHTML = `
+    <canvas class="nano-connection-particles" aria-hidden="true"></canvas>
     <div class="nano-connection-shell" role="status" aria-live="polite">
-      <div class="nano-connection-loader" aria-hidden="true">
-        <svg class="nano-connection-loader-svg" viewBox="0 0 72 72" focusable="false">
-          <defs>
-            <linearGradient id="nano-connection-stroke" gradientUnits="userSpaceOnUse" x1="14" y1="10" x2="58" y2="62">
-              <stop offset="0%" stop-color="#4ecdc4" stop-opacity="0.15"></stop>
-              <stop offset="42%" stop-color="#a8f5f0" stop-opacity="1"></stop>
-              <stop offset="100%" stop-color="#6b8cff" stop-opacity="0.22"></stop>
-            </linearGradient>
-          </defs>
-          <circle class="nano-connection-track" cx="36" cy="36" r="31"></circle>
-          <circle class="nano-connection-track nano-connection-track--inner" cx="36" cy="36" r="23"></circle>
-          <g class="nano-connection-rot nano-connection-rot--a">
-            <circle class="nano-connection-arc nano-connection-arc--outer" cx="36" cy="36" r="31"></circle>
-          </g>
-          <g class="nano-connection-rot nano-connection-rot--b">
-            <circle class="nano-connection-arc nano-connection-arc--mid" cx="36" cy="36" r="23"></circle>
-          </g>
-          <g class="nano-connection-rot nano-connection-rot--c">
-            <circle class="nano-connection-arc nano-connection-arc--inner" cx="36" cy="36" r="15"></circle>
-          </g>
-        </svg>
-        <span class="nano-connection-loader-core"></span>
-      </div>
       <div class="nano-connection-copy">
         <h2 id="nano-connection-headline" class="nano-connection-headline"></h2>
         <p id="nano-connection-detail" class="nano-connection-detail"></p>
@@ -155,9 +231,29 @@ function pickNextConnectionOverlayMessageIndex() {
 function setConnectionOverlayDetail(text) {
   const detail = document.getElementById("nano-connection-detail");
   if (!detail) {
-    return;
+    return Promise.resolve();
   }
-  detail.textContent = text || "";
+  detail.classList.remove("is-fading");
+  return decodeConnectionText(detail, text || "", { durationMs: CONNECTION_DETAIL_DECODE_MS });
+}
+
+function setConnectionOverlayHeadline(text) {
+  const headline = document.getElementById("nano-connection-headline");
+  if (!headline) {
+    return Promise.resolve();
+  }
+  if (headline.dataset.text === text && headline.classList.contains("is-decoded")) {
+    return Promise.resolve();
+  }
+  headline.dataset.text = text;
+  headline.classList.remove("is-shimmer");
+  return decodeConnectionText(headline, text, { durationMs: CONNECTION_HEADLINE_DECODE_MS }).then(() => {
+    if (headline.dataset.text !== text) {
+      return;
+    }
+    void headline.offsetWidth;
+    headline.classList.add("is-shimmer");
+  });
 }
 
 function rotateConnectionOverlayMessage() {
@@ -169,18 +265,16 @@ function rotateConnectionOverlayMessage() {
   detail.classList.add("is-fading");
   window.setTimeout(() => {
     connectionOverlayMessageIndex = pickNextConnectionOverlayMessageIndex();
-    setConnectionOverlayDetail(
+    void setConnectionOverlayDetail(
       CONNECTION_PERSONALITY_MESSAGES[connectionOverlayMessageIndex],
     );
-    void detail.offsetHeight;
-    detail.classList.remove("is-fading");
   }, CONNECTION_MESSAGE_FADE_MS);
 }
 
 function startConnectionOverlayMessages() {
   stopConnectionOverlayMessages();
   connectionOverlayMessageIndex = pickNextConnectionOverlayMessageIndex();
-  setConnectionOverlayDetail(
+  void setConnectionOverlayDetail(
     CONNECTION_PERSONALITY_MESSAGES[connectionOverlayMessageIndex],
   );
   connectionOverlayMessageTimer = window.setInterval(
@@ -202,11 +296,17 @@ function showConnectionOverlay(mode, options = {}) {
 
   const overlay = ensureConnectionOverlay();
   const copy = CONNECTION_OVERLAY_COPY[normalizedMode];
-  const headline = overlay.querySelector("#nano-connection-headline");
 
-  headline.textContent = copy.headline;
   applyConnectionOverlayMode(normalizedMode);
+  overlay.classList.remove("is-success", "is-leaving", "is-failed");
   overlay.hidden = false;
+  void setConnectionOverlayHeadline(copy.headline);
+
+  if (typeof startConnectionParticles === "function") {
+    startConnectionParticles(overlay.querySelector(".nano-connection-particles"), {
+      mode: normalizedMode,
+    });
+  }
 
   if (typeof clearAnswerOutput === "function") {
     clearAnswerOutput();
@@ -214,33 +314,69 @@ function showConnectionOverlay(mode, options = {}) {
 
   if (options.detailText) {
     stopConnectionOverlayMessages();
-    setConnectionOverlayDetail(options.detailText);
+    void setConnectionOverlayDetail(options.detailText);
   } else {
     startConnectionOverlayMessages();
   }
 
   if (typeof updateEssenceState === "function") {
     updateEssenceState();
+  } else if (typeof syncEssenceAmbientParticles === "function") {
+    syncEssenceAmbientParticles();
   }
 }
 
 function updateConnectionOverlayDetail(text) {
-  setConnectionOverlayDetail(text);
+  void setConnectionOverlayDetail(text);
 }
 
 function showConnectionOverlayFailure(message) {
   const overlay = ensureConnectionOverlay();
   stopConnectionOverlayMessages();
-  setConnectionOverlayDetail(
+  void setConnectionOverlayDetail(
     message || "Could not reconnect. Check the Pi and try again.",
   );
+  overlay.classList.add("is-failed");
   overlay.hidden = false;
+  if (typeof setConnectionParticlesFailed === "function") {
+    setConnectionParticlesFailed();
+  }
+}
+
+async function playConnectionOverlaySuccess() {
+  const overlay = document.getElementById("nano-connection-overlay");
+  if (!overlay || overlay.hidden) {
+    return;
+  }
+  stopConnectionOverlayMessages();
+  overlay.classList.add("is-success");
+  if (typeof waitConnectionParticleCycleComplete === "function") {
+    await waitConnectionParticleCycleComplete();
+  } else {
+    await new Promise((resolve) => window.setTimeout(resolve, CONNECTION_OVERLAY_CYCLE_FALLBACK_MS));
+  }
+  await new Promise((resolve) => window.setTimeout(resolve, CONNECTION_OVERLAY_CYCLE_SETTLE_MS));
+  if (typeof collapseConnectionParticles === "function") {
+    await collapseConnectionParticles();
+  }
+  await new Promise((resolve) => window.setTimeout(resolve, CONNECTION_OVERLAY_POST_COLLAPSE_MS));
+  overlay.classList.add("is-leaving");
+  await new Promise((resolve) => window.setTimeout(resolve, CONNECTION_OVERLAY_LEAVE_MS));
 }
 
 function hideConnectionOverlay() {
   const overlay = document.getElementById("nano-connection-overlay");
   if (overlay) {
     overlay.hidden = true;
+    overlay.classList.remove("is-success", "is-leaving", "is-failed");
+    overlay.querySelectorAll(".nano-connection-headline, .nano-connection-detail").forEach((element) => {
+      cancelConnectionDecode(element);
+      element.classList.remove("is-decoded", "is-shimmer");
+      delete element.dataset.text;
+    });
+  }
+  if (typeof stopConnectionParticles === "function") {
+    stopConnectionParticles();
   }
   stopConnectionOverlayMessages();
   connectionOverlayMode = null;
@@ -248,6 +384,8 @@ function hideConnectionOverlay() {
 
   if (typeof updateEssenceState === "function") {
     updateEssenceState();
+  } else if (typeof syncEssenceAmbientParticles === "function") {
+    syncEssenceAmbientParticles();
   }
 }
 
@@ -255,3 +393,5 @@ window.showConnectionOverlay = showConnectionOverlay;
 window.hideConnectionOverlay = hideConnectionOverlay;
 window.updateConnectionOverlayDetail = updateConnectionOverlayDetail;
 window.showConnectionOverlayFailure = showConnectionOverlayFailure;
+window.playConnectionOverlaySuccess = playConnectionOverlaySuccess;
+window.decodeConnectionText = decodeConnectionText;

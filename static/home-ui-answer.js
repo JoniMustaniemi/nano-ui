@@ -305,6 +305,13 @@ function clearAnswerOutput() {
 }
 
 function setAnswer(text, options = {}) {
+  if (
+    !options.bypassEssenceArrivalSuppress &&
+    typeof isEssenceArrivalSuppressingCopy === "function" &&
+    isEssenceArrivalSuppressingCopy()
+  ) {
+    return;
+  }
   const content = text.trim();
   const animate = options.animate !== false;
   const bypassSpeechGuard = options.bypassSpeechGuard === true;
@@ -358,6 +365,9 @@ function setAnswer(text, options = {}) {
 
   const finish = () => {
     renderActivityStatus();
+    if (typeof options.onRevealComplete === "function") {
+      options.onRevealComplete();
+    }
     if (isBaseState || isWaitingForUserAnswer() || isTaskAck) {
       return;
     }

@@ -109,7 +109,7 @@ The home screen loads classic scripts in a fixed order from [`static/home-module
 | Domain | Scripts (load order within the group) |
 |--------|----------------------------------------|
 | Shell | `home-dom.js`, `home-state.js`, `home-ui-*` (essence, chrome, speech, intent, status, answer, orchestrator), `home-debug.js`, `home-bootstrap.js` |
-| Connection | `nano-api.js`, `nano-connection-overlay.js`, `nano-settings.js` (from HTML only) |
+| Connection | `nano-api.js`, `nano-connection-particles.js`, `nano-connection-overlay.js`, `nano-settings.js` (from HTML only) |
 | Voice | `home-voice-controls.js`, `home-voice-wake.js`, `home-voice-pending.js`, `home-voice-recognition.js`, `home-voice-playback.js` |
 | Timers | `home-timer-api.js` through `home-timer-flow.js`, `home-timers.js`, `home-stopwatches.js` |
 | Calendar / Drive | `home-calendar-*`, `home-meeting-reminders.js`, `home-drive-*` |

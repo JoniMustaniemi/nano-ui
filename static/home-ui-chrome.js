@@ -48,6 +48,19 @@ function bloomEssenceForKeyboard() {
   }
 }
 
+const KEYBOARD_READY_ANNOUNCEMENT = "You can type now.";
+
+async function announceKeyboardReady() {
+  if (typeof voiceAvailable === "undefined" || !voiceAvailable || typeof playVoice !== "function") {
+    return;
+  }
+  try {
+    await playVoice(KEYBOARD_READY_ANNOUNCEMENT, { skipAnswerUpdate: true });
+  } catch (_error) {
+    // Keyboard is still usable without voice playback.
+  }
+}
+
 async function openKeyboardPanel() {
   if (getDisplayState() === "working") {
     return;
@@ -82,6 +95,7 @@ async function openKeyboardPanel() {
   await new Promise((resolve) => window.setTimeout(resolve, 720));
   keyboardPanel.classList.remove("keyboard-panel--handoff", "keyboard-panel--handoff-ready");
   messageBox.focus();
+  void announceKeyboardReady();
 }
 
 function closeKeyboardPanel() {

@@ -112,10 +112,52 @@ const NANO_MATERIALIZE_PRESETS = {
     },
   },
   "view-panel": {
-    durationMs: 1800,
-    handoffProgress: 0.7,
-    target: { distribution: "fill", flow: "free" },
+    durationMs: 3000,
+    handoffProgress: 0.84,
+    particleCount: 380,
+    target: { distribution: "bottom-band", flow: "down" },
     ghost: { style: "panel" },
+    timing: {
+      emitDelayMax: 0.22,
+      emitTravelRatio: 0.1,
+      pathEase: "linear",
+      travelFadeIn: 0.14,
+      ghostLineStart: 0.38,
+      orbBurstRatio: 0.24,
+    },
+    motion: {
+      continuousFlow: true,
+      uniformPath: true,
+      follow: 0.28,
+      followSettleFrom: 0.88,
+      pathCurvature: 1.52,
+      pathSplit: 0.34,
+      pathMessiness: 1.42,
+      wanderScale: 1.08,
+      viewPanelTether: true,
+    },
+    emit: {
+      directionMode: "tri",
+      sectorSpread: Math.PI / 4.1,
+      fromCenter: true,
+      burstRadiusMin: 0.1,
+      burstRadiusMax: 0.5,
+    },
+    visual: {
+      alphaScale: 0.52,
+      strandScale: 5.4,
+      lineScale: 0.4,
+      headScale: 0.46,
+      strokeAlpha: 0.68,
+      headAlpha: 0.42,
+      softHead: true,
+      trailPoints: 18,
+      useRibbonTrail: true,
+      branchCount: 3,
+      branchSpread: 3.2,
+      branchAlpha: 0.4,
+      branchLengthScale: 0.78,
+    },
   },
   "hub-sequence": {
     mode: "sequence",
@@ -176,7 +218,7 @@ const NANO_MATERIALIZE_PRESETS = {
     handoffProgress: 1,
     particleCount: 420,
     target: { distribution: "orb-form", flow: "down" },
-    ghost: { style: "none", showTileOutline: false },
+    ghost: { style: "ring", showTileOutline: false },
     timing: {
       emitDelayMax: 0.2,
       emitTravelRatio: 0.1,
@@ -194,11 +236,13 @@ const NANO_MATERIALIZE_PRESETS = {
       continuousFlow: true,
       uniformPath: true,
       hubOrbitForm: true,
+      hubEmitFromCore: true,
       hubOrbitChaos: 1.18,
       hubOrbitFollow: 0.34,
       follow: 0.26,
       followSettleFrom: 0.9,
       hubStreamSustain: true,
+      hubComposeSustain: true,
       holdTrailOnFade: true,
       pathCurvature: 1.55,
       pathSplit: 0.36,
@@ -206,7 +250,7 @@ const NANO_MATERIALIZE_PRESETS = {
       wanderScale: 1.05,
     },
     emit: {
-      directionMode: "tri",
+      directionMode: "bearing",
       sectorSpread: Math.PI / 4.2,
       fromCenter: true,
       burstRadiusMin: 0.12,
@@ -228,6 +272,66 @@ const NANO_MATERIALIZE_PRESETS = {
       branchLengthScale: 0.78,
     },
   },
+  "essence-arrival": {
+    durationMs: 4200,
+    handoffProgress: 0.94,
+    particleCount: 480,
+    suppressOrbBurst: true,
+    target: {
+      distribution: "converge-orb-form",
+      flow: "converge",
+      convergeOrigin: "screen-bottom",
+      convergeTarget: "core",
+    },
+    ghost: { style: "none" },
+    timing: {
+      emitDelayMax: 0.34,
+      emitTravelRatio: 0.11,
+      pathEase: "sine",
+      travelFadeIn: 0.22,
+      travelFadeOutStart: 0.98,
+      hubStreamSustainRatio: 0.22,
+      ghostLineStart: 0.38,
+      orbBurstRatio: 0.2,
+    },
+    motion: {
+      continuousFlow: true,
+      uniformPath: true,
+      hubOrbitForm: false,
+      hubStreamSustain: true,
+      holdTrailOnFade: true,
+      follow: 0.4,
+      followSettleFrom: 0.9,
+      arrivalSettle: true,
+      essenceCoreSpin: true,
+      pathCurvature: 1.38,
+      pathSplit: 0.32,
+      pathMessiness: 1.02,
+      wanderScale: 0.78,
+    },
+    emit: {
+      directionMode: "tri",
+      sectorSpread: Math.PI / 5.2,
+      fromCenter: false,
+      burstRadiusMin: 0.12,
+      burstRadiusMax: 0.42,
+    },
+    visual: {
+      alphaScale: 0.54,
+      strandScale: 5.6,
+      lineScale: 0.42,
+      headScale: 0.48,
+      strokeAlpha: 0.7,
+      headAlpha: 0.44,
+      softHead: true,
+      trailPoints: 18,
+      useRibbonTrail: true,
+      branchCount: 4,
+      branchSpread: 3.85,
+      branchAlpha: 0.46,
+      branchLengthScale: 0.86,
+    },
+  },
 };
 
 const MATERIALIZE_PARTICLE_COUNT = NANO_MATERIALIZE_DEFAULTS.particleCount;
@@ -235,6 +339,23 @@ const MATERIALIZE_DURATION_MS = NANO_MATERIALIZE_DEFAULTS.durationMs;
 const KEYBOARD_COMPOSE_DURATION_MS = NANO_MATERIALIZE_PRESETS["keyboard-compose"].durationMs;
 const MATERIALIZE_EMIT_END = NANO_MATERIALIZE_DEFAULTS.timing.orbBurstRatio;
 const MATERIALIZE_EMIT_TRAVEL_RATIO = NANO_MATERIALIZE_DEFAULTS.timing.emitTravelRatio;
+const HUB_COMPOSE_ORB_TETHER_TARGET = 0.48;
+
+let hubComposeOrbTether = 0;
+
+function resetHubComposeOrbTether() {
+  hubComposeOrbTether = 0;
+}
+
+function tickHubComposeOrbTether(target, ease = 0.16) {
+  hubComposeOrbTether += (target - hubComposeOrbTether) * ease;
+  return hubComposeOrbTether;
+}
+
+function drawHubComposeOrbTether(ctx, width, height, orb, target = HUB_COMPOSE_ORB_TETHER_TARGET) {
+  const strength = tickHubComposeOrbTether(target);
+  drawOrbBurst(ctx, width, height, 1, orb, 1, { sustainStrength: strength });
+}
 
 function getNanoMaterializeEase(name) {
   if (name === "linear") {
@@ -280,6 +401,10 @@ function resolveNanoMaterializeConfig(options = {}) {
       ? NANO_MATERIALIZE_PRESETS[options.preset]
       : {};
   const { preset: _ignoredPreset, ...optionOverrides } = options;
+  const launchIconRect = optionOverrides.launchIconRect ?? null;
+  if (launchIconRect) {
+    delete optionOverrides.launchIconRect;
+  }
   if (optionOverrides.ghostStyle) {
     optionOverrides.ghost = {
       ...optionOverrides.ghost,
@@ -299,6 +424,7 @@ function resolveNanoMaterializeConfig(options = {}) {
     ...NANO_MATERIALIZE_DEFAULTS,
     ...preset,
     ...optionOverrides,
+    launchIconRect: launchIconRect ?? preset.launchIconRect ?? null,
     timing: mergeNanoMaterializeLayer(
       mergeNanoMaterializeLayer(NANO_MATERIALIZE_DEFAULTS.timing, preset.timing),
       optionOverrides.timing,
@@ -361,7 +487,7 @@ function resolveFlowDown(orb, targetRect, flowSetting) {
   if (flowSetting === "down") {
     return true;
   }
-  if (flowSetting === "free") {
+  if (flowSetting === "free" || flowSetting === "converge") {
     return false;
   }
   return targetRect.top + targetRect.height - 4 > orb.y - orb.radius * 0.15;
@@ -521,7 +647,8 @@ function pushParticleTrail(particle, visual) {
   if (!particle.trail) {
     particle.trail = [];
   }
-  const minStep = visual.hubContinuousStream ? 0.26 : 0.6;
+  const gentle = visual.hubGentleStreams;
+  const minStep = gentle ? 1.05 : visual.hubContinuousStream ? 0.26 : 0.6;
   const last = particle.trail[particle.trail.length - 1];
   if (!last || Math.hypot(last.x - particle.x, last.y - particle.y) > minStep) {
     particle.trail.push({ x: particle.x, y: particle.y });
@@ -564,7 +691,8 @@ function strokeEssencePath(ctx, points, strength, visual, particle, lineScale = 
 
 function drawParticleStrand(ctx, particle, alpha, visual = NANO_MATERIALIZE_DEFAULTS.visual) {
   const twinkle = visual.steadyGlow ? 1 : particle.twinkle;
-  const strength = alpha * visual.alphaScale * twinkle;
+  const visBoost = visual.hubStreamVisibility ?? 1;
+  const strength = alpha * visual.alphaScale * twinkle * visBoost;
   if (strength < 0.015) {
     if (!visual.hubContinuousStream) {
       particle.trail = [];
@@ -581,12 +709,16 @@ function drawParticleStrand(ctx, particle, alpha, visual = NANO_MATERIALIZE_DEFA
   const speed = Math.hypot(velocityX, velocityY) || 1;
   const perpX = -velocityY / speed;
   const perpY = velocityX / speed;
+  const gentle = visual.hubGentleStreams;
+  const speedCap = gentle ? 5.5 : 20;
+  const speedFactor = gentle ? 0.28 : 1;
+  const strandScale = gentle ? visual.strandScale * 0.86 : visual.strandScale;
   const tailLength =
-    particle.strand * visual.strandScale * (1.05 + Math.min(speed, 20) / 22);
+    particle.strand * strandScale * (1.02 + (Math.min(speed, speedCap) / 22) * speedFactor);
   const tailX = particle.x - (velocityX / speed) * tailLength;
   const tailY = particle.y - (velocityY / speed) * tailLength;
 
-  if (visual.useRibbonTrail && particle.trail.length >= 4) {
+  if (visual.useRibbonTrail && !gentle && particle.trail.length >= 4) {
     const weaveScale = visual.ribbonWeave ?? 0.46;
     const ribbon = particle.trail.map((point, index) => {
       const weave =
@@ -599,21 +731,23 @@ function drawParticleStrand(ctx, particle, alpha, visual = NANO_MATERIALIZE_DEFA
         y: point.y + perpY * weave * 0.55,
       };
     });
-    strokeEssencePath(ctx, ribbon, strength * 0.92, visual, particle, 1);
-    strokeEssencePath(
-      ctx,
-      ribbon,
-      strength * 0.48,
-      visual,
-      particle,
-      0.62,
-    );
+    strokeEssencePath(ctx, ribbon, strength * (gentle ? 0.9 : 0.92), visual, particle, 1);
+    if (!gentle) {
+      strokeEssencePath(
+        ctx,
+        ribbon,
+        strength * 0.48,
+        visual,
+        particle,
+        0.62,
+      );
+    }
   } else {
     const simple = [{ x: tailX, y: tailY }, { x: particle.x, y: particle.y }];
     strokeEssencePath(ctx, simple, strength, visual, particle, 1);
   }
 
-  const branchCount = visual.branchCount || 0;
+  const branchCount = gentle ? 0 : visual.branchCount || 0;
   for (let branch = 0; branch < branchCount; branch += 1) {
     const side = branch % 2 === 0 ? 1 : -1;
     const layer = Math.floor(branch / 2) + 1;
@@ -706,14 +840,380 @@ function sampleHubRingTargetPoint(targetRect) {
   return sampleHubOrbTargetPoint(targetRect);
 }
 
+function sampleEssenceCoreTargetPoint(targetRect) {
+  const { cx, cy, core } = hubOrbMetrics(targetRect);
+  if (Math.random() < 0.78) {
+    return { x: cx, y: cy };
+  }
+  const radius = core * 0.07 * Math.sqrt(Math.random());
+  const angle = Math.random() * Math.PI * 2;
+  return {
+    x: cx + Math.cos(angle) * radius,
+    y: cy + Math.sin(angle) * radius,
+  };
+}
+
+function tuneConvergeCoreParticlePath(particle, origin, targetRect, materializeConfig) {
+  const { cx, cy, core } = hubOrbMetrics(targetRect);
+  const radius = core * 0.035 * Math.sqrt(Math.random());
+  const angle = Math.random() * Math.PI * 2;
+  const targetX = cx + Math.cos(angle) * radius;
+  const targetY = cy + Math.sin(angle) * radius;
+
+  particle.targetX = targetX;
+  particle.targetY = targetY;
+  particle.formTargetX = cx;
+  particle.formTargetY = cy;
+  particle.hubCx = cx;
+  particle.hubCy = cy;
+  particle.hubCore = core;
+  particle.convergeToCenter = true;
+  particle.coreChaos = 0.42 + Math.random() * 0.58;
+  particle.coreVortex = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.95);
+  particle.coreHelixFreq = 2.4 + Math.random() * 5.2;
+  particle.coreFlutter = 0.55 + Math.random() * 0.85;
+
+  const deltaX = targetX - origin.x;
+  const deltaY = targetY - origin.y;
+  const pathLen = Math.hypot(deltaX, deltaY) || 1;
+  const dirX = deltaX / pathLen;
+  const dirY = deltaY / pathLen;
+  const perpX = -dirY;
+  const perpY = dirX;
+  const messiness = (materializeConfig.motion?.pathMessiness ?? 1) * 0.62;
+  const lateral = pathLen * (0.042 + Math.random() * 0.1) * messiness;
+  const side = Math.random() < 0.5 ? -1 : 1;
+  const hookSide = Math.random() < 0.5 ? -1 : 1;
+  const arcLift = pathLen * (0.05 + particle.coreChaos * 0.09) * hookSide;
+
+  particle.cp1x =
+    origin.x +
+    dirX * pathLen * (0.24 + Math.random() * 0.18) +
+    perpX * (lateral * side * 0.82 + arcLift * 0.55);
+  particle.cp1y =
+    origin.y +
+    dirY * pathLen * (0.22 + Math.random() * 0.16) +
+    perpY * (lateral * side * 0.68 + arcLift * 0.42);
+  particle.cp2x =
+    cx -
+    dirX * pathLen * (0.1 + Math.random() * 0.08) +
+    perpX * lateral * hookSide * (0.42 + particle.coreChaos * 0.28);
+  particle.cp2y =
+    cy -
+    dirY * pathLen * (0.08 + Math.random() * 0.07) +
+    perpY * lateral * hookSide * (0.36 + particle.coreChaos * 0.22);
+  particle.pathSway = lateral * (0.48 + particle.coreChaos * 0.34);
+  particle.streamChaos = particle.coreChaos * 0.92;
+  particle.pathPerpX = perpX;
+  particle.pathPerpY = perpY;
+  particle.wanderAmp *= 0.58 + particle.coreChaos * 0.34;
+  particle.spinAngle0 = Math.atan2(origin.y - cy, origin.x - cx) + Math.PI;
+}
+
+function applyEssenceCoreTravelChaos(particle, tm, globalProgress, x, y) {
+  const chaos = particle.coreChaos ?? 0;
+  if (chaos <= 0.05) {
+    return { x, y };
+  }
+
+  const travelEnvelope =
+    smoothstep(Math.min(1, tm / 0.1)) * (1 - smoothstep(Math.max(0, (tm - 0.7) / 0.3)));
+  const churn = chaos * travelEnvelope;
+  const helix =
+    particle.phase + tm * (particle.coreHelixFreq ?? 3.4) * Math.PI * 1.45 + globalProgress * 2.6;
+  const sway = (particle.pathSway || 14) * (0.95 + churn * 0.75);
+  const perpX = particle.pathPerpX ?? 0;
+  const perpY = particle.pathPerpY ?? 0;
+  const arc =
+    Math.sin(helix * 0.88) * sway * 0.62 * churn +
+    Math.sin(helix * 1.68 + particle.phase * 1.2) * sway * 0.34 * churn;
+  const drift = (particle.wanderAmp || 12) * churn;
+  const flutterX =
+    Math.cos(helix * 1.35) * drift * 0.42 + Math.sin(helix * 2.45 + particle.wanderFreq) * drift * 0.22;
+  const flutterY =
+    Math.sin(helix * 1.22) * drift * 0.38 + Math.cos(helix * 2.2 + particle.phase) * drift * 0.2;
+
+  return {
+    x: x + perpX * arc + flutterX,
+    y: y + perpY * arc + flutterY,
+  };
+}
+
+function applyEssenceCoreApproachChaos(particle, tm, globalProgress, x, y) {
+  const chaos = particle.coreChaos ?? 0;
+  if (chaos <= 0.05) {
+    return { x, y };
+  }
+
+  const cx = particle.hubCx;
+  const cy = particle.hubCy;
+  const core = particle.hubCore ?? 36;
+  const dist = Math.hypot(x - cx, y - cy) || 1;
+  const nx = (x - cx) / dist;
+  const ny = (y - cy) / dist;
+  const tx = -ny;
+  const ty = nx;
+  const rampIn = smoothstep(Math.max(0, (tm - 0.34) / 0.42));
+  const rampOut = 1 - smoothstep(Math.max(0, (tm - 0.88) / 0.12));
+  const envelope = rampIn * rampOut;
+  const churn = chaos * envelope;
+  const helix = particle.phase + tm * (particle.coreHelixFreq ?? 3.4) * Math.PI * 2 + globalProgress * 3.4;
+  const flutterScale = (particle.wanderAmp || 12) * (particle.coreFlutter ?? 0.7);
+  const radialPulse =
+    Math.sin(helix * 1.22 + particle.wanderFreq) * core * 0.1 * churn +
+    Math.cos(helix * 0.86 + particle.phase * 1.3) * core * 0.05 * churn;
+  const swirl =
+    (particle.coreVortex ?? 1) *
+    churn *
+    core *
+    (0.12 + (1 - tm) * 0.2 + Math.sin(helix * 0.71) * 0.08);
+  const flutterX =
+    Math.sin(helix * 2.08) * flutterScale * 0.38 * churn +
+    Math.sin(helix * 3.35 + particle.phase) * flutterScale * 0.16 * churn;
+  const flutterY =
+    Math.cos(helix * 1.94) * flutterScale * 0.34 * churn +
+    Math.cos(helix * 2.62 + particle.phase * 0.8) * flutterScale * 0.14 * churn;
+
+  return {
+    x: x + tx * swirl + nx * radialPulse + flutterX,
+    y: y + ty * swirl + ny * radialPulse + flutterY,
+  };
+}
+
+function attachEssenceCoreSpinMetadata(particles, targetRect) {
+  const { cx, cy } = hubOrbMetrics(targetRect);
+  for (const particle of particles) {
+    particle.essenceCoreSpin = true;
+    const tx = particle.formTargetX ?? particle.targetX;
+    const ty = particle.formTargetY ?? particle.targetY;
+    particle.spinAngle0 = Math.atan2(ty - cy, tx - cx);
+    particle.spinDir = Math.random() < 0.5 ? -1 : 1;
+    particle.spinLane = 0.18 + Math.random() * 0.82;
+    particle.spinSpeed = 0.68 + Math.random() * 0.88;
+    if (particle.coreChaos == null) {
+      particle.coreChaos = 0.38 + Math.random() * 0.52;
+    }
+  }
+}
+
+function computeEssenceCoreSpinKinematics(particle, spinT, targetRect, brightness) {
+  const { cx, cy, core } = hubOrbMetrics(targetRect);
+  const lane = particle.spinLane ?? 0.45;
+  const speed = particle.spinSpeed ?? 1;
+  const chaos = particle.coreChaos ?? 0.48;
+  const revolutions = spinT * (0.95 + speed * 1.05);
+  const angleJitter =
+    Math.sin(spinT * (8.4 + chaos * 5.2) + particle.phase * 1.8) * chaos * 0.62 +
+    Math.sin(spinT * 14.5 + particle.wanderFreq * 2.1) * chaos * 0.28;
+  const angle =
+    (particle.spinAngle0 ?? 0) +
+    (particle.spinDir ?? 1) * revolutions * Math.PI * 2 +
+    angleJitter;
+  const radiusBreath =
+    1 + Math.sin(spinT * 6.8 + particle.phase) * 0.16 * chaos + Math.cos(spinT * 11.2) * 0.08 * chaos;
+  const radius = core * (0.014 + lane * 0.055) * (1 + spinT * 0.04) * radiusBreath;
+  const wobble =
+    Math.sin(particle.phase + spinT * 9.5) * core * (0.008 + chaos * 0.006) +
+    Math.cos(particle.phase * 1.37 + spinT * 6.1) * core * (0.005 + chaos * 0.004);
+  const tangentKick =
+    Math.sin(particle.phase + spinT * 16.2) * core * 0.028 * chaos * spinT * (1 - spinT * 0.35);
+  const centerX = particle.hubCx ?? cx;
+  const centerY = particle.hubCy ?? cy;
+  const brighten = Math.max(0.2, brightness);
+  const px = centerX + Math.cos(angle) * radius;
+  const py = centerY + Math.sin(angle) * radius;
+  return {
+    x: px + wobble + Math.cos(angle + Math.PI / 2) * tangentKick,
+    y: py + wobble * 0.76 + Math.sin(angle + Math.PI / 2) * tangentKick,
+    alpha: particle.twinkle * brighten,
+  };
+}
+
+const ESSENCE_ARRIVAL_RISE_END = 0.7;
+const ESSENCE_ARRIVAL_WEAVE_END = 0.84;
+const ESSENCE_ARRIVAL_REVEAL_AT = 0.74;
+const ESSENCE_ARRIVAL_DISSOLVE_START = 0.8;
+
+function resolveEssenceArrivalTimeline(t) {
+  const riseEnd = ESSENCE_ARRIVAL_RISE_END;
+  const weaveEnd = ESSENCE_ARRIVAL_WEAVE_END;
+  const dissolveStart = ESSENCE_ARRIVAL_DISSOLVE_START;
+
+  if (t < riseEnd) {
+    const rise = t / riseEnd;
+    return {
+      particleProgress: rise,
+      particleAlpha: 0.32 + smoothstep(rise) * 0.42,
+      brightness: 0.34 + smoothstep(rise) * 0.34,
+      follow: 0.34,
+      atmosphere: smoothstep(rise * 0.65) * 0.22,
+      spinT: 0,
+    };
+  }
+
+  if (t < weaveEnd) {
+    const weaveT = (t - riseEnd) / (weaveEnd - riseEnd);
+    return {
+      particleProgress: 1,
+      spinT: weaveT,
+      particleAlpha: 0.58 + weaveT * 0.42,
+      brightness: 0.62 + easeInOutCubic(weaveT) * 1.05,
+      follow: 0.5 + weaveT * 0.32,
+      atmosphere: 0.18 + weaveT * 0.32,
+    };
+  }
+
+  const dissolveT = (t - dissolveStart) / Math.max(0.001, 1 - dissolveStart);
+  const fade = 1 - easeInOutQuint(Math.min(1, dissolveT));
+  return {
+    particleProgress: 1,
+    spinT: 1 + dissolveT * 0.35,
+    particleAlpha: fade * 0.82,
+    brightness: 1.45 * fade,
+    follow: 0.78,
+    atmosphere: 0.42 * fade,
+    dissolveT,
+  };
+}
+
+function drawEssenceArrivalAtmosphere(ctx, width, height, targetRect, t, strength) {
+  if (strength <= 0.01) {
+    return;
+  }
+
+  const metrics = hubOrbMetrics(targetRect);
+  const { cx, cy, inner, core } = metrics;
+  const breath = 0.5 + 0.5 * Math.sin(t * Math.PI * 1.15);
+
+  ctx.save();
+  for (let layer = 0; layer < 5; layer += 1) {
+    const layerT = clamp01(t - layer * 0.035);
+    const layerStrength = strength * (0.55 + layer * 0.1) * (0.85 + breath * 0.15);
+    const radius = inner * (0.55 + layer * 0.14 + breath * 0.01);
+    const offsetY = (layer - 2) * 2.5;
+    const gradient = ctx.createRadialGradient(cx, cy + offsetY, radius * 0.15, cx, cy, radius);
+    gradient.addColorStop(0, `rgba(24, 58, 55, ${0.05 * layerStrength})`);
+    gradient.addColorStop(0.42, `rgba(18, 42, 40, ${0.07 * layerStrength})`);
+    gradient.addColorStop(0.78, `rgba(12, 28, 27, ${0.04 * layerStrength})`);
+    gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(cx, cy + offsetY * 0.35, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const mistStrength = strength * 0.48;
+  for (let index = 0; index < 52; index += 1) {
+    const orbit = (index / 52) * Math.PI * 2 + t * 0.55 + index * 0.09;
+    const shell = core * 0.22 + inner * 0.38 * ((index % 7) / 7);
+    const px = cx + Math.cos(orbit) * shell;
+    const py = cy + Math.sin(orbit) * shell * 0.92;
+    const speck = mistStrength * (0.018 + 0.014 * Math.sin(index * 2.1 + t * 5.5));
+    if (speck <= 0.004) {
+      continue;
+    }
+    ctx.fillStyle = `rgba(62, 130, 122, ${speck})`;
+    ctx.beginPath();
+    ctx.arc(px, py, 0.45 + (index % 4) * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const wash = ctx.createRadialGradient(cx, cy, core * 0.35, cx, cy, Math.max(width, height) * 0.42);
+  wash.addColorStop(0, `rgba(0, 0, 0, ${0.04 * strength})`);
+  wash.addColorStop(0.55, `rgba(0, 0, 0, ${0.08 * strength})`);
+  wash.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
+function drawEssenceArrivalSpinParticles(ctx, particles, orb, targetRect, phase, config) {
+  const brightness = phase.brightness ?? 1;
+  const alphaScale = phase.particleAlpha ?? 1;
+  const spinT = phase.spinT ?? 0;
+  const visual = {
+    ...config.visual,
+    alphaScale: config.visual.alphaScale * (0.7 + brightness * 0.45),
+    headAlpha: Math.min(1, config.visual.headAlpha * brightness * 1.15),
+    strokeAlpha: Math.min(1, config.visual.strokeAlpha * brightness),
+    strandScale: config.visual.strandScale * (0.88 + brightness * 0.14),
+    trailPoints: Math.min(
+      28,
+      Math.round(config.visual.trailPoints * (0.8 + brightness * 0.25)),
+    ),
+  };
+  const follow = Math.min(0.88, phase.follow ?? 0.6);
+
+  for (const particle of particles) {
+    const kin = computeEssenceCoreSpinKinematics(particle, spinT, targetRect, brightness);
+    const originX = particle.originX ?? orb.x;
+    const originY = particle.originY ?? orb.y;
+    applyMotionFollow(particle, kin.x, kin.y, follow, originX, originY, {
+      travelU: 1,
+      followSettleFrom: config.motion.followSettleFrom,
+    });
+    const alpha = kin.alpha * alphaScale * (config.frameAlphaScale ?? 1);
+    if (alpha <= 0.02) {
+      if (!config.motion.holdTrailOnFade) {
+        particle.trail = [];
+      }
+      continue;
+    }
+    drawParticleStrand(ctx, particle, alpha, visual);
+  }
+}
+
+function drawEssenceArrivalFrame(ctx, width, height, timeline, particles, orb, targetRect, config) {
+  const phase = resolveEssenceArrivalTimeline(timeline);
+  ctx.clearRect(0, 0, width, height);
+
+  if (phase.particleAlpha > 0.02) {
+    if (timeline < ESSENCE_ARRIVAL_RISE_END) {
+      const frameConfig = {
+        ...config,
+        suppressOrbBurst: true,
+        ghost: { style: "none" },
+        frameAlphaScale: phase.particleAlpha,
+        motion: {
+          ...config.motion,
+          follow: phase.follow,
+          followSettleFrom: 0.84,
+        },
+        visual: {
+          ...config.visual,
+          headAlpha: config.visual.headAlpha * (0.5 + phase.brightness * 0.35),
+          strokeAlpha: config.visual.strokeAlpha * (0.55 + phase.brightness * 0.3),
+        },
+      };
+      drawMaterializeFrame(
+        ctx,
+        width,
+        height,
+        particles,
+        phase.particleProgress,
+        orb,
+        targetRect,
+        frameConfig,
+      );
+    } else {
+      drawEssenceArrivalSpinParticles(ctx, particles, orb, targetRect, phase, config);
+    }
+  }
+
+  drawEssenceArrivalAtmosphere(ctx, width, height, targetRect, timeline, phase.atmosphere);
+}
+
 function drawOrbMaterializeBloom(ctx, targetRect, progress) {
   const metrics = hubOrbMetrics(targetRect);
   const { cx, cy, outer, mid, inner, core } = metrics;
   let strength;
-  if (progress < 0.44) {
-    strength = easeOutCubic(progress / 0.44);
+  if (progress < 0.36) {
+    strength = easeOutCubic(progress / 0.36);
+  } else if (progress < 0.54) {
+    strength = 1;
   } else {
-    strength = 1 - easeInOutCubic((progress - 0.44) / 0.56);
+    const tail = (progress - 0.54) / 0.46;
+    strength = 1 - easeOutCubic(tail);
   }
   if (strength <= 0.01) {
     return;
@@ -721,12 +1221,12 @@ function drawOrbMaterializeBloom(ctx, targetRect, progress) {
 
   const haloR = outer * (1.1 + strength * 0.14);
   ctx.save();
-  ctx.shadowColor = `rgba(94, 234, 212, ${0.45 * strength})`;
-  ctx.shadowBlur = 28 * strength;
+  ctx.shadowColor = `rgba(94, 234, 212, ${0.28 * strength})`;
+  ctx.shadowBlur = 16 * strength;
   const grad = ctx.createRadialGradient(cx, cy, core * 0.12, cx, cy, haloR);
-  grad.addColorStop(0, `rgba(252, 255, 254, ${0.9 * strength})`);
-  grad.addColorStop(0.26, `rgba(200, 248, 242, ${0.7 * strength})`);
-  grad.addColorStop(0.52, `rgba(94, 234, 212, ${0.4 * strength})`);
+  grad.addColorStop(0, `rgba(252, 255, 254, ${0.58 * strength})`);
+  grad.addColorStop(0.26, `rgba(200, 248, 242, ${0.42 * strength})`);
+  grad.addColorStop(0.52, `rgba(94, 234, 212, ${0.26 * strength})`);
   grad.addColorStop(0.78, `rgba(56, 189, 184, ${0.14 * strength})`);
   grad.addColorStop(1, "rgba(56, 189, 184, 0)");
   ctx.fillStyle = grad;
@@ -757,35 +1257,46 @@ function drawOrbMaterializeBloom(ctx, targetRect, progress) {
   ctx.restore();
 }
 
-function drawOrbFormGhostRings(ctx, metrics, frameStrength) {
+function drawOrbFormGhostRings(ctx, metrics, frameStrength, { spin = null } = {}) {
   const { cx, cy, outer, mid, inner, core } = metrics;
-  const sweep = frameStrength * Math.PI * 2 * 1.02;
+  const reveal = Math.max(0, Math.min(1, frameStrength));
   const rings = [
-    { r: outer, alpha: 0.5, width: 1.15 },
-    { r: mid, alpha: 0.38, width: 1 },
-    { r: inner, alpha: 0.32, width: 0.9 },
+    { r: outer, alpha: 0.5, width: 1.15, dashShift: 0 },
+    { r: mid, alpha: 0.38, width: 1, dashShift: 0.18 },
+    { r: inner, alpha: 0.32, width: 0.9, dashShift: 0.34 },
   ];
   ctx.save();
   ctx.shadowColor = "rgba(94, 234, 212, 0.34)";
-  ctx.shadowBlur = 16 * frameStrength;
+  ctx.shadowBlur = 16 * reveal;
   const fillGrad = ctx.createRadialGradient(cx, cy, core * 0.2, cx, cy, outer * 0.98);
-  fillGrad.addColorStop(0, `rgba(236, 253, 250, ${0.14 * frameStrength})`);
-  fillGrad.addColorStop(0.45, `rgba(94, 234, 212, ${0.08 * frameStrength})`);
+  fillGrad.addColorStop(0, `rgba(236, 253, 250, ${0.14 * reveal})`);
+  fillGrad.addColorStop(0.45, `rgba(94, 234, 212, ${0.08 * reveal})`);
   fillGrad.addColorStop(1, "rgba(56, 189, 184, 0)");
   ctx.fillStyle = fillGrad;
   ctx.beginPath();
-  ctx.arc(cx, cy, outer * 0.88 * (0.3 + frameStrength * 0.7), 0, Math.PI * 2);
+  ctx.arc(cx, cy, outer * 0.88 * (spin == null ? 0.3 + reveal * 0.7 : 0.96), 0, Math.PI * 2);
   ctx.fill();
   for (const ring of rings) {
-    ctx.strokeStyle = `rgba(168, 240, 232, ${ring.alpha * frameStrength})`;
+    const ringR = ring.r * (0.92 + reveal * 0.08);
+    ctx.strokeStyle = `rgba(168, 240, 232, ${ring.alpha * reveal})`;
     ctx.lineWidth = ring.width;
-    ctx.setLineDash([2 + ring.width, 3 + ring.width * 1.4]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, ring.r * (0.92 + frameStrength * 0.08), -Math.PI / 2, -Math.PI / 2 + sweep);
-    ctx.stroke();
+    const dash = [2 + ring.width, 3 + ring.width * 1.4];
+    ctx.setLineDash(dash);
+    if (spin == null) {
+      const sweep = reveal * Math.PI * 2 * 1.02;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, -Math.PI / 2, -Math.PI / 2 + sweep);
+      ctx.stroke();
+    } else {
+      const spinAngle = spin * Math.PI * 2;
+      ctx.lineDashOffset = -(spinAngle * ringR * 0.42 + ring.dashShift * ringR);
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, spinAngle - Math.PI / 2, spinAngle + Math.PI * 1.5);
+      ctx.stroke();
+    }
   }
   ctx.setLineDash([]);
-  ctx.strokeStyle = `rgba(168, 240, 232, ${0.22 * frameStrength})`;
+  ctx.strokeStyle = `rgba(168, 240, 232, ${0.22 * reveal})`;
   ctx.lineWidth = 0.85;
   ctx.beginPath();
   ctx.arc(cx, cy, core * 1.08, 0, Math.PI * 2);
@@ -850,8 +1361,21 @@ function createDownFlowMaterializeParticle(
       ? pathLen * (0.048 + Math.random() * 0.11) + 7 + Math.random() * 20
       : pathLen * (0.09 + Math.random() * 0.18) + 14 + Math.random() * 34;
     const lateral = lateralScale * curvature * messiness;
-    const exitLen = pathLen * (unifiedStream ? 0.16 + Math.random() * 0.08 : 0.2 + Math.random() * 0.12);
-    const enterLen = pathLen * (unifiedStream ? 0.18 + Math.random() * 0.1 : 0.22 + Math.random() * 0.14);
+    const hubCoreEmanate = Boolean(materializeConfig.motion?.hubEmitFromCore);
+    const exitLen = pathLen * (
+      hubCoreEmanate
+        ? 0.09 + Math.random() * 0.07
+        : unifiedStream
+          ? 0.16 + Math.random() * 0.08
+          : 0.2 + Math.random() * 0.12
+    );
+    const enterLen = pathLen * (
+      hubCoreEmanate
+        ? 0.2 + Math.random() * 0.11
+        : unifiedStream
+          ? 0.18 + Math.random() * 0.1
+          : 0.22 + Math.random() * 0.14
+    );
     const emitDirX = Math.cos(angle);
     const emitDirY = Math.sin(angle);
     const bearingBlend = unifiedStream
@@ -994,15 +1518,134 @@ function createOrbFormParticle(orb, targetRect, timing = {}, materializeConfig =
   return createRingBandParticle(orb, targetRect, timing, materializeConfig);
 }
 
-function createFillRectParticle(orb, targetRect, timing = {}) {
+function sampleConvergeOrigin(orb, targetRect, materializeConfig = NANO_MATERIALIZE_DEFAULTS) {
+  const originMode = materializeConfig.target?.convergeOrigin;
+  if (originMode === "screen-bottom" || originMode === "bottom-center") {
+    const padX = 14;
+    const insetBottom = Math.max(8, window.innerHeight * 0.008);
+    const bottomY = window.innerHeight - insetBottom - Math.random() * 20;
+    const { cx } = hubOrbMetrics(targetRect);
+    const towardCore = materializeConfig.target?.convergeTarget === "core";
+    if (towardCore) {
+      const spread = Math.min(window.innerWidth * 0.5, targetRect.width * 1.08);
+      const bandRoll = Math.random();
+      const x =
+        bandRoll < 0.24
+          ? padX + Math.random() * Math.max(36, window.innerWidth - padX * 2)
+          : cx + (Math.random() - 0.5) * spread * (bandRoll < 0.72 ? 0.82 : 1);
+      return { x, y: bottomY };
+    }
+    const roll = Math.random();
+    if (roll < 0.62) {
+      const pad = padX + Math.random() * Math.max(40, window.innerWidth - padX * 2);
+      return { x: pad, y: bottomY };
+    }
+    const spread = Math.min(window.innerWidth * 0.48, targetRect.width * 1.35);
+    return {
+      x: cx + (Math.random() - 0.5) * spread,
+      y: bottomY,
+    };
+  }
+
+  const cx = orb.x;
+  const cy = orb.y;
+  const angle = Math.random() * Math.PI * 2;
+  const dist = orb.radius * (2.1 + Math.random() * 2.6);
+  return {
+    x: cx + Math.cos(angle) * dist,
+    y: cy + Math.sin(angle) * dist,
+  };
+}
+
+function createConvergeOrbFormParticle(orb, targetRect, timing = {}, materializeConfig = NANO_MATERIALIZE_DEFAULTS) {
+  const targetPoint =
+    materializeConfig.target?.convergeTarget === "core"
+      ? sampleEssenceCoreTargetPoint(targetRect)
+      : sampleHubOrbTargetPoint(targetRect);
+  const { x: targetX, y: targetY } = targetPoint;
+  const origin = sampleConvergeOrigin(orb, targetRect, materializeConfig);
+  const particle = createDownFlowMaterializeParticle(
+    orb,
+    targetRect,
+    targetX,
+    targetY,
+    timing,
+    {
+      ...materializeConfig,
+      target: { ...materializeConfig.target, flow: "free" },
+      emit: { ...materializeConfig.emit, fromCenter: false },
+    },
+  );
+
+  particle.converge = true;
+  particle.originX = origin.x;
+  particle.originY = origin.y;
+  particle.emitX = origin.x;
+  particle.emitY = origin.y;
+  particle.x = origin.x;
+  particle.y = origin.y;
+  particle.prevX = origin.x;
+  particle.prevY = origin.y;
+  particle.fromCenter = true;
+  particle.flowDown = false;
+
+  const deltaX = targetX - origin.x;
+  const deltaY = targetY - origin.y;
+  const pathLen = Math.hypot(deltaX, deltaY) || 1;
+  const dirX = deltaX / pathLen;
+  const dirY = deltaY / pathLen;
+  const perpX = -dirY;
+  const perpY = dirX;
+  const messiness = materializeConfig.motion?.pathMessiness ?? 1;
+  const curvature = materializeConfig.motion?.pathCurvature ?? 1;
+  const lateral = pathLen * (0.07 + Math.random() * 0.14) * curvature * messiness;
+  const side = Math.random() < 0.5 ? -1 : 1;
+
+  particle.cp1x =
+    origin.x + dirX * pathLen * (0.2 + Math.random() * 0.14) + perpX * lateral * side;
+  particle.cp1y =
+    origin.y + dirY * pathLen * (0.2 + Math.random() * 0.14) + perpY * lateral * side * 0.82;
+  particle.cp2x =
+    targetX - dirX * pathLen * (0.16 + Math.random() * 0.12) + perpX * lateral * side * 0.42;
+  particle.cp2y =
+    targetY - dirY * pathLen * (0.16 + Math.random() * 0.12) + perpY * lateral * side * 0.36;
+  particle.pathSway = lateral * (0.38 + Math.random() * 0.32);
+  particle.pathPerpX = perpX;
+  particle.pathPerpY = perpY;
+  particle.wanderAmp = (8 + Math.random() * 22) * (materializeConfig.motion?.wanderScale ?? 1);
+  particle.formTargetX = targetX;
+  particle.formTargetY = targetY;
+
+  if (materializeConfig.target?.convergeTarget === "core") {
+    tuneConvergeCoreParticlePath(particle, origin, targetRect, materializeConfig);
+  }
+
+  if (
+    materializeConfig.target?.convergeOrigin === "screen-bottom" ||
+    materializeConfig.target?.convergeOrigin === "bottom-center"
+  ) {
+    const band = (targetY - targetRect.top) / Math.max(1, targetRect.height);
+    const bottomFirst = (1 - band) * 0.44;
+    particle.emitDelay =
+      (timing.emitDelay ?? 0) + bottomFirst + Math.random() * (materializeConfig.timing?.emitDelayMax ?? 0.2);
+  }
+
+  return particle;
+}
+
+function createFillRectParticle(orb, targetRect, timing = {}, materializeConfig = NANO_MATERIALIZE_DEFAULTS) {
   const margin = 16;
   const targetWidth = Math.max(40, targetRect.width - margin * 2);
   const targetHeight = Math.max(40, targetRect.height - margin * 2);
   const targetLineY = targetRect.top + targetRect.height - 4;
   const angle = Math.random() * Math.PI * 2;
-  const emitRadius = orb.radius * (0.28 + Math.random() * 0.92);
-  const emitX = orb.x + Math.cos(angle) * emitRadius;
-  const emitY = orb.y + Math.sin(angle) * emitRadius;
+  let emitX = orb.x;
+  let emitY = orb.y;
+  if (!materializeConfig.emit?.fromCenter) {
+    const emitRadius = orb.radius * (0.28 + Math.random() * 0.92);
+    emitX = orb.x + Math.cos(angle) * emitRadius;
+    emitY = orb.y + Math.sin(angle) * emitRadius;
+  }
   const targetX = targetRect.left + margin + Math.random() * targetWidth;
   const targetY = targetRect.top + margin + Math.random() * targetHeight;
 
@@ -1056,6 +1699,9 @@ function resolveMaterializeParticleFactory(distribution) {
   if (distribution === "fill") {
     return createFillRectParticle;
   }
+  if (distribution === "converge-orb-form") {
+    return createConvergeOrbFormParticle;
+  }
   if (distribution === "ring" || distribution === "orb-form") {
     return createOrbFormParticle;
   }
@@ -1063,7 +1709,30 @@ function resolveMaterializeParticleFactory(distribution) {
 }
 
 const HUB_ORBIT_LEFT_ANGLE = Math.PI;
+/** Orbit attach on the icon top so essence streams can ease into the ring tangent. */
+const HUB_ORBIT_ATTACH_ANGLE = -Math.PI / 2;
 const HUB_ORBIT_SWEEP = Math.PI * 1.94;
+
+function anchorHubEmitToNanoCore(particle, orb) {
+  particle.emitX = orb.x;
+  particle.emitY = orb.y;
+  particle.originX = orb.x;
+  particle.originY = orb.y;
+  particle.x = orb.x;
+  particle.y = orb.y;
+  particle.prevX = orb.x;
+  particle.prevY = orb.y;
+  particle.fromCenter = true;
+}
+
+function hubEssenceOccludeFactor(x, y, orb) {
+  const dist = Math.hypot(x - orb.x, y - orb.y);
+  const maskR = orb.radius * 0.94;
+  if (dist >= maskR) {
+    return 1;
+  }
+  return smoothstep(dist / Math.max(1, maskR));
+}
 
 function patchHubStreamTravelPath(particle, orb, targetRect, config) {
   const rebuilt = createDownFlowMaterializeParticle(
@@ -1086,39 +1755,75 @@ function patchHubStreamTravelPath(particle, orb, targetRect, config) {
   particle.emitAngle = rebuilt.emitAngle;
 }
 
+function resolveHubAttachAngle(particle, outer) {
+  if (particle.hubAttachAngle != null) {
+    return particle.hubAttachAngle;
+  }
+  const sweep = particle.hubOrbitSweep ?? HUB_ORBIT_SWEEP;
+  return HUB_ORBIT_ATTACH_ANGLE + Math.random() * sweep * 0.98;
+}
+
 function tuneHubTravelApproach(particle, outer) {
   const lane = particle.hubOrbitLane ?? 1;
-  const arriveR = outer * lane * 1.03;
+  const arriveR = outer * lane * 1.04;
   const cx = particle.hubCx;
   const cy = particle.hubCy;
+  const attachAngle = resolveHubAttachAngle(particle, outer);
+  const sweep = particle.hubOrbitSweep ?? HUB_ORBIT_SWEEP;
+  const tanX = -Math.sin(attachAngle);
+  const tanY = Math.cos(attachAngle);
+  const tx = cx + Math.cos(attachAngle) * arriveR;
+  const ty = cy + Math.sin(attachAngle) * arriveR;
+  const lead = outer * (0.24 + Math.random() * 0.12);
+  const arcLead = sweep * (0.06 + Math.random() * 0.1);
+  const approachR = arriveR * (1.22 + Math.random() * 0.28);
+  const approachAngle = attachAngle - arcLead * (0.35 + Math.random() * 0.55);
+
   particle.hubArriveR = arriveR;
-  particle.targetX = cx + Math.cos(HUB_ORBIT_LEFT_ANGLE) * arriveR;
-  particle.targetY = cy + Math.sin(HUB_ORBIT_LEFT_ANGLE) * arriveR;
-  const approach = outer * 0.26;
-  particle.cp2x = particle.targetX;
-  particle.cp2y = particle.targetY + approach;
-  particle.pathSway *= 0.82;
+  particle.hubAttachAngle = attachAngle;
+  particle.targetX = tx;
+  particle.targetY = ty;
+  particle.cp2x = tx + tanX * lead;
+  particle.cp2y = ty + tanY * lead;
+
+  const emitX = particle.emitX ?? cx;
+  const emitY = particle.emitY ?? cy + outer * 2.2;
+  particle.cp1x = cx + Math.cos(approachAngle) * approachR;
+  particle.cp1y = cy + Math.sin(approachAngle) * approachR;
+  particle.pathSway *= 0.58;
 }
 
 function attachHubOrbitMetadata(particles, targetRect, orb, config) {
   const { cx, cy, outer } = hubOrbMetrics(targetRect);
-  for (const particle of particles) {
+  const count = particles.length;
+  for (let index = 0; index < count; index += 1) {
+    const particle = particles[index];
     particle.formTargetX = particle.targetX;
     particle.formTargetY = particle.targetY;
     particle.hubOrbit = true;
     particle.hubCx = cx;
     particle.hubCy = cy;
     particle.hubOuter = outer;
-    particle.hubStreamBand = (Math.random() - 0.5) * outer * 0.12;
-    particle.hubOrbitLane = 1.0 + (Math.random() - 0.5) * 0.14;
+    particle.hubStreamBand = (Math.random() - 0.5) * outer * 0.1;
+    particle.hubOrbitLane = 1.0 + (Math.random() - 0.5) * 0.12;
     particle.hubOrbitWobble = 0.2 + Math.random() * 0.32;
-    particle.hubOrbitSweep = HUB_ORBIT_SWEEP * (0.88 + Math.random() * 0.26);
-    particle.hubOrbitAngleLag = (Math.random() - 0.5) * 0.48;
+    const sweepSpan = HUB_ORBIT_SWEEP * (0.9 + Math.random() * 0.18);
+    particle.hubOrbitSweep = sweepSpan;
+    particle.hubOrbitAngleLag = (Math.random() - 0.5) * 0.35;
     particle.hubOrbitTangle = 0.55 + Math.random() * 1.85;
     particle.hubOrbitRadialGain = 0.7 + Math.random() * 0.85;
+    const along = count > 1 ? index / (count - 1) : 0;
+    const band = sweepSpan / Math.max(12, Math.sqrt(count));
+    particle.hubAttachAngle =
+      HUB_ORBIT_ATTACH_ANGLE + along * sweepSpan * 0.94 + (Math.random() - 0.5) * band;
+    const baseDelay = particle.emitDelay ?? 0;
+    particle.emitDelay = baseDelay + along * 0.11 + Math.random() * 0.05;
+    particle.streamChaos = 0.72 + Math.random() * 0.55;
     tuneHubTravelApproach(particle, outer);
     patchHubStreamTravelPath(particle, orb, targetRect, config);
-    tuneHubTravelApproach(particle, outer);
+    if (config.motion?.hubEmitFromCore !== false) {
+      anchorHubEmitToNanoCore(particle, orb);
+    }
   }
 }
 
@@ -1145,6 +1850,9 @@ function createMaterializeParticles(orb, targetRect, config) {
 
   if (config.motion?.hubOrbitForm) {
     attachHubOrbitMetadata(particles, targetRect, orb, config);
+  }
+  if (config.motion?.essenceCoreSpin) {
+    attachEssenceCoreSpinMetadata(particles, targetRect);
   }
 
   return particles;
@@ -1264,7 +1972,7 @@ function lerpMaterializeKin(a, b, t) {
   };
 }
 
-function computeHubOrbitSpinAt(particle, formT, config = {}) {
+function computeHubOrbitSpinAt(particle, formT, config = {}, angleOffset = 0) {
   const cx = particle.hubCx;
   const cy = particle.hubCy;
   const formX = particle.formTargetX ?? particle.targetX;
@@ -1289,7 +1997,8 @@ function computeHubOrbitSpinAt(particle, formT, config = {}) {
   }
 
   const angleLag = (particle.hubOrbitAngleLag ?? 0) * (1 - t * 0.42) * (0.35 + chaos * 0.65);
-  const angle = HUB_ORBIT_LEFT_ANGLE + tAngle * sweep + angleLag;
+  const attachAngle = particle.hubAttachAngle ?? HUB_ORBIT_ATTACH_ANGLE;
+  const angle = attachAngle + tAngle * sweep + angleLag + angleOffset;
   const radialT = easeInOutCubic(Math.min(1, t / 0.9));
   let ringR = orbitR0 + (orbitR1 - orbitR0) * radialT;
 
@@ -1339,11 +2048,52 @@ function computeHubOrbitSpinAt(particle, formT, config = {}) {
   return { x, y, alpha };
 }
 
+function resolveHubReturnOrbitWhirl(config) {
+  return config.motion?.hubReturnOrbitWhirl ?? 1.15;
+}
+
+/** Continuous ring rotation while the icon slot is in the return-start phase. */
+function resolveHubReturnRingSpinAngle(particle, config) {
+  if (!config.hubDecomposeOrbitSpin) {
+    return 0;
+  }
+  const localMs = config.hubDecomposeLocalMs ?? 0;
+  const whirl = resolveHubReturnOrbitWhirl(config);
+  const ringTurns = (localMs / 460) * whirl;
+  return ringTurns * HUB_ORBIT_SWEEP + particle.phase * 0.24;
+}
+
+function resolveHubReturnOrbitSpin(particle, progress, config) {
+  if (!config.hubDecomposeOrbitSpin) {
+    return { formT: 0, angleOffset: 0 };
+  }
+  const sustain = config.timing.hubStreamSustainRatio ?? 0.62;
+  const travelEnd = config.timing.hubTravelPhaseRatio ?? 0.4;
+  const ringSpin = resolveHubReturnRingSpinAngle(particle, config);
+  let formT = 0.9;
+  if (progress >= 1) {
+    const over = Math.min(sustain * 1.08, Math.max(0, progress - 1));
+    const spinU = over / Math.max(0.06, sustain);
+    formT = Math.max(0.76, Math.min(0.97, 0.86 + spinU * 0.1));
+  } else if (progress > travelEnd) {
+    const orbitSpan = Math.max(0.001, 1 - travelEnd);
+    const orbitProgress = (progress - travelEnd) / orbitSpan;
+    formT = Math.max(0.74, Math.min(0.96, 0.82 + orbitProgress * 0.14));
+  }
+  return { formT, angleOffset: ringSpin };
+}
+
 function computeHubOrbitFormKinematics(particle, progress, orb, config) {
   const travelEnd = config.timing.hubTravelPhaseRatio ?? 0.4;
   const handoffSpan = Math.max(0, config.timing.hubOrbitHandoff ?? 0);
+  const hubReturn = config.motion?.hubReturnToNanoCore && particle.hubOrbit;
 
   if (progress >= 1) {
+    if (hubReturn && config.hubDecomposeOrbitSpin) {
+      const spin = resolveHubReturnOrbitSpin(particle, progress, config);
+      const kin = computeHubOrbitSpinAt(particle, spin.formT, config, spin.angleOffset);
+      return { ...kin, travelU: 1, hubMotionPhase: "orbit" };
+    }
     const kin = computeHubOrbitSpinAt(particle, 1, config);
     if (config.motion?.hubStreamSustain) {
       return { ...kin, travelU: 1, hubMotionPhase: "orbit" };
@@ -1356,23 +2106,61 @@ function computeHubOrbitFormKinematics(particle, progress, orb, config) {
   if (progress < travelEnd) {
     const travelRaw = progress / Math.max(0.001, travelEnd);
     const travelU = resolvePathTravelU(travelRaw, config);
-    const kin = computeContinuousFlowKinematics(particle, orb, travelU, config, progress);
-    if (travelU > 0.78) {
-      const settle = smoothstep((travelU - 0.78) / 0.22);
+    let kin = computeContinuousFlowKinematics(particle, orb, travelU, config, progress);
+    if (
+      config.motion?.hubEmitFromCore &&
+      particle.fromCenter &&
+      travelU < 0.22 &&
+      !config.motion?.hubReturnToNanoCore
+    ) {
+      const launch = smoothstep(travelU / 0.22);
+      kin.x = orb.x + (kin.x - orb.x) * launch;
+      kin.y = orb.y + (kin.y - orb.y) * launch;
+      kin.alpha *= 0.35 + launch * 0.65;
+    }
+    if (config.motion?.hubReturnToNanoCore && particle.fromCenter) {
+      kin = applyHubReturnToNanoCoreKin(kin, particle, orb, travelU, config);
+    }
+    const hubChaos = particle.streamChaos ?? 0;
+    let chaosGain = config.motion?.hubGentleStreams ? 0.42 : 1;
+    if (config.motion?.hubReturnToNanoCore && !config.hubDecomposeOrbitSpin) {
+      chaosGain = 0.34;
+    }
+    if (hubChaos > 0) {
+      const tm = travelU;
+      const tangle = particle.phase + tm * 5.2 + progress * 2.6;
+      const turb = (1 - tm * 0.28) * hubChaos * 0.9 * chaosGain;
+      kin.x +=
+        Math.sin(tangle * 1.25) * particle.wanderAmp * 0.42 * turb +
+        particle.pathPerpX * Math.sin(tangle * 0.78) * (particle.pathSway || 0) * 0.14 * turb;
+      kin.y +=
+        Math.cos(tangle * 1.02) * particle.wanderAmp * 0.36 * turb +
+        particle.pathPerpY * Math.cos(tangle * 0.72) * (particle.pathSway || 0) * 0.12 * turb;
+    }
+    if (travelU > 0.5 && !config.motion?.hubReturnToNanoCore) {
+      const fillet = smoothstep((travelU - 0.5) / 0.5);
+      const orbitLead = computeHubOrbitSpinAt(particle, fillet * 0.42, config);
+      kin.x = kin.x + (orbitLead.x - kin.x) * fillet * 0.86;
+      kin.y = kin.y + (orbitLead.y - kin.y) * fillet * 0.86;
       const chaos = particle.streamChaos ?? 0;
-      const damp = chaos > 0 ? 1 - settle * 0.92 : 1 - settle * 0.65;
-      const ax = particle.targetX;
-      const ay = particle.targetY;
-      kin.x = kin.x + (ax - kin.x) * settle * 0.55;
-      kin.y = kin.y + (ay - kin.y) * settle * 0.55;
-      kin.x += particle.hubStreamBand * damp * 0.15;
-      kin.y += particle.hubStreamBand * damp * 0.08;
+      const damp = chaos > 0 ? 1 - fillet * 0.82 : 1 - fillet * 0.58;
+      kin.x += particle.hubStreamBand * damp * 0.12;
+      kin.y += particle.hubStreamBand * damp * 0.07;
     }
     return kin;
   }
 
-  const formT = Math.min(1, (progress - travelEnd) / Math.max(0.001, 1 - travelEnd));
-  const orbitKin = computeHubOrbitSpinAt(particle, formT, config);
+  let formT = Math.min(1, (progress - travelEnd) / Math.max(0.001, 1 - travelEnd));
+  let angleOffset = 0;
+  if (formT < 0.14) {
+    formT = easeInOutCubic(formT / 0.14) * 0.14;
+  }
+  if (hubReturn && config.hubDecomposeOrbitSpin) {
+    const spin = resolveHubReturnOrbitSpin(particle, progress, config);
+    formT = spin.formT;
+    angleOffset = spin.angleOffset;
+  }
+  const orbitKin = computeHubOrbitSpinAt(particle, formT, config, angleOffset);
 
   if (handoffSpan <= 0.0001 || progress >= travelEnd + handoffSpan) {
     return { ...orbitKin, travelU: 1, hubMotionPhase: "orbit" };
@@ -1414,26 +2202,42 @@ function computeContinuousFlowKinematics(particle, orb, travelU, config, globalP
     const decay = (1 - tm) ** 1.55;
     const curl = (particle.pathSway || 0) * decay;
     const chaos = particle.streamChaos ?? 0;
-    const streamDamp = particle.unifiedStream ? (chaos > 0 ? 0.58 : 0.32) : 1;
-    const chaosBoost = chaos > 0 ? 0.55 + tm * 0.85 : 0;
+    const streamDamp = particle.unifiedStream
+      ? chaos > 0
+        ? 0.58
+        : 0.32
+      : chaos > 0
+        ? 0.62
+        : 1;
+    const chaosBoost = chaos > 0 ? (0.55 + tm * 0.85) * (particle.hubOrbit ? 1.28 : 1) : 0;
     const wave = particle.phase + tm * Math.PI * 2.1 + globalProgress * 1.4;
+    const coreChaos = particle.coreChaos ?? 0;
+    const travelChurn = coreChaos > 0 ? 1 - smoothstep(Math.max(0, (tm - 0.62) / 0.38)) : 0;
+    const approachChurn = coreChaos > 0 ? smoothstep(Math.max(0, (tm - 0.28) / 0.6)) : 0;
+    let wobbleDecay =
+      decay * (1 - approachChurn * 0.45) + approachChurn * (0.42 + coreChaos * 0.24);
+    const wobbleGain = 1 + coreChaos * (travelChurn * 0.95 + approachChurn * 0.55);
     let wobbleX =
       (Math.sin(wave) + Math.sin(wave * 1.65 + particle.wanderFreq) * 0.35) *
       particle.wanderAmp *
       0.28 *
-      decay *
-      streamDamp;
+      wobbleDecay *
+      streamDamp *
+      wobbleGain;
     let wobbleY =
       (Math.cos(wave * 0.88) + Math.sin(wave * 1.35) * 0.28) *
       particle.wanderAmp *
       0.16 *
-      decay *
-      streamDamp;
+      wobbleDecay *
+      streamDamp *
+      wobbleGain;
     if (chaos > 0) {
       const tangle = particle.phase + tm * 5.4 + globalProgress * 2.4;
       const approachDamp =
         travelU > 0.86 ? 1 - smoothstep((travelU - 0.86) / Math.max(0.001, 1 - 0.86)) : 1;
-      const turbulence = (1 - decay * 0.35) * chaos * chaosBoost * approachDamp;
+      const travelBoost =
+        coreChaos > 0 ? 0.72 + (1 - tm) * 0.48 : particle.hubOrbit ? 0.86 + (1 - tm) * 0.42 : 1;
+      const turbulence = (1 - decay * 0.28) * chaos * chaosBoost * approachDamp * travelBoost;
       wobbleX +=
         Math.sin(tangle * 1.25) * particle.wanderAmp * 0.34 * turbulence +
         particle.pathPerpX * Math.sin(tangle * 0.82) * particle.pathSway * 0.07 * turbulence;
@@ -1441,12 +2245,31 @@ function computeContinuousFlowKinematics(particle, orb, travelU, config, globalP
         Math.cos(tangle * 0.92) * particle.wanderAmp * 0.28 * turbulence +
         particle.pathPerpY * Math.cos(tangle * 0.72) * particle.pathSway * 0.05 * turbulence;
     }
-    return {
-      x: point.x + wobbleX + particle.pathPerpX * Math.sin(wave * 0.65) * curl * 0.05,
-      y: point.y + wobbleY + particle.pathPerpY * Math.sin(wave * 0.65) * curl * 0.03,
-      alpha: alphaReveal * fadeTail * particle.twinkle,
-      travelU,
-    };
+    const curlGain = coreChaos > 0 ? 0.14 + coreChaos * 0.12 : 0.05;
+    let x = point.x + wobbleX + particle.pathPerpX * Math.sin(wave * 0.65) * curl * curlGain;
+    let y = point.y + wobbleY + particle.pathPerpY * Math.sin(wave * 0.65) * curl * (curlGain * 0.82);
+    if (particle.convergeToCenter && particle.hubCx != null && !config.motion?.hubReturnToNanoCore) {
+      if (particle.coreChaos) {
+        const travel = applyEssenceCoreTravelChaos(particle, tm, globalProgress, x, y);
+        x = travel.x;
+        y = travel.y;
+        const chaotic = applyEssenceCoreApproachChaos(particle, tm, globalProgress, x, y);
+        x = chaotic.x;
+        y = chaotic.y;
+      }
+      const pull = smoothstep(Math.max(0, (tm - 0.58) / 0.42)) ** 1.38;
+      const pullStrength = 0.72 + smoothstep(Math.max(0, (tm - 0.86) / 0.14)) * 0.22;
+      x = x + (particle.hubCx - x) * pull * pullStrength;
+      y = y + (particle.hubCy - y) * pull * pullStrength;
+    }
+    let alpha = alphaReveal * fadeTail * particle.twinkle;
+    if (config.motion?.hubReturnToNanoCore) {
+      const homeReveal = smoothstep(Math.min(1, (1 - tm) / 0.24));
+      alpha = Math.max(alpha, homeReveal * particle.twinkle);
+    }
+    let kin = { x, y, alpha, travelU };
+    kin = applyHubReturnToNanoCoreKin(kin, particle, orb, travelU, config);
+    return kin;
   }
 
   const split = config.timing.emitTravelRatio;
@@ -1553,7 +2376,7 @@ function computeSingleParticleKinematics(particle, progress, orb, config) {
   const raw = Math.min(1, (progress - particle.emitDelay) / Math.max(0.001, 1 - particle.emitDelay));
   const travelU = resolvePathTravelU(raw, config);
 
-  if (config.motion.continuousFlow && particle.flowDown) {
+  if (config.motion.continuousFlow && (particle.flowDown || particle.converge)) {
     return computeContinuousFlowKinematics(particle, orb, travelU, config, progress);
   }
 
@@ -1621,7 +2444,7 @@ function mergeParticlePosition(particle, mergeT, globalProgress, config) {
   };
 }
 
-function drawMaterializeGhost(ctx, targetRect, mergeProgress, ghostStyle) {
+function drawMaterializeGhost(ctx, targetRect, mergeProgress, ghostStyle, options = {}) {
   if (!ghostStyle || ghostStyle === "none") {
     return;
   }
@@ -1634,7 +2457,7 @@ function drawMaterializeGhost(ctx, targetRect, mergeProgress, ghostStyle) {
   const frameStrength = easeInOutCubic(ghostProgress) * ghostFade;
 
   if (ghostStyle === "orb" || ghostStyle === "ring") {
-    drawOrbFormGhostRings(ctx, hubOrbMetrics(targetRect), frameStrength);
+    drawOrbFormGhostRings(ctx, hubOrbMetrics(targetRect), frameStrength, options);
     return;
   }
 
@@ -1647,9 +2470,20 @@ function drawMaterializeGhost(ctx, targetRect, mergeProgress, ghostStyle) {
     ctx.lineWidth = 1.2;
     roundRectPath(ctx, targetRect.left, targetRect.top, targetRect.width, targetRect.height, ghostRadius);
     ctx.stroke();
-    ctx.fillStyle = `rgba(8, 18, 30, ${0.22 * frameStrength})`;
+    ctx.fillStyle = `rgba(8, 18, 30, ${0.12 * frameStrength})`;
     roundRectPath(ctx, targetRect.left, targetRect.top, targetRect.width, targetRect.height, ghostRadius);
     ctx.fill();
+    ctx.strokeStyle = `rgba(94, 234, 212, ${0.14 * frameStrength})`;
+    ctx.lineWidth = 0.8;
+    roundRectPath(
+      ctx,
+      targetRect.left + 1,
+      targetRect.top + 1,
+      targetRect.width - 2,
+      targetRect.height - 2,
+      Math.max(4, ghostRadius - 1),
+    );
+    ctx.stroke();
     ctx.restore();
     return;
   }
@@ -1677,22 +2511,69 @@ function drawMaterializeGhost(ctx, targetRect, mergeProgress, ghostStyle) {
   ctx.restore();
 }
 
-function drawMaterializeFrame(ctx, width, height, particles, progress, orb, targetRect, config) {
-  ctx.clearRect(0, 0, width, height);
+function drawMaterializeFrame(
+  ctx,
+  width,
+  height,
+  particles,
+  progress,
+  orb,
+  targetRect,
+  config,
+  layer = {},
+) {
+  const clearCanvas = layer.clearCanvas !== false;
+  const drawOrbEffects = layer.drawOrbEffects !== false;
 
-  if (!config.suppressOrbBurst) {
+  if (clearCanvas) {
+    ctx.clearRect(0, 0, width, height);
+  }
+
+  if (!drawOrbEffects) {
+    // Particle / ghost layer only (batch compose).
+  } else if (!config.suppressOrbBurst) {
     drawOrbBurst(ctx, width, height, progress, orb, config.timing.orbBurstRatio);
-  } else if (config.motion?.hubOrbitForm && config.motion?.hubEssenceTether !== false) {
+  } else if (
+    config.motion?.viewPanelTether &&
+    !config.motion?.hubOrbitForm &&
+    config.motion?.hubEssenceTether !== false
+  ) {
     const burstRatio = config.timing.orbBurstRatio ?? 0.24;
     const introProgress = Math.min(1, progress / Math.max(0.001, burstRatio * 1.35));
-    drawOrbBurst(ctx, width, height, introProgress, orb, 1);
+    let tetherStrength = easeOutCubic(introProgress) * 0.52;
+    if (progress > 0.2) {
+      tetherStrength = Math.max(0.38, tetherStrength - smoothstep((progress - 0.2) / 0.65) * 0.08);
+    }
+    drawOrbBurst(ctx, width, height, 1, orb, 1, { sustainStrength: tetherStrength });
+  } else if (config.motion?.hubOrbitForm && config.motion?.hubEssenceTether !== false) {
+    if (config.motion?.hubComposeSustain) {
+      drawHubComposeOrbTether(ctx, width, height, orb);
+    } else {
+      const burstRatio = config.timing.orbBurstRatio ?? 0.24;
+      const introProgress = Math.min(1, progress / Math.max(0.001, burstRatio * 1.35));
+      let burstScale = 1;
+      if (progress > 0.86) {
+        burstScale = 1 - smoothstep((progress - 0.86) / 0.14) * 0.9;
+      }
+      if (burstScale > 0.035) {
+        ctx.save();
+        ctx.globalAlpha = burstScale;
+        drawOrbBurst(ctx, width, height, introProgress, orb, 1);
+        ctx.restore();
+      }
+    }
   }
 
   const streamAlphaScale = config.frameAlphaScale ?? 1;
 
   const travelEnd = config.timing.hubTravelPhaseRatio ?? 0.48;
 
+  const skipGhost = layer.skipGhost === true;
+
   for (const particle of particles) {
+    if (progress < (particle.emitDelay ?? 0) - 0.015) {
+      continue;
+    }
     const kin = computeSingleParticleKinematics(particle, progress, orb, config);
     const originX = particle.originX ?? orb.x;
     const originY = particle.originY ?? orb.y;
@@ -1733,7 +2614,20 @@ function drawMaterializeFrame(ctx, width, height, particles, progress, orb, targ
         particle.trail = [];
       }
     } else {
-      drawParticleStrand(ctx, particle, kin.alpha * streamAlphaScale, config.visual);
+      const visBoost =
+        config.visual?.hubStreamVisibility ?? (config.motion?.hubGentleStreams ? HUB_STREAM_VISIBILITY_BOOST : 1);
+      let drawAlpha = kin.alpha * streamAlphaScale * visBoost;
+      if (config.motion?.hubOrbitForm && particle.hubOrbit) {
+        drawAlpha *= hubEssenceOccludeFactor(particle.x, particle.y, orb);
+        const trail = particle.trail;
+        if (trail?.length) {
+          const tail = trail[0];
+          drawAlpha *= hubEssenceOccludeFactor(tail.x, tail.y, orb);
+        }
+      }
+      if (drawAlpha > 0.02) {
+        drawParticleStrand(ctx, particle, drawAlpha, config.visual);
+      }
     }
   }
 
@@ -1753,12 +2647,46 @@ function drawMaterializeFrame(ctx, width, height, particles, progress, orb, targ
             (progress - emitTravelRatio * config.timing.ghostLineStart) /
               (1 - emitTravelRatio * config.timing.ghostLineStart),
           );
-  drawMaterializeGhost(ctx, targetRect, ghostMergeProgress, ghostStyle);
+  const ghostOptions =
+    config.motion?.hubOrbitForm && (ghostStyle === "ring" || ghostStyle === "orb")
+      ? { spin: progress }
+      : {};
+  if (!skipGhost) {
+    const ghostStrength =
+      ghostOptions.spin != null ? Math.min(1, 0.42 + ghostMergeProgress * 0.58) : ghostMergeProgress;
+    drawMaterializeGhost(ctx, targetRect, ghostStrength, ghostStyle, ghostOptions);
+  }
+
+  const launchIcon = config.launchIconRect;
+  if (launchIcon && launchIcon.width > 2 && launchIcon.height > 2) {
+    const iconLead = Math.min(1, progress / 0.5);
+    const iconFade =
+      progress < 0.42 ? 1 : 1 - easeInOutCubic(Math.min(1, (progress - 0.42) / 0.2));
+    if (iconLead > 0.02 && iconFade > 0.03) {
+      drawOrbFormGhostRings(ctx, hubOrbMetrics(launchIcon), easeOutCubic(iconLead) * iconFade, {
+        spin: progress * 2.4,
+      });
+    }
+  }
 }
 
-function drawOrbBurst(ctx, width, height, progress, orb, introRatio = MATERIALIZE_EMIT_END) {
-  const burstStrength =
-    progress < introRatio ? easeOutCubic(progress / introRatio) : 1 - (progress - introRatio) * 0.6;
+function drawOrbBurst(
+  ctx,
+  width,
+  height,
+  progress,
+  orb,
+  introRatio = MATERIALIZE_EMIT_END,
+  options = {},
+) {
+  let burstStrength;
+  if (typeof options.sustainStrength === "number") {
+    burstStrength = options.sustainStrength;
+  } else if (progress < introRatio) {
+    burstStrength = easeOutCubic(progress / introRatio);
+  } else {
+    burstStrength = 1 - (progress - introRatio) * 0.6;
+  }
   const orbPulse = 0.38 + burstStrength * 0.28;
 
   const coreGlow = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, orb.radius * 0.35);
@@ -1946,8 +2874,12 @@ function resizeMaterializeCanvas(canvas, { resetBuffer = true } = {}) {
   return { ctx, width, height };
 }
 
-function fadeOutMaterializeCanvas(canvas) {
+function fadeOutMaterializeCanvas(canvas, { mode = "default" } = {}) {
   return new Promise((resolve) => {
+    canvas.classList.remove("nano-materialize-canvas--essence-settle");
+    if (mode === "essence-settle") {
+      canvas.classList.add("nano-materialize-canvas--essence-settle");
+    }
     canvas.classList.add("nano-materialize-canvas--fade-out");
     const onEnd = (event) => {
       if (event.propertyName !== "opacity") {
@@ -1957,7 +2889,8 @@ function fadeOutMaterializeCanvas(canvas) {
       resolve();
     };
     canvas.addEventListener("transitionend", onEnd);
-    window.setTimeout(resolve, 420);
+    const fallbackMs = mode === "essence-settle" ? 760 : 420;
+    window.setTimeout(resolve, fallbackMs);
   });
 }
 
@@ -1968,10 +2901,14 @@ function extractMaterializeCallbacks(options = {}) {
     onSectionHandoff: typeof options.onSectionHandoff === "function" ? options.onSectionHandoff : null,
     onSectionUnveil:
       typeof options.onSectionUnveil === "function" ? options.onSectionUnveil : null,
+    onSectionDissolve:
+      typeof options.onSectionDissolve === "function" ? options.onSectionDissolve : null,
+    onSectionCollapse:
+      typeof options.onSectionCollapse === "function" ? options.onSectionCollapse : null,
   };
 }
 
-function runMaterializeAnimation({
+async function runMaterializeAnimation({
   durationMs,
   drawFrame,
   handoffProgress = 0.7,
@@ -1983,9 +2920,14 @@ function runMaterializeAnimation({
   sequenceTiming = null,
   retainCanvas = false,
   chainCompose = false,
+  manageEssencePresent = true,
+  collapseAmbientParticles = true,
+  releaseAmbientParticles = true,
 }) {
   const canvas = document.getElementById("nano-materialize-canvas");
-  setEssenceNanoPresent(true);
+  if (manageEssencePresent) {
+    setEssenceNanoPresent(true);
+  }
   if (!canvas || prefersReducedNanoMotion()) {
     if (sectionCount > 0 && onSectionHandoff) {
       for (let index = 0; index < sectionCount; index += 1) {
@@ -1994,19 +2936,30 @@ function runMaterializeAnimation({
     }
     onIntroComplete?.();
     onHandoff?.();
-    return Promise.resolve();
+    return;
+  }
+
+  if (
+    collapseAmbientParticles &&
+    !chainCompose &&
+    typeof collapseEssenceAmbientParticles === "function"
+  ) {
+    await collapseEssenceAmbientParticles();
   }
 
   const { ctx, width, height } = resizeMaterializeCanvas(canvas, { resetBuffer: !chainCompose });
   if (!ctx) {
     onIntroComplete?.();
     onHandoff?.();
-    return Promise.resolve();
+    return;
   }
 
   canvas.hidden = false;
   canvas.classList.remove("nano-materialize-canvas--fade-out");
   document.body.classList.add("nano-materialize-active");
+  if (typeof updateEssenceState === "function") {
+    updateEssenceState();
+  }
 
   const start = performance.now();
   let handoffFired = false;
@@ -2023,6 +2976,12 @@ function runMaterializeAnimation({
       canvas.hidden = true;
       canvas.classList.remove("nano-materialize-canvas--fade-out");
       document.body.classList.remove("nano-materialize-active");
+      if (typeof updateEssenceState === "function") {
+        updateEssenceState({
+          essenceAmbientRelease: releaseAmbientParticles,
+          essenceAmbientReleaseDelay: releaseAmbientParticles ? 120 : 0,
+        });
+      }
       ctx.clearRect(0, 0, width, height);
       resolve();
     };
@@ -2141,18 +3100,43 @@ function playKeyboardComposeEffect(orb, panelRect, options = {}) {
   return playNanoMaterialize(orb, panelRect, { preset: "keyboard-compose", ...options });
 }
 
-async function finishMaterializeCanvas() {
+async function finishMaterializeCanvas(options = {}) {
+  if (
+    document.body.classList.contains("view-hub-closing") &&
+    typeof window.hideHubAppsGridForCloseOutro === "function"
+  ) {
+    window.hideHubAppsGridForCloseOutro();
+  }
   const canvas = document.getElementById("nano-materialize-canvas");
   if (!canvas || canvas.hidden) {
     document.body.classList.remove("nano-materialize-active");
+    if (typeof updateEssenceState === "function") {
+      const releaseAmbient =
+        options.mode !== "essence-settle" && options.essenceAmbientRelease !== false;
+      updateEssenceState({
+        essenceAmbientRelease: releaseAmbient,
+        essenceAmbientReleaseDelay: releaseAmbient ? 120 : 0,
+      });
+    }
     return;
   }
   const { ctx, width, height } = resizeMaterializeCanvas(canvas, { resetBuffer: false });
   ctx?.clearRect(0, 0, width, height);
-  await fadeOutMaterializeCanvas(canvas);
+  await fadeOutMaterializeCanvas(canvas, options);
   canvas.hidden = true;
-  canvas.classList.remove("nano-materialize-canvas--fade-out");
+  canvas.classList.remove(
+    "nano-materialize-canvas--fade-out",
+    "nano-materialize-canvas--essence-settle",
+  );
   document.body.classList.remove("nano-materialize-active");
+  if (typeof updateEssenceState === "function") {
+    const releaseAmbient =
+      options.mode !== "essence-settle" && options.essenceAmbientRelease !== false;
+    updateEssenceState({
+      essenceAmbientRelease: releaseAmbient,
+      essenceAmbientReleaseDelay: releaseAmbient ? 120 : 0,
+    });
+  }
 }
 
 const HUB_TILE_COMPOSE_SPEED = 1.5 * 1.3;
@@ -2161,6 +3145,24 @@ const HUB_TILE_BLOOM_MS = Math.max(520, Math.round(820 * (1.5 / HUB_TILE_COMPOSE
 const HUB_TILE_BLOOM_LOADING_FADE_END = 0.32;
 /** Flash sub-timeline progress where strength peaks (see drawOrbMaterializeBloom). */
 const HUB_TILE_FLASH_REVEAL_PROGRESS = 0.44;
+const HUB_TILE_DECOMPOSE_JITTER_LANES = 3;
+const HUB_TILE_DECOMPOSE_STAGGER_STEP = 0.14;
+const HUB_STREAM_VISIBILITY_BOOST = 1.08;
+
+function resolveHubComposeLocalProgress(progress, config) {
+  const skew = config.hubComposeTimeSkew ?? 0;
+  const scale = Math.max(0.72, config.hubComposeTimeScale ?? 1);
+  return Math.max(0, Math.min(1.4, (progress - skew) / scale));
+}
+
+function applyHubDecomposeTimingJitter(config, order) {
+  const lane = order % HUB_TILE_DECOMPOSE_JITTER_LANES;
+  return {
+    ...config,
+    hubComposeTimeSkew: lane * HUB_TILE_DECOMPOSE_STAGGER_STEP + 0.008,
+    hubComposeTimeScale: 0.97 + lane * 0.018,
+  };
+}
 
 function hubTileBloomFlashProgress(progress) {
   if (progress < HUB_TILE_BLOOM_LOADING_FADE_END) {
@@ -2183,6 +3185,17 @@ function resolveHubBloomStreamFade(flashProgress) {
   return 1 - easeInOutCubic(Math.min(1, (flashProgress - HUB_TILE_FLASH_REVEAL_PROGRESS) / span));
 }
 
+function shuffleHubComposeTiles(rects) {
+  const entries = rects.map((targetRect, index) => ({ index, targetRect }));
+  for (let i = entries.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const swap = entries[i];
+    entries[i] = entries[j];
+    entries[j] = swap;
+  }
+  return entries;
+}
+
 async function runHubTileMaterializeBloom(
   targetRect,
   callbacks,
@@ -2195,6 +3208,8 @@ async function runHubTileMaterializeBloom(
     handoffProgress: 2,
     retainCanvas,
     chainCompose: true,
+    collapseAmbientParticles: false,
+    releaseAmbientParticles: false,
     drawFrame: (ctx, width, height, progress) => {
       const flashProgress = hubTileBloomFlashProgress(progress);
       const particleFade = resolveHubBloomStreamFade(flashProgress);
@@ -2223,13 +3238,11 @@ async function runHubTileMaterializeBloom(
       }
       if (!flashComposed && flashProgress >= HUB_TILE_FLASH_REVEAL_PROGRESS) {
         flashComposed = true;
-        callbacks.onSectionHandoff?.(index);
         callbacks.onSectionUnveil?.(index);
       }
     },
   });
   if (!flashComposed) {
-    callbacks.onSectionHandoff?.(index);
     callbacks.onSectionUnveil?.(index);
   }
 }
@@ -2245,6 +3258,7 @@ async function playHubTileComposeSequence(orb, targetRects, options = {}) {
   const introMs = Math.round(hubTileDurationMs * keyboardPreset.timing.orbBurstRatio);
 
   setEssenceNanoPresent(true);
+  resetHubComposeOrbTether();
 
   if (rects.length === 0) {
     callbacks.onIntroComplete?.();
@@ -2255,7 +3269,6 @@ async function playHubTileComposeSequence(orb, targetRects, options = {}) {
   if (prefersReducedNanoMotion()) {
     callbacks.onIntroComplete?.();
     for (let index = 0; index < rects.length; index += 1) {
-      callbacks.onSectionHandoff?.(index);
       callbacks.onSectionUnveil?.(index);
     }
     callbacks.onHandoff?.();
@@ -2268,25 +3281,34 @@ async function playHubTileComposeSequence(orb, targetRects, options = {}) {
     retainCanvas: true,
     drawFrame: (ctx, width, height, progress) => {
       ctx.clearRect(0, 0, width, height);
-      drawOrbBurst(ctx, width, height, progress, orb, 1);
+      const introTarget = easeOutCubic(progress) * HUB_COMPOSE_ORB_TETHER_TARGET;
+      drawOrbBurst(ctx, width, height, 1, orb, 1, {
+        sustainStrength: tickHubComposeOrbTether(introTarget, 0.22),
+      });
     },
   });
   callbacks.onIntroComplete?.();
 
-  for (let index = 0; index < rects.length; index += 1) {
-    const targetRect = rects[index];
+  const tileOrder = shuffleHubComposeTiles(rects);
+  let composeIndex = 0;
+
+  for (const entry of tileOrder) {
+    const { index, targetRect } = entry;
     const tileConfig = resolveNanoMaterializeConfig({
       preset: "hub-tile-compose",
       durationMs: hubTileDurationMs,
     });
     const particles = createMaterializeParticles(orb, targetRect, tileConfig);
-    const isLast = index === rects.length - 1;
+    const isLast = composeIndex === tileOrder.length - 1;
+    composeIndex += 1;
 
     await runMaterializeAnimation({
       durationMs: tileConfig.durationMs,
       handoffProgress: 2,
       retainCanvas: true,
       chainCompose: true,
+      collapseAmbientParticles: composeIndex === 1,
+      releaseAmbientParticles: false,
       drawFrame: (ctx, width, height, progress) => {
         drawMaterializeFrame(ctx, width, height, particles, progress, orb, targetRect, tileConfig);
       },
@@ -2303,6 +3325,326 @@ async function playHubTileComposeSequence(orb, targetRects, options = {}) {
   await finishMaterializeCanvas();
 }
 
+/** Randomized start offsets for parallel hub close (creation played in reverse). */
+const HUB_TILE_DECOMPOSE_STAGGER_SPAN_MS = 2000;
+/** How far return streams pull into the essence orb center on the final travel segment. */
+const HUB_DECOMPOSE_NANO_CORE_PULL = 0.96;
+/** Travel-u window (0→center) where the nano-core sink easing applies. */
+const HUB_DECOMPOSE_NANO_SINK_TRAVEL = 0.5;
+const HUB_TILE_DECOMPOSE_BLOOM_SCALE = 1.1;
+const HUB_TILE_DECOMPOSE_COMPOSE_SCALE = 1.06;
+
+function hubDecomposeTimelineEase(t) {
+  return easeInOutCubic(Math.max(0, Math.min(1, t)));
+}
+
+function applyHubReturnToNanoCoreKin(kin, particle, orb, travelU, config) {
+  if (!config.motion?.hubReturnToNanoCore || !particle.fromCenter) {
+    return kin;
+  }
+  const tm = travelU;
+  const homeU = 1 - tm;
+  const sinkBand = Math.max(0, (HUB_DECOMPOSE_NANO_SINK_TRAVEL - tm) / HUB_DECOMPOSE_NANO_SINK_TRAVEL);
+  const sink = smoothstep(sinkBand) ** 1.12;
+  const pull = HUB_DECOMPOSE_NANO_CORE_PULL * sink;
+  const coreX = orb.x;
+  const coreY = orb.y;
+  const x = kin.x + (coreX - kin.x) * pull;
+  const y = kin.y + (coreY - kin.y) * pull;
+  const homeReveal = smoothstep(Math.min(1, homeU / 0.26));
+  const alpha = Math.max(kin.alpha ?? 1, homeReveal * particle.twinkle);
+  return { ...kin, x, y, alpha };
+}
+
+function hubTileDecomposeFlashProgress(bloomProgress) {
+  return 1 - hubTileBloomFlashProgress(bloomProgress);
+}
+
+function resolveHubDecomposeBloomStreamProgress(bloomProgress, config) {
+  const sustain = config.timing.hubStreamSustainRatio ?? 0.55;
+  return 1 + (1 - bloomProgress) * sustain;
+}
+
+function assignHubDecomposeDelays(tileCount) {
+  if (tileCount <= 1) {
+    return [0];
+  }
+  return Array.from({ length: tileCount }, () => Math.random() * HUB_TILE_DECOMPOSE_STAGGER_SPAN_MS);
+}
+
+function hubTileDecomposeShouldDissolve(localMs, job) {
+  if (localMs < 0) {
+    return false;
+  }
+  const bloomProgress = hubDecomposeTimelineEase(Math.min(1, localMs / job.bloomMs));
+  const flashProgress = hubTileDecomposeFlashProgress(bloomProgress);
+  if (localMs >= job.bloomMs) {
+    return true;
+  }
+  return flashProgress < HUB_TILE_FLASH_REVEAL_PROGRESS;
+}
+
+function createHubDecomposeJobs(orb, rects, hubTileDurationMs) {
+  const shuffled = shuffleHubComposeTiles(rects);
+  const delays = assignHubDecomposeDelays(shuffled.length);
+  const baseConfig = resolveNanoMaterializeConfig({
+    preset: "hub-tile-compose",
+    durationMs: hubTileDurationMs,
+  });
+
+  return shuffled.map((entry, order) => {
+    const tileConfig = applyHubDecomposeTimingJitter(
+      {
+        ...baseConfig,
+        motion: {
+          ...baseConfig.motion,
+          hubReturnToNanoCore: true,
+          hubReturnOrbitWhirl: 1.18,
+          hubGentleStreams: true,
+          hubOrbitFollow: Math.max(baseConfig.motion?.hubOrbitFollow ?? 0.34, 0.36),
+        },
+        visual: {
+          ...baseConfig.visual,
+          branchCount: Math.min(baseConfig.visual?.branchCount ?? 3, 2),
+        },
+      },
+      order,
+    );
+    return {
+      index: entry.index,
+      targetRect: entry.targetRect,
+      delayMs: delays[order],
+      bloomMs: Math.round(HUB_TILE_BLOOM_MS * HUB_TILE_DECOMPOSE_BLOOM_SCALE),
+      composeMs: Math.round(hubTileDurationMs * HUB_TILE_DECOMPOSE_COMPOSE_SCALE),
+      tileConfig,
+      particles: createMaterializeParticles(orb, entry.targetRect, tileConfig),
+      dissolved: false,
+    };
+  });
+}
+
+function drawHubTileDecomposeFrame(ctx, width, height, localMs, orb, job) {
+  if (localMs < 0) {
+    return false;
+  }
+
+  const { bloomMs, composeMs, tileConfig, particles, targetRect } = job;
+
+  if (localMs <= bloomMs) {
+    const bloomProgress = hubDecomposeTimelineEase(localMs / bloomMs);
+    const flashProgress = hubTileDecomposeFlashProgress(bloomProgress);
+    const particleFade = resolveHubBloomStreamFade(flashProgress);
+    if (particles && tileConfig && orb && particleFade > 0.02) {
+      const streamConfig = {
+        ...tileConfig,
+        hubDecomposeLocalMs: localMs,
+        hubDecomposeOrbitSpin: true,
+        frameAlphaScale: particleFade,
+        motion: { ...tileConfig.motion, hubEssenceTether: true },
+      };
+      const streamProgress = resolveHubDecomposeBloomStreamProgress(bloomProgress, tileConfig);
+      drawMaterializeFrame(
+        ctx,
+        width,
+        height,
+        particles,
+        streamProgress,
+        orb,
+        targetRect,
+        streamConfig,
+        {
+          clearCanvas: false,
+          drawOrbEffects: false,
+        },
+      );
+    }
+    if (flashProgress > 0) {
+      drawOrbMaterializeBloom(ctx, targetRect, flashProgress);
+    }
+    return true;
+  }
+
+  const composeLocalMs = localMs - bloomMs;
+  if (composeLocalMs <= composeMs) {
+    const composeProgress = hubDecomposeTimelineEase(composeLocalMs / composeMs);
+    const unwound = resolveHubComposeLocalProgress(composeProgress, tileConfig);
+    const materializeProgress = Math.max(0, 1 - easeOutCubic(unwound));
+    const travelEnd = tileConfig.timing.hubTravelPhaseRatio ?? 0.3;
+    if (materializeProgress > 0.003) {
+      drawMaterializeFrame(
+        ctx,
+        width,
+        height,
+        particles,
+        materializeProgress,
+        orb,
+        targetRect,
+        {
+          ...tileConfig,
+          hubDecomposeLocalMs: localMs,
+          hubDecomposeOrbitSpin: materializeProgress > travelEnd,
+        },
+        {
+          clearCanvas: false,
+          drawOrbEffects: false,
+        },
+      );
+      return true;
+    }
+  }
+
+  return false;
+}
+
+async function playHubTileDecomposeSequence(orb, targetRects, options = {}) {
+  const callbacks = extractMaterializeCallbacks(options);
+  const rects = normalizeMaterializeTargets(targetRects);
+  if (rects.length === 0) {
+    callbacks.onHandoff?.();
+    return;
+  }
+
+  if (prefersReducedNanoMotion()) {
+    for (let index = 0; index < rects.length; index += 1) {
+      callbacks.onSectionDissolve?.(index);
+    }
+    callbacks.onHandoff?.();
+    return;
+  }
+
+  const keyboardPreset = resolveNanoMaterializeConfig({ preset: "keyboard-compose" });
+  const hubTileDurationMs = Math.max(
+    1680,
+    Math.round((keyboardPreset.durationMs / HUB_TILE_COMPOSE_SPEED) * 1.2),
+  );
+  const outroMs = Math.round(hubTileDurationMs * keyboardPreset.timing.orbBurstRatio);
+  const mainMs =
+    HUB_TILE_DECOMPOSE_STAGGER_SPAN_MS + HUB_TILE_BLOOM_MS + hubTileDurationMs + 160;
+
+  setEssenceNanoPresent(true);
+  resetHubComposeOrbTether();
+
+  const jobs = createHubDecomposeJobs(orb, rects, hubTileDurationMs);
+
+  await runMaterializeAnimation({
+    durationMs: mainMs,
+    handoffProgress: 2,
+    retainCanvas: true,
+    chainCompose: true,
+    collapseAmbientParticles: true,
+    releaseAmbientParticles: false,
+    drawFrame: (ctx, width, height, progress) => {
+      const globalMs = progress * mainMs;
+      ctx.clearRect(0, 0, width, height);
+      drawHubComposeOrbTether(ctx, width, height, orb);
+
+      for (const job of jobs) {
+        const localMs = globalMs - job.delayMs;
+        if (!job.dissolved && hubTileDecomposeShouldDissolve(localMs, job)) {
+          job.dissolved = true;
+          callbacks.onSectionDissolve?.(job.index);
+        }
+        drawHubTileDecomposeFrame(ctx, width, height, localMs, orb, job);
+      }
+    },
+  });
+
+  for (const job of jobs) {
+    if (!job.dissolved) {
+      callbacks.onSectionDissolve?.(job.index);
+    }
+  }
+
+  if (typeof hideHubAppsGridForCloseOutro === "function") {
+    hideHubAppsGridForCloseOutro();
+  }
+
+  const hubPanel = document.getElementById("view-panel-hub");
+  hubPanel?.setAttribute("hidden", "");
+  hubPanel?.classList.remove("active");
+
+  await runMaterializeAnimation({
+    durationMs: Math.max(720, outroMs),
+    handoffProgress: 2,
+    chainCompose: true,
+    collapseAmbientParticles: false,
+    releaseAmbientParticles: false,
+    drawFrame: (ctx, width, height, progress) => {
+      ctx.clearRect(0, 0, width, height);
+      const rev = 1 - easeInOutCubic(progress);
+      const introTarget = rev * HUB_COMPOSE_ORB_TETHER_TARGET;
+      drawOrbBurst(ctx, width, height, 1, orb, 1, {
+        sustainStrength: tickHubComposeOrbTether(introTarget, 0.22),
+      });
+    },
+  });
+
+  callbacks.onHandoff?.();
+  await finishMaterializeCanvas();
+}
+
+const NANO_ESSENCE_ARRIVAL_TOTAL_MS = 6200;
+const NANO_ESSENCE_ARRIVAL_WELCOME = "Here I am.";
+
+function measureEssenceArrivalTargetRect() {
+  const wrap = document.querySelector(".essence-canvas-wrap");
+  if (wrap) {
+    return wrap.getBoundingClientRect();
+  }
+  const orb = measureEssenceOrb();
+  const size = orb.radius * 2.15;
+  return {
+    left: orb.x - size / 2,
+    top: orb.y - size / 2,
+    width: size,
+    height: size,
+  };
+}
+
+async function playNanoEssenceArrivalIntro(options = {}) {
+  const callbacks = extractMaterializeCallbacks(options);
+  const config = resolveNanoMaterializeConfig({ preset: "essence-arrival", ...options });
+  const orb = options.orb ?? measureEssenceOrb();
+  const targetRect = options.targetRect ?? measureEssenceArrivalTargetRect();
+
+  if (prefersReducedNanoMotion()) {
+    callbacks.onHandoff?.();
+    return { welcome: options.welcome ?? NANO_ESSENCE_ARRIVAL_WELCOME };
+  }
+
+  const particles = createMaterializeParticles(orb, targetRect, config);
+  const animOpts = { manageEssencePresent: false };
+  let essenceRevealed = false;
+  const maybeRevealEssence = () => {
+    if (essenceRevealed) {
+      return;
+    }
+    essenceRevealed = true;
+    callbacks.onHandoff?.();
+  };
+
+  await runMaterializeAnimation({
+    ...animOpts,
+    collapseAmbientParticles: false,
+    releaseAmbientParticles: false,
+    durationMs: NANO_ESSENCE_ARRIVAL_TOTAL_MS,
+    handoffProgress: 2,
+    drawFrame: (ctx, width, height, progress) => {
+      if (progress >= ESSENCE_ARRIVAL_REVEAL_AT) {
+        maybeRevealEssence();
+      }
+      drawEssenceArrivalFrame(ctx, width, height, progress, particles, orb, targetRect, config);
+    },
+  });
+
+  await finishMaterializeCanvas({ mode: "essence-settle" });
+  if (typeof clearEssenceNanoPresent === "function") {
+    clearEssenceNanoPresent();
+  }
+  maybeRevealEssence();
+  return { welcome: options.welcome ?? NANO_ESSENCE_ARRIVAL_WELCOME };
+}
+
 window.NANO_MATERIALIZE_DEFAULTS = NANO_MATERIALIZE_DEFAULTS;
 window.NANO_MATERIALIZE_PRESETS = NANO_MATERIALIZE_PRESETS;
 window.resolveNanoMaterializeConfig = resolveNanoMaterializeConfig;
@@ -2314,4 +3656,8 @@ window.playNanoMaterialize = playNanoMaterialize;
 window.playNanoMaterializeEffect = playNanoMaterializeEffect;
 window.playNanoMaterializeSequence = playNanoMaterializeSequence;
 window.playHubTileComposeSequence = playHubTileComposeSequence;
+window.playHubTileDecomposeSequence = playHubTileDecomposeSequence;
+window.prefersReducedNanoMotion = prefersReducedNanoMotion;
 window.playKeyboardComposeEffect = playKeyboardComposeEffect;
+window.playNanoEssenceArrivalIntro = playNanoEssenceArrivalIntro;
+window.NANO_ESSENCE_ARRIVAL_WELCOME = NANO_ESSENCE_ARRIVAL_WELCOME;

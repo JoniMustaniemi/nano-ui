@@ -20,6 +20,12 @@ const RECONNECT_TIMEOUT_MS = {
 const REBOOT_MIN_RESTORE_MS = 20_000;
 const CONNECTION_RECOVERY_POLL_MS = 2_000;
 const CONNECTION_RECOVERY_TIMEOUT_MS = 120_000;
+const SYSTEM_COMMAND_VOICE_ACK = {
+  reboot_pi: "Rebooting the Pi now.",
+  restart_nano: "Restarting Nano now.",
+};
+const REBOOT_RECOVERY_FAILURE_COPY =
+  "Nano is taking longer than expected to come back. It may still be rebooting — give it a moment, then refresh.";
 
 let connectionRecoveryPromise = null;
 
@@ -113,15 +119,43 @@ function isSystemCommandGlitchResponse(answerText) {
   return (
     lowered.includes("wasn't restarted") ||
     lowered.includes("was not restarted") ||
+    lowered.includes("can't reboot") ||
+    lowered.includes("cannot reboot") ||
+    lowered.includes("unable to reboot") ||
+    lowered.includes("can't restart") ||
+    lowered.includes("cannot restart") ||
+    lowered.includes("unable to restart") ||
     lowered.includes("create the branch") ||
     (lowered.includes("i'm ready") && lowered.includes("branch"))
   );
 }
 
-function enterConnectionRecoveryState() {
+async function captureRebootBaselineBootId() {
+  if (typeof loadSnapshot === "function") {
+    try {
+      const snapshot = await loadSnapshot();
+      const bootId = String(snapshot?.boot?.id || "").trim();
+      if (bootId) {
+        return bootId;
+      }
+    } catch (_error) {
+      // Fall back to stored boot id.
+    }
+  }
+  return readStoredBootId() || null;
+}
+
+function resolveConnectionRecoveryDisplayState(overlayMode) {
+  if (overlayMode === "rebooting" || overlayMode === "restarting") {
+    return "rebooting";
+  }
+  return "reconnecting";
+}
+
+function enterConnectionRecoveryState(overlayMode = "connecting") {
   reconnectInProgress = true;
   stateLine.textContent = "reconnecting";
-  document.body.dataset.displayState = "reconnecting";
+  document.body.dataset.displayState = resolveConnectionRecoveryDisplayState(overlayMode);
   if (typeof clearAnswerOutput === "function") {
     clearAnswerOutput();
   }
@@ -193,10 +227,8 @@ async function runConnectionRecovery({
     return connectionRecoveryPromise;
   }
 
-  const baselineBootId =
-    rebootBaselineBootId || readStoredBootId() || null;
-  if (overlayMode === "rebooting" && baselineBootId) {
-    rebootBaselineBootId = baselineBootId;
+  if (overlayMode === "rebooting" && !rebootBaselineBootId) {
+    rebootBaselineBootId = await captureRebootBaselineBootId();
   }
 
   const restartBaseline =
@@ -208,7 +240,7 @@ async function runConnectionRecovery({
   }
 
   connectionRecoveryStartedAt = Date.now();
-  enterConnectionRecoveryState();
+  enterConnectionRecoveryState(overlayMode);
 
   if (typeof showConnectionOverlay === "function") {
     showConnectionOverlay(overlayMode);
@@ -232,6 +264,26 @@ async function runConnectionRecovery({
         showConnectionRecoveryFailure("Could not reconnect. Check the Pi and refresh.");
         return false;
       }
+    } else if (
+      overlayMode === "rebooting" &&
+      typeof waitForRebootRecovery === "function"
+    ) {
+      const snapshot = await waitForRebootRecovery(rebootBaselineBootId, {
+        timeoutMs,
+        intervalMs: CONNECTION_RECOVERY_POLL_MS,
+      });
+      if (!snapshot) {
+        const softRecovered = await waitForNano({
+          timeoutMs: Math.min(45_000, timeoutMs),
+          intervalMs: CONNECTION_RECOVERY_POLL_MS,
+        });
+        if (!softRecovered) {
+          reconnectInProgress = false;
+          connectionRecoveryStartedAt = 0;
+          showConnectionRecoveryFailure(REBOOT_RECOVERY_FAILURE_COPY);
+          return false;
+        }
+      }
     } else {
       const recovered = await waitForNano({
         timeoutMs,
@@ -243,23 +295,6 @@ async function runConnectionRecovery({
         connectionRecoveryStartedAt = 0;
         showConnectionRecoveryFailure("Could not reconnect. Check the Pi and refresh.");
         return false;
-      }
-
-      if (
-        overlayMode === "rebooting" &&
-        rebootBaselineBootId &&
-        typeof pollStatusUntilBootIdChanges === "function"
-      ) {
-        const snapshot = await pollStatusUntilBootIdChanges(rebootBaselineBootId, {
-          timeoutMs,
-          intervalMs: CONNECTION_RECOVERY_POLL_MS,
-        });
-        if (!snapshot) {
-          reconnectInProgress = false;
-          connectionRecoveryStartedAt = 0;
-          showConnectionRecoveryFailure("Could not reconnect. Check the Pi and refresh.");
-          return false;
-        }
       }
     }
 
@@ -287,6 +322,10 @@ async function runConnectionRecovery({
 async function beginNanoReconnect(kind) {
   if (!isSystemCommandId(kind) || reconnectInProgress) {
     return;
+  }
+
+  if (kind === "reboot_pi" && !rebootBaselineBootId) {
+    rebootBaselineBootId = await captureRebootBaselineBootId();
   }
 
   const overlayMode = kind === "reboot_pi" ? "rebooting" : "restarting";
@@ -350,4 +389,19 @@ function handleSystemCommandResponse(answerText) {
   }
 
   return { handled: false };
+}
+
+function systemCommandVoiceAck(kind) {
+  return SYSTEM_COMMAND_VOICE_ACK[kind] || "";
+}
+
+async function playSystemCommandVoiceAck(kind, shouldSpeak) {
+  if (!shouldSpeak || typeof playVoice !== "function") {
+    return;
+  }
+  const line = systemCommandVoiceAck(kind);
+  if (!line) {
+    return;
+  }
+  await playVoice(line, { skipAnswerUpdate: true });
 }

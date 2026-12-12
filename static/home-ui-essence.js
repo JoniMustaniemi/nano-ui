@@ -3,17 +3,44 @@ function initEssence() {
     window.initEssenceOrbs();
     mainEssence = window.mainEssence || null;
   }
+  initEssenceAmbientParticles();
 }
 
-function updateEssenceState() {
+function resolveEssenceAmbientEssenceState() {
   let state = getDisplayState();
   if (speakingActive) {
     state = "speaking";
   }
   if (stateLine.textContent === "reconnecting" || reconnectInProgress) {
-    state = connectionOverlayMode === "rebooting" ? "rebooting" : "reconnecting";
+    state =
+      connectionOverlayMode === "rebooting" || connectionOverlayMode === "restarting"
+        ? "rebooting"
+        : "reconnecting";
   }
+  return state;
+}
+
+function updateEssenceState(options = {}) {
+  const state = resolveEssenceAmbientEssenceState();
   if (mainEssence) {
     mainEssence.setState(state);
+  }
+  if (options.essenceAmbientRelease && typeof releaseEssenceAmbientParticles === "function") {
+    const delayMs = Math.max(0, Number(options.essenceAmbientReleaseDelay) || 0);
+    if (delayMs > 0) {
+      window.setTimeout(() => releaseEssenceAmbientParticles(state), delayMs);
+    } else {
+      releaseEssenceAmbientParticles(state);
+    }
+    return;
+  }
+  if (typeof syncEssenceAmbientParticles === "function") {
+    syncEssenceAmbientParticles(state);
+  }
+}
+
+function initEssenceAmbientParticles() {
+  if (typeof syncEssenceAmbientParticles === "function") {
+    syncEssenceAmbientParticles("standby");
   }
 }

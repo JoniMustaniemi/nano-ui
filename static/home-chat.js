@@ -321,10 +321,10 @@ async function handleChatSystemCommand(answerText, shouldSpeak) {
     if (typeof clearAnswerOutput === "function") {
       clearAnswerOutput();
     }
-    void beginNanoReconnect(systemResponse.kind);
-    if (shouldSpeak) {
-      await playVoice(answerText, { skipAnswerUpdate: true });
+    if (typeof playSystemCommandVoiceAck === "function") {
+      await playSystemCommandVoiceAck(systemResponse.kind, shouldSpeak);
     }
+    void beginNanoReconnect(systemResponse.kind);
     return true;
   }
   if (shouldSpeak) {
@@ -443,6 +443,9 @@ async function submitMessage(message, source, commandHint, options = {}) {
     returnToWakeDetection();
     if (typeof clearAnswerOutput === "function") {
       clearAnswerOutput();
+    }
+    if (typeof playSystemCommandVoiceAck === "function") {
+      await playSystemCommandVoiceAck(pendingReconnectKind, shouldSpeak);
     }
     void beginNanoReconnect(pendingReconnectKind);
     return;
