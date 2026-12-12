@@ -63,7 +63,7 @@ async function syncVoiceListeningState() {
     setVoiceStatus(resolveVoiceModeStatusText());
   }
   if (voiceModeEnabled && microphoneReady && !shouldPauseWakeWordListening()) {
-    resumeWakeWordListening();
+    ensureWakeWordListeningActive();
   }
   if (typeof renderState === "function") {
     renderState();
@@ -71,7 +71,7 @@ async function syncVoiceListeningState() {
 }
 
 function maybeStartListeningAfterGesture() {
-  if (!voiceModeEnabled) {
+  if (!voiceModeEnabled || microphoneReady) {
     return;
   }
   void connectBrowserMicrophoneIfEnabled({ fromGesture: true });
@@ -172,7 +172,7 @@ async function playVoiceNow(text, options = {}) {
   if ((!voiceAvailable && !forcePlayback) || !text.trim()) {
     return;
   }
-  const keepRecognitionDuringFetch = isCoarsePointerDevice();
+  const keepRecognitionDuringFetch = isMobileVoiceDevice();
   if (!keepRecognitionDuringFetch) {
     pauseWakeWordListening();
   }
@@ -378,11 +378,10 @@ function returnToWakeDetection({ skipRenderState = false } = {}) {
   clearDebugVoiceCapture();
   if (voiceModeEnabled) {
     setVoiceStatus(resolveVoiceModeStatusText());
-    restartWakeWordListening();
+    ensureWakeWordListeningActive();
   } else {
     setVoiceStatus(voiceIdleStatusMessage());
   }
-  void syncVoiceListeningState();
   if (!skipRenderState) {
     renderState();
   }

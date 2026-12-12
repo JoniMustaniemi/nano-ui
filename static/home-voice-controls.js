@@ -188,6 +188,9 @@ function isVoiceInputStreamActive() {
 }
 
 function stopVoiceInputStream() {
+  if (typeof teardownVoiceVadAnalyser === "function") {
+    teardownVoiceVadAnalyser();
+  }
   if (!voiceInputStream) {
     return;
   }
@@ -198,6 +201,9 @@ function stopVoiceInputStream() {
 }
 
 function shouldAcquireVoiceInputStream() {
+  if (typeof isAndroidVoiceDevice === "function" && isAndroidVoiceDevice()) {
+    return true;
+  }
   if (typeof isCoarsePointerDevice === "function" && isCoarsePointerDevice()) {
     return false;
   }

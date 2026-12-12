@@ -285,8 +285,36 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "clearDebugVoiceCapture" in debug_js
     assert "ensureWakeWordListeningActive" in voice_js
     assert "MOBILE_RECOGNITION_RESTART_MIN_MS" in voice_js
+    assert "isAndroidVoiceDevice" in voice_js
+    assert "isMobileVoiceDevice" in voice_js
+    assert "usesAndroidVadListening" in voice_js
+    assert "startVoiceVadMonitor" in voice_js
+    assert "stopVoiceVadMonitor" in voice_js
+    assert "any-pointer: coarse" in voice_js
     assert "connectBrowserMicrophoneIfEnabled" in voice_js
     assert "fromGesture" in voice_js
+    should_acquire_fn = voice_js.split("function shouldAcquireVoiceInputStream", 1)[1].split(
+        "async function ensureVoiceInputStream",
+        1,
+    )[0]
+    assert "isAndroidVoiceDevice" in should_acquire_fn
+    connect_mic_fn = voice_js.split("async function connectBrowserMicrophone", 1)[1].split(
+        "async function connectBrowserMicrophoneIfEnabled",
+        1,
+    )[0]
+    assert "usesAndroidVadListening" in connect_mic_fn
+    playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
+    gesture_fn = playback_js.split("function maybeStartListeningAfterGesture", 1)[1].split(
+        "let voiceAudioContext",
+        1,
+    )[0]
+    assert "microphoneReady" in gesture_fn
+    return_wake_fn = playback_js.split("function returnToWakeDetection", 1)[1].split(
+        "function answerNeedsYesNoConfirmation",
+        1,
+    )[0]
+    assert "ensureWakeWordListeningActive" in return_wake_fn
+    assert "restartWakeWordListening()" not in return_wake_fn
     assert "ensureMicrophonePermission" not in voice_js
     assert "getUserMedia" in voice_js
     assert "voiceInputStream" in voice_js
