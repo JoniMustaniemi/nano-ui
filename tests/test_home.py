@@ -784,6 +784,8 @@ def test_keyboard_compose_gesture() -> None:
     assert "HUB_OPEN_LINE" in view_session_js
     assert "Regenerating user interface." in view_session_js
     assert "announceHubOpenLine" in view_session_js
+    assert "shouldSuppressMenuOpenSpeech" in view_session_js
+    assert "isLowSpecModeEnabled" in view_session_js
     assert "playHubTileComposeSequence" in view_session_js
     assert "playHubTileDecomposeSequence" in view_session_js
     assert "dissolveHubMaterializeTile" in view_session_js
@@ -1174,6 +1176,39 @@ def test_hidden_tool_commands_ui_removed() -> None:
     assert '"Hide/show controls"' not in ui_js
     assert '"Internal notes"' not in ui_js
     assert "internal notes" not in ui_commands_js.split("BRAINS_SECTION_PATTERNS")[1].split("STORAGE_SECTION_PATTERNS")[0]
+
+
+def test_room_light_tool_commands_wiring() -> None:
+    tool_commands_js = _load_tool_commands_js()
+    data_js = (STATIC_DIR / "home-tool-commands-data.js").read_text(encoding="utf-8")
+    render_js = (STATIC_DIR / "home-tool-commands-render.js").read_text(encoding="utf-8")
+    view_session_js = (STATIC_DIR / "home-view-session.js").read_text(encoding="utf-8")
+    components_css = (STATIC_DIR / "home-components.css").read_text(encoding="utf-8")
+    room_light_js = (STATIC_DIR / "home-room-light.js").read_text(encoding="utf-8")
+    modules = json.loads((STATIC_DIR / "home-modules.json").read_text(encoding="utf-8"))
+
+    assert "home-room-light.js" in modules
+    assert "Home:" in render_js
+    assert "Control the room light." in render_js
+    assert "turn_room_light_on" in render_js
+    assert 'icon: "light"' in render_js
+    assert "createRoomLightBrightnessPanel" in render_js
+    assert "turn_room_light_on:" in data_js
+    assert "turn_room_light_off:" in data_js
+    assert "set_room_light:" in data_js
+    assert '"set_room_light"' in data_js.split("EXCLUDED_TOOL_COMMAND_IDS", 1)[1].split(");", 1)[0]
+    assert '"turn_room_light_on"' not in data_js.split("EXCLUDED_TOOL_COMMAND_IDS", 1)[1].split(");", 1)[0]
+    assert "roomLightBrightnessMessage" in room_light_js
+    assert "Set the room light to" in room_light_js
+    assert "setRoomLightBrightnessDisabled" in tool_commands_js
+    assert "syncToolCategoryPanelHostVisibility" in view_session_js
+    assert "toolCategoryPanelNeedsRender" in render_js
+    assert "console-app--home" in render_js
+    assert "ensureHubCategoryTile" in view_session_js
+    assert "HUB_APP_TARGETS.add(sectionId)" in view_session_js
+    assert "registerDynamicToolCategoryView(sectionId, category, meta.subtitle, meta.icon)" in render_js
+    assert "hub-app-icon--home" in components_css
+    assert (ROOT_DIR / "docs" / "room-light.md").is_file()
 
 
 def test_saved_timers_panel_uses_runtime_state() -> None:

@@ -1724,6 +1724,11 @@ html.nano-low-spec .hub-app-ring__band {
   color: #8b9cb8;
 }
 
+.hub-app-icon--home {
+  --hub-accent: #f0c05a;
+  color: #f0c05a;
+}
+
 .hub-app-name {
   margin-top: calc(var(--hub-tile) * -0.18);
   padding: 0 0.15rem;
@@ -2703,6 +2708,10 @@ body.inputs-locked .bottom-bar-btn:disabled {
 .voice-mode-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.room-light-brightness {
+  margin-bottom: clamp(12px, 2vh, 18px);
 }
 
 .commands-action-grid {

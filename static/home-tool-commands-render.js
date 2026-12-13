@@ -62,6 +62,10 @@ const COMMAND_SECTION_META = {
     subtitle: "Diagnostics and assistant controls.",
     icon: "system",
   },
+  Home: {
+    subtitle: "Control the room light.",
+    icon: "light",
+  },
   Other: {
     subtitle: "Quick actions and shortcuts.",
     icon: "terminal",
@@ -78,6 +82,7 @@ const COMMANDS_RAIL_ICON_SVGS = {
   system: `<svg ${COMMANDS_RAIL_ICON_ATTRS}><path d="M4 12h3l2-5 4 10 2-5h7"/></svg>`,
   terminal: `<svg ${COMMANDS_RAIL_ICON_ATTRS}><path d="m7 8-4 4 4 4"/><path d="M11 16h9"/></svg>`,
   drive: `<svg ${COMMANDS_RAIL_ICON_ATTRS}><path d="M14 4h5l3 3v13H7l-3-3V4z"/><path d="M14 4v4h4"/><path d="M9 13h6M9 17h4"/></svg>`,
+  light: `<svg ${COMMANDS_RAIL_ICON_ATTRS}><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>`,
 };
 
 const COMMAND_SECTION_ICON_SVGS = {
@@ -89,6 +94,8 @@ const COMMAND_SECTION_ICON_SVGS = {
   brains: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9.5 4A5.5 5.5 0 0 0 4 9.5c0 1.2.38 2.31 1.03 3.22L4 20l7.28-1.03A5.5 5.5 0 1 0 9.5 4z"/><path d="M14 8.5c2.5.6 4.5 2.8 4.5 5.5a5.5 5.5 0 0 1-5.5 5.5c-.9 0-1.75-.22-2.5-.6L7 20l1.05-3.45A5.48 5.48 0 0 1 6 14c0-2.9 2.2-5.2 5-5.5"/></svg>`,
   storage: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>`,
   meetings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v4"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/></svg>`,
+  light: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>`,
+  drive: COMMANDS_RAIL_ICON_SVGS.drive,
 };
 
 function commandSectionMeta(category) {
@@ -126,6 +133,13 @@ function commandActionIconKey(command) {
     return "terminal";
   }
   const id = String(command?.id || "").toLowerCase();
+  if (
+    id === "turn_room_light_on" ||
+    id === "turn_room_light_off" ||
+    id === "set_room_light"
+  ) {
+    return "light";
+  }
   if (id === "analyze_system" || id === "check_health") {
     return "system";
   }
@@ -136,6 +150,9 @@ function commandActionIconKey(command) {
     return "clock";
   }
   const category = String(command?.category || "").toLowerCase();
+  if (category === "home" || category.includes("room light")) {
+    return "light";
+  }
   if (category.includes("timer")) {
     return "clock";
   }
@@ -219,7 +236,7 @@ function registerToolCategoryView(sectionId, category) {
     return;
   }
   const meta = commandSectionMeta(category);
-  registerDynamicToolCategoryView(sectionId, category, meta.subtitle);
+  registerDynamicToolCategoryView(sectionId, category, meta.subtitle, meta.icon);
 }
 
 function getToolCategoryPanelBody(sectionId) {
@@ -230,9 +247,12 @@ function getToolCategoryPanelBody(sectionId) {
   return panel.querySelector(`[data-tool-category-panel="${sectionId}"]`);
 }
 
-function createConsoleCategoryHero(iconKey) {
+function createConsoleCategoryHero(iconKey, { compact = false } = {}) {
   const hero = document.createElement("div");
   hero.className = "console-app__hero";
+  if (compact) {
+    hero.classList.add("console-app__hero--compact");
+  }
   hero.setAttribute("aria-hidden", "true");
   const iconMarkup = COMMANDS_RAIL_ICON_SVGS[iconKey] || COMMANDS_RAIL_ICON_SVGS.terminal;
   hero.innerHTML = `
@@ -247,7 +267,13 @@ function createConsoleCategoryHero(iconKey) {
 }
 
 function ensureToolCategoryViewPanel(sectionId, category) {
+  const isHomePanel =
+    typeof isHomeCommandCategory === "function" && isHomeCommandCategory(category);
   let panel = document.getElementById(`view-panel-${sectionId}`);
+  if (panel && isHomePanel && !panel.classList.contains("console-app--home")) {
+    panel.remove();
+    panel = null;
+  }
   if (panel) {
     return panel;
   }
@@ -257,13 +283,14 @@ function ensureToolCategoryViewPanel(sectionId, category) {
   const meta = commandSectionMeta(category);
   panel = document.createElement("div");
   panel.id = `view-panel-${sectionId}`;
-  panel.className = "view-panel console-app console-app--category";
+  panel.className = isHomePanel
+    ? "view-panel console-app console-app--category console-app--home"
+    : "view-panel console-app console-app--category";
   panel.hidden = true;
 
   const scene = document.createElement("section");
   scene.className = "console-app__scene";
   scene.setAttribute("aria-label", `${category} actions`);
-  scene.append(createConsoleCategoryHero(meta.icon));
 
   const deck = document.createElement("div");
   deck.className = "console-app__deck";
@@ -273,7 +300,15 @@ function ensureToolCategoryViewPanel(sectionId, category) {
   surfaces.className = "console-app__surfaces";
   surfaces.dataset.toolCategoryPanel = sectionId;
   deck.append(surfaces);
-  scene.append(deck);
+
+  if (isHomePanel) {
+    const layout = document.createElement("div");
+    layout.className = "console-app__layout console-app__layout--home";
+    layout.append(createConsoleCategoryHero(meta.icon, { compact: true }), deck);
+    scene.append(layout);
+  } else {
+    scene.append(createConsoleCategoryHero(meta.icon), deck);
+  }
   panel.append(scene);
   toolCategoryPanelHost.append(panel);
   registerToolCategoryView(sectionId, category);
@@ -392,6 +427,11 @@ function renderToolCommands(commands) {
       if (!body) {
         continue;
       }
+      if (typeof isHomeCommandCategory === "function" && isHomeCommandCategory(category)) {
+        if (typeof createRoomLightBrightnessPanel === "function") {
+          body.append(createRoomLightBrightnessPanel());
+        }
+      }
       body.append(grid);
     }
   }
@@ -424,7 +464,25 @@ async function loadAndRenderToolCommands() {
   }
 }
 
-async function ensureToolCommandsRendered() {
+function toolCategoryPanelNeedsRender(sectionId) {
+  if (!sectionId || typeof getToolCategoryPanelBody !== "function") {
+    return false;
+  }
+  const body = getToolCategoryPanelBody(sectionId);
+  return !body || body.childElementCount === 0;
+}
+
+async function ensureToolCommandsRendered(view) {
+  if (typeof view === "string" && view.startsWith("category-")) {
+    if (toolCategoryPanelNeedsRender(view)) {
+      if (Array.isArray(toolCommands) && toolCommands.length > 0) {
+        renderToolCommands(toolCommands);
+        return;
+      }
+      await loadAndRenderToolCommands();
+      return;
+    }
+  }
   if (Array.isArray(toolCommands) && toolCommands.length > 0) {
     return;
   }

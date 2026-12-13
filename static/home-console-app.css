@@ -645,6 +645,90 @@
   line-height: 1.45;
 }
 
+/* Home / room light app */
+
+.view-modal-panel--home-app .view-modal-body {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 100% 70% at 50% 8%, rgba(240, 192, 90, 0.14), transparent 56%),
+    radial-gradient(ellipse 58% 46% at 8% 82%, rgba(var(--accent-secondary-rgb), 0.08), transparent 54%),
+    rgba(4, 8, 16, 0.98);
+}
+
+.view-modal-panel--home-app .view-modal-subtitle {
+  color: rgba(228, 196, 136, 0.82);
+}
+
+.console-app--home .console-app__scene {
+  position: relative;
+  isolation: isolate;
+  overflow-y: auto;
+}
+
+.console-app--home .console-app__layout--home {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: clamp(18px, 3.5vh, 28px);
+  width: min(100%, 44rem);
+  max-width: 100%;
+  margin: 0 auto;
+  padding: clamp(12px, 2.5vh, 24px) clamp(16px, 4vw, 32px);
+  box-sizing: border-box;
+}
+
+.console-app--home .console-app__hero {
+  flex: 0 0 auto;
+  max-height: none;
+  width: 100%;
+  padding: 0;
+}
+
+.console-app--home .console-app__glow {
+  width: 28%;
+  height: 28%;
+  filter: blur(9px);
+  background: radial-gradient(circle, rgba(240, 192, 90, 0.2), transparent 72%);
+}
+
+.console-app--home .console-app__deck {
+  flex: 0 1 auto;
+  width: 100%;
+  justify-content: center;
+  padding: 0;
+  border-top: none;
+  background: transparent;
+  overflow: visible;
+}
+
+.console-app--home .console-app__surfaces {
+  width: 100%;
+  max-width: none;
+  gap: clamp(12px, 2vh, 16px);
+}
+
+.console-app--home .console-app__deck .commands-action-grid,
+.console-app--home .console-app__surfaces .commands-action-grid {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.8vh, 14px);
+  grid-template-columns: none;
+  grid-auto-rows: auto;
+  width: 100%;
+  max-width: none;
+}
+
+.console-app--home .command-button.commands-action-card {
+  min-height: clamp(4.5rem, 10vh, 5.5rem);
+}
+
+.console-app--home .room-light-brightness {
+  margin-bottom: 0;
+}
+
 /* Connection app */
 
 .view-modal-panel--connection-app .view-modal-body {
