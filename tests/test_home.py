@@ -1353,9 +1353,15 @@ def test_low_spec_mode_and_hub_responsive_layout() -> None:
     assert "LOW_SPEC_MODE_ON_PATTERNS" in ui_commands_js
     assert '"low_spec_mode"' in ui_commands_js
     assert "html.nano-low-spec" in layout_css
+    assert "html.nano-low-spec .hub-app-ring__band" in components_css
+    assert "html.nano-low-spec .hub-app-ring__glow" in components_css
     assert "--hub-essence-reserve" in layout_css
     assert "body.view-hub-active .status-meta-stack" in layout_css
     assert "repeat(4, var(--hub-tile))" in components_css
+    assert "repeat(3, minmax(0, 1fr))" in components_css
+    assert "body.view-hub-active .hub-apps-grid" in components_css
+    assert "button.hub-app-tile" in components_css
+    assert "--hub-essence-reserve: 0px" in layout_css
     assert "max-height: calc(100dvh" in components_css
 
 
