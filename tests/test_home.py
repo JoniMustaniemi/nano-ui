@@ -1198,9 +1198,14 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "set_room_light:" in data_js
     assert '"set_room_light"' in data_js.split("EXCLUDED_TOOL_COMMAND_IDS", 1)[1].split(");", 1)[0]
     assert '"turn_room_light_on"' not in data_js.split("EXCLUDED_TOOL_COMMAND_IDS", 1)[1].split(");", 1)[0]
-    assert "roomLightBrightnessMessage" in room_light_js
+    assert "appendRoomLightFastPathToChatBody" in room_light_js
+    assert "resolveRoomLightToolCommand" in room_light_js
+    assert "Turn off the room light" in room_light_js
+    assert "ROOM_LIGHT_WARMTH_STORAGE_KEY" in room_light_js
+    assert "room-light-warmth" in room_light_js
     assert "Set the room light to" in room_light_js
-    assert "setRoomLightBrightnessDisabled" in tool_commands_js
+    assert 'ROOM_LIGHT_SET_MESSAGE = "Set the room light"' in room_light_js
+    assert "setRoomLightControlsDisabled" in tool_commands_js
     assert "syncToolCategoryPanelHostVisibility" in view_session_js
     assert "toolCategoryPanelNeedsRender" in render_js
     assert "console-app--home" in render_js
@@ -1209,6 +1214,25 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "registerDynamicToolCategoryView(sectionId, category, meta.subtitle, meta.icon)" in render_js
     assert "hub-app-icon--home" in components_css
     assert (ROOT_DIR / "docs" / "room-light.md").is_file()
+
+
+def test_room_light_chat_fast_path() -> None:
+    chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
+    room_light_js = (STATIC_DIR / "home-room-light.js").read_text(encoding="utf-8")
+    tool_commands_js = _load_tool_commands_js()
+
+    assert "isRoomLightToolCommand" in room_light_js
+    assert "resolveRoomLightToolCommand" in tool_commands_js
+    assert "tool_id" in room_light_js
+    assert "usesRoomLightCommandEnvelope" in room_light_js
+    assert 'body.source = "command"' in room_light_js
+    assert "sendChatRequest(message, source, commandHint, options" in chat_js
+    assert "appendRoomLightFastPathToChatBody(body, source, commandHint, options)" in chat_js
+    assert "usedRoomLightCommandEnvelope" in chat_js
+    assert "postAgentChatBody" in chat_js
+    assert "options.displayMessage" in chat_js
+    skip_ack_fn = chat_js.split("function shouldSkipRequestAck", 1)[1].split("function shouldSkipTimerStartSpeech", 1)[0]
+    assert "isRoomLightToolCommand" in skip_ack_fn
 
 
 def test_saved_timers_panel_uses_runtime_state() -> None:

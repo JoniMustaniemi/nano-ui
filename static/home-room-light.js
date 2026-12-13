@@ -1,13 +1,40 @@
 const ROOM_LIGHT_BRIGHTNESS_STORAGE_KEY = "nano.roomLightBrightness";
+const ROOM_LIGHT_WARMTH_STORAGE_KEY = "nano.roomLightWarmth";
 const ROOM_LIGHT_BRIGHTNESS_DEFAULT = 50;
+const ROOM_LIGHT_WARMTH_DEFAULT = 50;
+const ROOM_LIGHT_SET_MESSAGE = "Set the room light";
+
+const ROOM_LIGHT_CANONICAL_MESSAGES = {
+  turn_room_light_on: "Turn on the room light",
+  turn_room_light_off: "Turn off the room light",
+  set_room_light: ROOM_LIGHT_SET_MESSAGE,
+};
+
+const ROOM_LIGHT_TOOL_IDS = new Set([
+  "turn_room_light_on",
+  "turn_room_light_off",
+  "set_room_light",
+]);
 
 const ROOM_LIGHT_DIM_ICON_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" opacity="0.45"/></svg>';
 const ROOM_LIGHT_BRIGHT_ICON_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>';
+const ROOM_LIGHT_COOL_ICON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" opacity="0.45"/></svg>';
+const ROOM_LIGHT_WARM_ICON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>';
 
 function isHomeCommandCategory(category) {
   return String(category || "").trim().toLowerCase() === "home";
+}
+
+function clampRoomLightPercent(value, fallback) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
+  return Math.min(100, Math.max(0, Math.round(parsed)));
 }
 
 function getStoredRoomLightBrightness() {
@@ -15,12 +42,25 @@ function getStoredRoomLightBrightness() {
     const raw = window.localStorage.getItem(ROOM_LIGHT_BRIGHTNESS_STORAGE_KEY);
     const parsed = Number(raw);
     if (Number.isFinite(parsed)) {
-      return Math.min(100, Math.max(0, Math.round(parsed)));
+      return clampRoomLightPercent(parsed, ROOM_LIGHT_BRIGHTNESS_DEFAULT);
     }
   } catch (_error) {
     // Ignore storage failures.
   }
   return ROOM_LIGHT_BRIGHTNESS_DEFAULT;
+}
+
+function getStoredRoomLightWarmth() {
+  try {
+    const raw = window.localStorage.getItem(ROOM_LIGHT_WARMTH_STORAGE_KEY);
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) {
+      return clampRoomLightPercent(parsed, ROOM_LIGHT_WARMTH_DEFAULT);
+    }
+  } catch (_error) {
+    // Ignore storage failures.
+  }
+  return ROOM_LIGHT_WARMTH_DEFAULT;
 }
 
 function storeRoomLightBrightness(percent) {
@@ -31,92 +71,232 @@ function storeRoomLightBrightness(percent) {
   }
 }
 
-function roomLightBrightnessMessage(percent) {
+function storeRoomLightWarmth(percent) {
+  try {
+    window.localStorage.setItem(ROOM_LIGHT_WARMTH_STORAGE_KEY, String(percent));
+  } catch (_error) {
+    // Ignore storage failures.
+  }
+}
+
+function isRoomLightToolId(toolId) {
+  const normalized = String(toolId || "").trim().toLowerCase();
+  return normalized && ROOM_LIGHT_TOOL_IDS.has(normalized);
+}
+
+function isRoomLightToolCommand(command) {
+  return isRoomLightToolId(command?.id);
+}
+
+function roomLightCanonicalMessage(toolId) {
+  const normalized = String(toolId || "").trim().toLowerCase();
+  return ROOM_LIGHT_CANONICAL_MESSAGES[normalized] || null;
+}
+
+function isRoomLightCommandBusyBlocked() {
+  return Boolean(requestInFlight || reconnectInProgress);
+}
+
+function resolveRoomLightToolCommand(command) {
+  const id = String(command?.id || command?.name || "").trim().toLowerCase();
+  if (!isRoomLightToolId(id)) {
+    return command;
+  }
+  let resolved = command && typeof command === "object" ? { ...command } : { id };
+  if (typeof findToolCommandById === "function") {
+    const fromRegistry = findToolCommandById(id);
+    if (fromRegistry && typeof fromRegistry === "object") {
+      resolved = { ...fromRegistry, ...resolved, id };
+    }
+  }
+  resolved.id = id;
+  const canonicalMessage = roomLightCanonicalMessage(id);
+  if (canonicalMessage) {
+    resolved.message = canonicalMessage;
+  }
+  return resolved;
+}
+
+function getCurrentRoomLightSliderValues() {
+  const brightnessInput = document.querySelector(".room-light-brightness-input");
+  const warmthInput = document.querySelector(".room-light-warmth-input");
+  const brightness = clampRoomLightPercent(
+    brightnessInput ? brightnessInput.value : getStoredRoomLightBrightness(),
+    getStoredRoomLightBrightness(),
+  );
+  const warmth = clampRoomLightPercent(
+    warmthInput ? warmthInput.value : getStoredRoomLightWarmth(),
+    getStoredRoomLightWarmth(),
+  );
+  return { brightness, warmth };
+}
+
+function buildRoomLightCommandArguments(commandHint, options = {}) {
+  const toolId = String(commandHint?.id || "").trim().toLowerCase();
+  if (!isRoomLightToolId(toolId)) {
+    return null;
+  }
+  if (toolId === "set_room_light") {
+    const fromOptions = options.roomLightArguments;
+    if (fromOptions && typeof fromOptions === "object") {
+      return {
+        brightness: clampRoomLightPercent(
+          fromOptions.brightness,
+          getStoredRoomLightBrightness(),
+        ),
+        warmth: clampRoomLightPercent(fromOptions.warmth, getStoredRoomLightWarmth()),
+      };
+    }
+    const current = getCurrentRoomLightSliderValues();
+    return { brightness: current.brightness, warmth: current.warmth };
+  }
+  return {};
+}
+
+function usesRoomLightCommandEnvelope(toolId) {
+  return String(toolId || "").trim().toLowerCase() === "set_room_light";
+}
+
+function appendRoomLightFastPathToChatBody(body, source, commandHint, options = {}) {
+  if (source !== "command" || !body || typeof body !== "object") {
+    return false;
+  }
+  const toolId = String(commandHint?.id || "").trim().toLowerCase();
+  if (!isRoomLightToolId(toolId)) {
+    return false;
+  }
+  const canonicalMessage = roomLightCanonicalMessage(toolId);
+  if (canonicalMessage) {
+    body.message = canonicalMessage;
+  }
+  if (!usesRoomLightCommandEnvelope(toolId)) {
+    return false;
+  }
+  const argumentsPayload = buildRoomLightCommandArguments(commandHint, options);
+  body.source = "command";
+  body.tool_id = toolId;
+  body.arguments = argumentsPayload ?? {};
+  return true;
+}
+
+function roomLightBrightnessDisplayMessage(percent) {
   return `Set the room light to ${percent}% brightness`;
 }
 
-function formatRoomLightBrightnessLabel(percent) {
+function roomLightWarmthDisplayMessage(percent) {
+  return `Set the room light to ${percent}% warmth`;
+}
+
+function formatRoomLightPercentLabel(percent) {
   return `${Math.round(percent)}%`;
 }
 
-function setRoomLightBrightnessDisabled(disabled) {
-  for (const input of document.querySelectorAll(".room-light-brightness-input")) {
+function setRoomLightControlsDisabled(disabled) {
+  for (const input of document.querySelectorAll(
+    ".room-light-brightness-input, .room-light-warmth-input",
+  )) {
     input.disabled = disabled;
   }
 }
 
-function updateRoomLightBrightnessValueDisplay(input, valueEl) {
+function updateRoomLightSliderValueDisplay(input, valueEl) {
   if (!valueEl || !input) {
     return;
   }
-  valueEl.textContent = formatRoomLightBrightnessLabel(Number(input.value));
+  valueEl.textContent = formatRoomLightPercentLabel(Number(input.value));
 }
 
-async function applyRoomLightBrightness(percent) {
-  if (typeof isBusy === "function" && isBusy()) {
+async function applyRoomLightSettings({ brightness, warmth, displayMessage } = {}) {
+  if (isRoomLightCommandBusyBlocked()) {
     if (replyStatus) {
       replyStatus.textContent = "I'm still working. Wait for the current task to finish.";
     }
     return;
   }
-  const clamped = Math.min(100, Math.max(0, Math.round(Number(percent))));
-  storeRoomLightBrightness(clamped);
-  const message = roomLightBrightnessMessage(clamped);
-  const commandHint = { id: "set_room_light", label: "Brightness", category: "Home" };
+  const current = getCurrentRoomLightSliderValues();
+  const nextBrightness =
+    brightness !== undefined
+      ? clampRoomLightPercent(brightness, current.brightness)
+      : current.brightness;
+  const nextWarmth =
+    warmth !== undefined ? clampRoomLightPercent(warmth, current.warmth) : current.warmth;
+  storeRoomLightBrightness(nextBrightness);
+  storeRoomLightWarmth(nextWarmth);
+  const resolvedDisplay =
+    String(displayMessage || "").trim() ||
+    roomLightBrightnessDisplayMessage(nextBrightness);
+  const commandHint = resolveRoomLightToolCommand({
+    id: "set_room_light",
+    label: "Room light",
+    category: "Home",
+    message: ROOM_LIGHT_SET_MESSAGE,
+  });
   if (isViewSessionActive()) {
     closeViewSession({ reason: "ui", restoreWake: false });
   }
-  await submitMessage(message, "command", commandHint);
+  await submitMessage(ROOM_LIGHT_SET_MESSAGE, "command", commandHint, {
+    displayMessage: resolvedDisplay,
+    roomLightArguments: { brightness: nextBrightness, warmth: nextWarmth },
+  });
 }
 
-function createRoomLightBrightnessPanel() {
+function createRoomLightSliderRow({
+  panelClass,
+  inputClass,
+  valueClass,
+  labelText,
+  ariaLabel,
+  initialValue,
+  lowIconSvg,
+  highIconSvg,
+  onChange,
+}) {
   const panel = document.createElement("div");
-  panel.className = "room-light-brightness voice-app-volume-panel";
-  panel.dataset.roomLightBrightnessPanel = "true";
+  panel.className = `${panelClass} voice-app-volume-panel`;
 
   const head = document.createElement("div");
   head.className = "voice-app-volume-panel__head";
 
   const label = document.createElement("span");
   label.className = "voice-app-volume-panel__label";
-  label.textContent = "Brightness";
+  label.textContent = labelText;
 
   const value = document.createElement("span");
-  value.className = "voice-app-volume-panel__value room-light-brightness-value";
-  value.textContent = formatRoomLightBrightnessLabel(getStoredRoomLightBrightness());
+  value.className = `voice-app-volume-panel__value ${valueClass}`;
+  value.textContent = formatRoomLightPercentLabel(initialValue);
 
   head.append(label, value);
 
   const track = document.createElement("div");
   track.className = "voice-app-volume-panel__track";
 
-  const dimIcon = document.createElement("span");
-  dimIcon.className = "commands-volume-icon";
-  dimIcon.setAttribute("aria-hidden", "true");
-  dimIcon.innerHTML = ROOM_LIGHT_DIM_ICON_SVG;
+  const lowIcon = document.createElement("span");
+  lowIcon.className = "commands-volume-icon";
+  lowIcon.setAttribute("aria-hidden", "true");
+  lowIcon.innerHTML = lowIconSvg;
 
   const input = document.createElement("input");
   input.type = "range";
   input.min = "0";
   input.max = "100";
   input.step = "1";
-  input.value = String(getStoredRoomLightBrightness());
-  input.className = "voice-volume voice-app-volume room-light-brightness-input";
-  input.setAttribute("aria-label", "Room light brightness");
+  input.value = String(initialValue);
+  input.className = `voice-volume voice-app-volume ${inputClass}`;
+  input.setAttribute("aria-label", ariaLabel);
 
-  const brightIcon = document.createElement("span");
-  brightIcon.className = "commands-volume-icon commands-volume-icon--loud";
-  brightIcon.setAttribute("aria-hidden", "true");
-  brightIcon.innerHTML = ROOM_LIGHT_BRIGHT_ICON_SVG;
+  const highIcon = document.createElement("span");
+  highIcon.className = "commands-volume-icon commands-volume-icon--loud";
+  highIcon.setAttribute("aria-hidden", "true");
+  highIcon.innerHTML = highIconSvg;
 
-  track.append(dimIcon, input, brightIcon);
+  track.append(lowIcon, input, highIcon);
   panel.append(head, track);
 
   input.addEventListener("input", () => {
-    updateRoomLightBrightnessValueDisplay(input, value);
+    updateRoomLightSliderValueDisplay(input, value);
   });
   input.addEventListener("change", () => {
-    void applyRoomLightBrightness(Number(input.value));
+    void onChange(Number(input.value));
   });
 
   const locked =
@@ -124,4 +304,45 @@ function createRoomLightBrightnessPanel() {
   input.disabled = locked || Boolean(reconnectInProgress);
 
   return panel;
+}
+
+function createRoomLightBrightnessPanel() {
+  const root = document.createElement("div");
+  root.className = "room-light-controls";
+  root.dataset.roomLightControls = "true";
+
+  const brightnessPanel = createRoomLightSliderRow({
+    panelClass: "room-light-brightness",
+    inputClass: "room-light-brightness-input",
+    valueClass: "room-light-brightness-value",
+    labelText: "Brightness",
+    ariaLabel: "Room light brightness",
+    initialValue: getStoredRoomLightBrightness(),
+    lowIconSvg: ROOM_LIGHT_DIM_ICON_SVG,
+    highIconSvg: ROOM_LIGHT_BRIGHT_ICON_SVG,
+    onChange: (percent) =>
+      applyRoomLightSettings({
+        brightness: percent,
+        displayMessage: roomLightBrightnessDisplayMessage(percent),
+      }),
+  });
+
+  const warmthPanel = createRoomLightSliderRow({
+    panelClass: "room-light-warmth",
+    inputClass: "room-light-warmth-input",
+    valueClass: "room-light-warmth-value",
+    labelText: "Warmth",
+    ariaLabel: "Room light warmth",
+    initialValue: getStoredRoomLightWarmth(),
+    lowIconSvg: ROOM_LIGHT_COOL_ICON_SVG,
+    highIconSvg: ROOM_LIGHT_WARM_ICON_SVG,
+    onChange: (percent) =>
+      applyRoomLightSettings({
+        warmth: percent,
+        displayMessage: roomLightWarmthDisplayMessage(percent),
+      }),
+  });
+
+  root.append(brightnessPanel, warmthPanel);
+  return root;
 }

@@ -56,6 +56,16 @@ function syncInputActions() {
 function setCommandButtonsDisabled(disabled) {
   const root = document;
   for (const button of root.querySelectorAll(".command-button")) {
+    if (
+      disabled &&
+      typeof isRoomLightToolId === "function" &&
+      isRoomLightToolId(button.dataset.commandId) &&
+      typeof isRoomLightCommandBusyBlocked === "function" &&
+      !isRoomLightCommandBusyBlocked()
+    ) {
+      button.disabled = false;
+      continue;
+    }
     button.disabled = disabled;
   }
 }
@@ -100,8 +110,10 @@ function updateInputLock() {
     voiceModeToggle.disabled = locked || !voiceSupported;
   }
   setCommandButtonsDisabled(locked);
-  if (typeof setRoomLightBrightnessDisabled === "function") {
-    setRoomLightBrightnessDisabled(locked || reconnectInProgress);
+  if (typeof setRoomLightControlsDisabled === "function") {
+    const roomLightLocked =
+      typeof isRoomLightCommandBusyBlocked === "function" && isRoomLightCommandBusyBlocked();
+    setRoomLightControlsDisabled(roomLightLocked);
   }
   syncInputActions();
   document.body.classList.toggle("inputs-locked", locked);
@@ -194,6 +206,12 @@ function isTimerToolCommand(command) {
 }
 
 function resolveToolCommandMessage(command) {
+  if (typeof roomLightCanonicalMessage === "function") {
+    const canonical = roomLightCanonicalMessage(command?.id);
+    if (canonical) {
+      return canonical;
+    }
+  }
   const message = String(command?.message || "").trim();
   if (message) {
     return message;
@@ -214,7 +232,16 @@ function resolveToolCommandMessage(command) {
 }
 
 async function runToolCommand(command) {
-  if (isBusy()) {
+  const resolvedCommand =
+    typeof resolveRoomLightToolCommand === "function"
+      ? resolveRoomLightToolCommand(command)
+      : command;
+  const roomLightCommand =
+    typeof isRoomLightToolCommand === "function" && isRoomLightToolCommand(resolvedCommand);
+  const blocked = roomLightCommand
+    ? typeof isRoomLightCommandBusyBlocked === "function" && isRoomLightCommandBusyBlocked()
+    : isBusy();
+  if (blocked) {
     replyStatus.textContent = "I'm still working. Wait for the current task to finish.";
     return;
   }
@@ -231,22 +258,22 @@ async function runToolCommand(command) {
     await openViewSession(view, { source: "ui" });
     return;
   }
-  const message = resolveToolCommandMessage(command);
+  const message = resolveToolCommandMessage(resolvedCommand);
   if (!message) {
     replyStatus.textContent = "This command has no message configured.";
     return;
   }
   if (isViewSessionActive()) {
-    closeViewSession({ reason: "ui", restoreWake: false });
+    await closeViewSession({ reason: "ui", restoreWake: false });
   }
-  const stopwatchCommandResult = await handleStopwatchToolCommand(command, message);
+  const stopwatchCommandResult = await handleStopwatchToolCommand(resolvedCommand, message);
   if (stopwatchCommandResult.handled) {
     return;
   }
-  const timerCommandResult = await handleTimerToolCommand(command, message);
+  const timerCommandResult = await handleTimerToolCommand(resolvedCommand, message);
   if (timerCommandResult.handled) {
     return;
   }
-  await submitMessage(message, "command", command);
+  await submitMessage(message, "command", resolvedCommand);
 }
 

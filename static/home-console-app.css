@@ -725,8 +725,11 @@
   min-height: clamp(4.5rem, 10vh, 5.5rem);
 }
 
-.console-app--home .room-light-brightness {
+.console-app--home .room-light-controls {
   margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.8vh, 14px);
 }
 
 /* Connection app */

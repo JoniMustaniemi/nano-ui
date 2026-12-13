@@ -2710,8 +2710,11 @@ body.inputs-locked .bottom-bar-btn:disabled {
   cursor: not-allowed;
 }
 
-.room-light-brightness {
+.room-light-controls {
   margin-bottom: clamp(12px, 2vh, 18px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.8vh, 14px);
 }
 
 .commands-action-grid {

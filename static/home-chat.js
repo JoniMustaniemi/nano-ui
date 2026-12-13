@@ -20,6 +20,9 @@ function shouldSkipRequestAck(message, source, commandHint, context = {}) {
   if (isStopwatchStartMessage(message)) {
     return true;
   }
+  if (commandHint && typeof isRoomLightToolCommand === "function" && isRoomLightToolCommand(commandHint)) {
+    return true;
+  }
   return false;
 }
 
@@ -269,21 +272,47 @@ function prepareSubmitMessageState(message, source, commandHint, context) {
   }
 }
 
-async function sendChatRequest(message, source) {
-  replyStatus.textContent = source === "voice" ? "Sending voice command..." : "Sending...";
+async function postAgentChatBody(body) {
   const response = await nanoFetch("/api/chat", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      message,
-      mode: "agent",
-    }),
+    body: JSON.stringify(body),
   });
   const data = await response.json();
+  return { response, data };
+}
+
+async function sendChatRequest(message, source, commandHint, options = {}) {
+  replyStatus.textContent = source === "voice" ? "Sending voice command..." : "Sending...";
+  const body = {
+    message,
+    mode: "agent",
+  };
+  let usedRoomLightCommandEnvelope = false;
+  if (typeof appendRoomLightFastPathToChatBody === "function") {
+    usedRoomLightCommandEnvelope = Boolean(
+      appendRoomLightFastPathToChatBody(body, source, commandHint, options),
+    );
+  }
+  let { response, data } = await postAgentChatBody(body);
+  if (
+    !response.ok &&
+    usedRoomLightCommandEnvelope &&
+    response.status >= 500 &&
+    source === "command"
+  ) {
+    const fallbackMessage = String(options.displayMessage || body.message || message).trim();
+    if (fallbackMessage) {
+      ({ response, data } = await postAgentChatBody({
+        message: fallbackMessage,
+        mode: "agent",
+      }));
+    }
+  }
   if (!response.ok) {
-    throw new Error(data.detail || "Chat request failed.");
+    throw new Error(data.detail || data.content || "Chat request failed.");
   }
   return {
     answerText: data.content,
@@ -400,7 +429,8 @@ async function submitMessage(message, source, commandHint, options = {}) {
     return;
   }
 
-  showUserSpeech(message);
+  const displayMessage = String(options.displayMessage || "").trim() || message;
+  showUserSpeech(displayMessage);
   requestInFlight = true;
   if (!shouldSkipRequestAck(message, source, commandHint, context)) {
     await acknowledgeRequest(source, commandHint);
@@ -410,7 +440,7 @@ async function submitMessage(message, source, commandHint, options = {}) {
   let shouldSpeak = true;
   let requestFailed = false;
   try {
-    const result = await sendChatRequest(message, source);
+    const result = await sendChatRequest(message, source, commandHint, options);
     answerText = result.answerText;
     shouldSpeak = result.shouldSpeak;
     if (shouldSkipTimerStartSpeech(context)) {
