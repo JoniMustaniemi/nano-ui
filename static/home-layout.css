@@ -1560,6 +1560,27 @@ body.view-hub-active {
   --hub-essence-reserve: min(48dvh, calc(min(88vw, 64vh) * var(--essence-size-scale, 1.775)));
 }
 
+@media (max-width: 767px) {
+  body.view-hub-active {
+    --hub-essence-reserve: 0px;
+  }
+
+  body.view-hub-active .essence-zone,
+  body.view-hub-active .essence-zone.essence-zone--nano-present,
+  body.view-hub-active.view-modal-open .essence-zone {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    filter: none !important;
+  }
+
+  body.view-hub-active .essence-zone::before,
+  body.view-hub-active .essence-zone .essence-canvas-wrap {
+    opacity: 0 !important;
+    visibility: hidden !important;
+  }
+}
+
 @media (max-height: 740px) {
   body.view-hub-active {
     --essence-size-scale: 1.25;
