@@ -37,6 +37,8 @@ let voiceVadFrame = null;
 let voiceVadSpeechHoldStart = 0;
 let mobileEmptyRecognitionSessions = 0;
 let mobileRecognitionHadResults = false;
+let wakeWordRestartScheduledDelayMs = 0;
+let wakeWordRestartScheduledAt = 0;
 
 const VOICE_UNSUPPORTED_MESSAGE =
   "Voice commands require Chrome or Safari. This browser does not support speech recognition yet.";
@@ -298,6 +300,38 @@ function getRecognitionPauseReason() {
   return "";
 }
 
+function getDebugMobileRecognitionBackoff() {
+  if (!isMobileVoiceDevice()) {
+    return { emptySessions: 0, restartInMs: null };
+  }
+  let restartInMs = null;
+  if (wakeWordRestartTimer !== null && wakeWordRestartScheduledAt > 0) {
+    restartInMs = Math.max(
+      0,
+      wakeWordRestartScheduledAt + wakeWordRestartScheduledDelayMs - Date.now(),
+    );
+  }
+  return {
+    emptySessions: mobileEmptyRecognitionSessions,
+    restartInMs,
+  };
+}
+
+function primeVoiceRecognitionFromUserGesture() {
+  if (!voiceModeEnabled || shouldPauseWakeWordListening()) {
+    return false;
+  }
+  recognitionPaused = false;
+  if (wakeWordRecognition) {
+    return true;
+  }
+  if (startWakeWordRecognition()) {
+    return true;
+  }
+  scheduleWakeWordRestart(300);
+  return false;
+}
+
 function getDebugRecognitionStatus() {
   if (!voiceModeEnabled) {
     return "off";
@@ -320,6 +354,8 @@ function clearWakeWordRestartTimer() {
     window.clearTimeout(wakeWordRestartTimer);
     wakeWordRestartTimer = null;
   }
+  wakeWordRestartScheduledDelayMs = 0;
+  wakeWordRestartScheduledAt = 0;
 }
 
 function stopWakeWordRecognition() {
@@ -368,8 +404,15 @@ function scheduleWakeWordRestart(delayMs = 300) {
       delayMs = minDelay;
     }
   }
+  wakeWordRestartScheduledDelayMs = delayMs;
+  wakeWordRestartScheduledAt = Date.now();
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
   wakeWordRestartTimer = window.setTimeout(() => {
     wakeWordRestartTimer = null;
+    wakeWordRestartScheduledDelayMs = 0;
+    wakeWordRestartScheduledAt = 0;
     attemptResumeWakeWordListening();
   }, delayMs);
 }

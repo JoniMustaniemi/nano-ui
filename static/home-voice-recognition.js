@@ -121,18 +121,10 @@ async function setVoiceModeEnabled(enabled, { persist = true } = {}) {
   if (persist) {
     saveVoiceModeEnabled(true);
   }
-  await connectBrowserMicrophone();
-  if (
-    voiceModeEnabled &&
-    typeof isMobileVoiceDevice === "function" &&
-    isMobileVoiceDevice() &&
-    !wakeWordRecognition &&
-    !shouldPauseWakeWordListening()
-  ) {
-    if (!startWakeWordRecognition()) {
-      scheduleWakeWordRestart(300);
-    }
+  if (typeof primeVoiceRecognitionFromUserGesture === "function") {
+    primeVoiceRecognitionFromUserGesture();
   }
+  await connectBrowserMicrophone();
   if (!isVoiceStatusOverridden()) {
     setVoiceStatus(
       microphoneReady ? resolveVoiceModeStatusText() : `${VOICE_READY_HEADLINE} ${VOICE_STARTING_DETAIL}`,

@@ -86,6 +86,17 @@ async function openKeyboardPanel() {
     });
   };
 
+  const skipMaterialize =
+    typeof isCoarsePointerDevice === "function" && isCoarsePointerDevice();
+
+  if (skipMaterialize) {
+    beginKeyboardHandoff();
+    keyboardPanel.classList.remove("keyboard-panel--handoff", "keyboard-panel--handoff-ready");
+    messageBox.focus({ preventScroll: true });
+    void announceKeyboardReady();
+    return;
+  }
+
   if (typeof playKeyboardComposeEffect === "function") {
     await playKeyboardComposeEffect(orb, panelRect, { onHandoff: beginKeyboardHandoff });
   } else {

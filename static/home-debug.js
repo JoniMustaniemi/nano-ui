@@ -288,6 +288,15 @@ function syncDebugVoiceFields() {
   setDebugField("voice-server", formatDebugBool(voiceAvailable));
   setDebugField("wake-window", formatDebugBool(waitingForWakeCommand));
   setDebugField("voice-error", debugVoiceLastError);
+  if (typeof getDebugMobileRecognitionBackoff === "function") {
+    const backoff = getDebugMobileRecognitionBackoff();
+    setDebugField("voice-empty-sessions", String(backoff.emptySessions));
+    if (backoff.restartInMs == null) {
+      setDebugField("voice-restart-in", DEBUG_EMPTY);
+    } else {
+      setDebugField("voice-restart-in", `${backoff.restartInMs}ms`);
+    }
+  }
 }
 
 function syncDebugNanoState() {

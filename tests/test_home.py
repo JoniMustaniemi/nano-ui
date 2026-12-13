@@ -334,6 +334,17 @@ def test_browser_voice_sends_text_to_pi() -> None:
         1,
     )[0]
     assert "microphoneReady" in gesture_fn
+    assert "primeVoiceRecognitionFromUserGesture" in voice_js
+    assert "getDebugMobileRecognitionBackoff" in voice_js
+    set_voice_mode_fn = (
+        (STATIC_DIR / "home-voice-recognition.js").read_text(encoding="utf-8")
+        .split("async function setVoiceModeEnabled", 1)[1]
+        .split("function applyUnsupportedVoiceModeState", 1)[0]
+    )
+    assert "primeVoiceRecognitionFromUserGesture" in set_voice_mode_fn
+    assert set_voice_mode_fn.index("primeVoiceRecognitionFromUserGesture") < set_voice_mode_fn.index(
+        "await connectBrowserMicrophone"
+    )
     return_wake_fn = playback_js.split("function returnToWakeDetection", 1)[1].split(
         "function answerNeedsYesNoConfirmation",
         1,
@@ -859,14 +870,18 @@ def test_keyboard_compose_gesture() -> None:
     assert "resetViewModalPanelChrome" in view_session_js
     assert "body.view-hub-active .view-modal.open .hub-panel" in components_css
     assert "openKeyboardPanel" in gesture_js
+    assert "maybeStartListeningAfterGesture" in gesture_js
     assert "DOUBLE_CLICK_MS" in gesture_js
     assert "DOUBLE_CLICK_MS_TOUCH" in gesture_js
     assert "DOUBLE_CLICK_MAX_DIST_PX" in gesture_js
     assert '"pointerdown"' in gesture_js
-    assert "messageBox.focus" in chrome_js.split("async function openKeyboardPanel", 1)[1].split(
+    open_keyboard_fn = chrome_js.split("async function openKeyboardPanel", 1)[1].split(
         "function closeKeyboardPanel",
         1,
     )[0]
+    assert "messageBox.focus" in open_keyboard_fn
+    assert "isCoarsePointerDevice" in open_keyboard_fn
+    assert "skipMaterialize" in open_keyboard_fn
     assert "keyboard-composer" in layout_css
     assert "keyboard-panel--handoff" in layout_css
     assert 'class="keyboard-composer-input"' in html_text
@@ -1334,6 +1349,9 @@ def test_debug_panel_integration() -> None:
     assert 'data-debug-field="connection-health"' in html_text
     assert 'data-debug-field="recognition"' in html_text
     assert 'data-debug-field="voice-error"' in html_text
+    assert 'data-debug-field="voice-empty-sessions"' in html_text
+    assert 'data-debug-field="voice-restart-in"' in html_text
+    assert "getDebugMobileRecognitionBackoff" in debug_js
     assert 'data-debug-field="events-sse"' in html_text
     assert 'data-debug-field="core-version"' in html_text
     assert "nano-debug-section--voice" in html_text
