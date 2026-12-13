@@ -70,6 +70,7 @@ async function openKeyboardPanel() {
   keyboardPanel.classList.add("keyboard-panel--composing");
   document.body.classList.add("keyboard-open");
   bloomEssenceForKeyboard();
+  messageBox.focus({ preventScroll: true });
 
   const orb = measureOrbForKeyboard();
   const composerEl = keyboardPanel.querySelector(".keyboard-composer");

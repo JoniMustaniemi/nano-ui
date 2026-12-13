@@ -202,7 +202,7 @@ function stopVoiceInputStream() {
 
 function shouldAcquireVoiceInputStream() {
   if (typeof isAndroidVoiceDevice === "function" && isAndroidVoiceDevice()) {
-    return true;
+    return false;
   }
   if (typeof isCoarsePointerDevice === "function" && isCoarsePointerDevice()) {
     return false;

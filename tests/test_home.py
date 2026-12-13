@@ -313,12 +313,21 @@ def test_browser_voice_sends_text_to_pi() -> None:
         "async function ensureVoiceInputStream",
         1,
     )[0]
-    assert "isAndroidVoiceDevice" in should_acquire_fn
+    android_acquire_fn = should_acquire_fn.split("isAndroidVoiceDevice", 1)[1].split(
+        "isCoarsePointerDevice",
+        1,
+    )[0]
+    assert "return false" in android_acquire_fn
+    uses_vad_fn = voice_js.split("function usesAndroidVadListening", 1)[1].split(
+        "function shouldKeepRecognitionAliveDuringSubmit",
+        1,
+    )[0]
+    assert "return false" in uses_vad_fn
     connect_mic_fn = voice_js.split("async function connectBrowserMicrophone", 1)[1].split(
         "async function connectBrowserMicrophoneIfEnabled",
         1,
     )[0]
-    assert "usesAndroidVadListening" in connect_mic_fn
+    assert "startWakeWordRecognition" in connect_mic_fn
     playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
     gesture_fn = playback_js.split("function maybeStartListeningAfterGesture", 1)[1].split(
         "let voiceAudioContext",
@@ -851,7 +860,13 @@ def test_keyboard_compose_gesture() -> None:
     assert "body.view-hub-active .view-modal.open .hub-panel" in components_css
     assert "openKeyboardPanel" in gesture_js
     assert "DOUBLE_CLICK_MS" in gesture_js
+    assert "DOUBLE_CLICK_MS_TOUCH" in gesture_js
     assert "DOUBLE_CLICK_MAX_DIST_PX" in gesture_js
+    assert '"pointerdown"' in gesture_js
+    assert "messageBox.focus" in chrome_js.split("async function openKeyboardPanel", 1)[1].split(
+        "function closeKeyboardPanel",
+        1,
+    )[0]
     assert "keyboard-composer" in layout_css
     assert "keyboard-panel--handoff" in layout_css
     assert 'class="keyboard-composer-input"' in html_text
@@ -1324,6 +1339,10 @@ def test_debug_panel_integration() -> None:
     assert "nano-debug-section--voice" in html_text
     assert "nano-debug-fields--transcripts" in css_text
     assert "nano-debug-header__version" in html_text
+    assert "debug-mode-active" in debug_js
+    assert "view-modal-open.debug-mode-active .nano-debug-panel" in css_text
+    modal_debug_rule = css_text.split("view-modal-open.debug-mode-active .nano-debug-panel", 1)[1]
+    assert "display: none !important" in modal_debug_rule.split(".nano-debug-header", 1)[0]
     voice_wake_js = (STATIC_DIR / "home-voice-wake.js").read_text(encoding="utf-8")
     assert "getDebugRecognitionStatus" in voice_wake_js
     assert "setDebugVoiceError" in voice_wake_js

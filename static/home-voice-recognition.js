@@ -50,13 +50,6 @@ async function connectBrowserMicrophone() {
   if (!streamReady) {
     return false;
   }
-  if (usesAndroidVadListening()) {
-    if (isVoiceInputStreamActive()) {
-      microphoneReady = true;
-    }
-    ensureWakeWordListeningActive();
-    return true;
-  }
   if (wakeWordRecognition) {
     return true;
   }
@@ -129,6 +122,17 @@ async function setVoiceModeEnabled(enabled, { persist = true } = {}) {
     saveVoiceModeEnabled(true);
   }
   await connectBrowserMicrophone();
+  if (
+    voiceModeEnabled &&
+    typeof isMobileVoiceDevice === "function" &&
+    isMobileVoiceDevice() &&
+    !wakeWordRecognition &&
+    !shouldPauseWakeWordListening()
+  ) {
+    if (!startWakeWordRecognition()) {
+      scheduleWakeWordRestart(300);
+    }
+  }
   if (!isVoiceStatusOverridden()) {
     setVoiceStatus(
       microphoneReady ? resolveVoiceModeStatusText() : `${VOICE_READY_HEADLINE} ${VOICE_STARTING_DETAIL}`,

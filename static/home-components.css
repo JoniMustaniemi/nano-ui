@@ -2915,17 +2915,18 @@ body.inputs-locked .bottom-bar-btn:disabled {
   left: max(14px, calc(env(safe-area-inset-left, 0) + 12px));
   right: max(14px, calc(env(safe-area-inset-right, 0) + 12px));
   bottom: max(16px, calc(env(safe-area-inset-bottom, 0) + 14px));
+  top: auto;
   z-index: 28;
   display: flex;
   flex-direction: column;
   width: auto;
   max-width: min(calc(100vw - 28px), 52rem);
-  max-height: none;
+  max-height: min(62dvh, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 28px));
   padding: 0;
   border: 1px solid rgba(var(--accent-rgb), 0.2);
   border-radius: 16px;
   background:
-    linear-gradient(165deg, rgba(12, 22, 32, 0.94) 0%, rgba(6, 12, 20, 0.98) 100%);
+    linear-gradient(165deg, rgba(12, 22, 32, 0.97) 0%, rgba(6, 12, 20, 0.99) 100%);
   backdrop-filter: blur(16px);
   overflow: hidden;
   transform: none;
@@ -2939,9 +2940,8 @@ body.inputs-locked .bottom-bar-btn:disabled {
   display: none !important;
 }
 
-body.view-modal-open .nano-debug-panel {
-  opacity: 0.92;
-  filter: none;
+body.view-modal-open.debug-mode-active .nano-debug-panel {
+  display: none !important;
 }
 
 .nano-debug-header {
@@ -3014,9 +3014,13 @@ body.view-modal-open .nano-debug-panel {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 8px 10px 10px;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .nano-debug-section {
@@ -3107,6 +3111,22 @@ body.view-modal-open .nano-debug-panel {
 @media (max-width: 719px) {
   .nano-debug-body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px 12px 12px;
+  }
+
+  .nano-debug-field {
+    grid-template-columns: minmax(5rem, 42%) minmax(0, 1fr);
+    gap: 4px 8px;
+    padding: 3px 0;
+  }
+
+  .nano-debug-field dt {
+    font-size: 0.62rem;
+  }
+
+  .nano-debug-field dd {
+    font-size: 0.68rem;
   }
 }
 
@@ -3118,6 +3138,27 @@ body.view-modal-open .nano-debug-panel {
   .nano-debug-panel {
     left: max(12px, calc(env(safe-area-inset-left, 0) + 10px));
     right: max(12px, calc(env(safe-area-inset-right, 0) + 10px));
+    max-height: min(58dvh, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px));
+  }
+
+  .nano-debug-header {
+    padding: 10px 12px;
+    gap: 8px 10px;
+  }
+
+  .nano-debug-header__tag {
+    display: none;
+  }
+
+  .nano-debug-section {
+    padding: 8px 10px;
+  }
+
+  .nano-debug-fields--transcripts .nano-debug-field dd {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    word-break: break-word;
   }
 }
 

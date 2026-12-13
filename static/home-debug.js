@@ -73,13 +73,10 @@ function applyDebugPanelVisibility() {
     return;
   }
   nanoDebugPanel.hidden = !debugModeEnabled;
+  document.body.classList.toggle("debug-mode-active", debugModeEnabled);
   const nanoVersion = document.getElementById("nano-version");
   if (nanoVersion) {
-    if (debugModeEnabled && nanoVersion.textContent.trim()) {
-      nanoVersion.removeAttribute("hidden");
-    } else {
-      nanoVersion.setAttribute("hidden", "");
-    }
+    nanoVersion.setAttribute("hidden", "");
   }
   if (debugModeEnabled) {
     syncDebugVersionFromChip();

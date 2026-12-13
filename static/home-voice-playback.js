@@ -71,10 +71,21 @@ async function syncVoiceListeningState() {
 }
 
 function maybeStartListeningAfterGesture() {
-  if (!voiceModeEnabled || microphoneReady) {
+  if (!voiceModeEnabled) {
     return;
   }
-  void connectBrowserMicrophoneIfEnabled({ fromGesture: true });
+  if (!microphoneReady) {
+    void connectBrowserMicrophoneIfEnabled({ fromGesture: true });
+    return;
+  }
+  if (wakeWordRecognition || shouldPauseWakeWordListening()) {
+    return;
+  }
+  if (typeof isMobileVoiceDevice === "function" && isMobileVoiceDevice()) {
+    if (!startWakeWordRecognition()) {
+      scheduleWakeWordRestart(400);
+    }
+  }
 }
 
 let voiceAudioContext = null;

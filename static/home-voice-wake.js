@@ -35,6 +35,8 @@ let voiceVadAnalyser = null;
 let voiceVadBuffer = null;
 let voiceVadFrame = null;
 let voiceVadSpeechHoldStart = 0;
+let mobileEmptyRecognitionSessions = 0;
+let mobileRecognitionHadResults = false;
 
 const VOICE_UNSUPPORTED_MESSAGE =
   "Voice commands require Chrome or Safari. This browser does not support speech recognition yet.";
@@ -79,7 +81,9 @@ function isMobileVoiceDevice() {
 }
 
 function usesAndroidVadListening() {
-  return isAndroidVoiceDevice();
+  // Android cannot share getUserMedia with webkitSpeechRecognition; VAD-gated
+  // starts also lack a user gesture, so recognition never hears audio.
+  return false;
 }
 
 function shouldKeepRecognitionAliveDuringSubmit() {
@@ -352,7 +356,7 @@ function attemptResumeWakeWordListening() {
 
 function scheduleWakeWordRestart(delayMs = 300) {
   clearWakeWordRestartTimer();
-  if (!voiceModeEnabled || usesAndroidVadListening()) {
+  if (!voiceModeEnabled) {
     return;
   }
   if (isMobileVoiceDevice()) {
@@ -392,6 +396,7 @@ function startWakeWordRecognition() {
 
   recognition.onstart = () => {
     lastRecognitionStartAt = Date.now();
+    mobileRecognitionHadResults = false;
     microphoneReady = true;
     clearDebugVoiceCapture();
     if (typeof clearDebugVoiceError === "function") {
@@ -407,6 +412,7 @@ function startWakeWordRecognition() {
     if (speakingActive || requestInFlight) {
       return;
     }
+    mobileRecognitionHadResults = true;
     let pendingFinal = "";
     let pendingInterim = "";
     for (let index = event.resultIndex; index < event.results.length; index += 1) {
@@ -458,7 +464,20 @@ function startWakeWordRecognition() {
       resumeAndroidVadListeningAfterRecognition();
       return;
     }
-    scheduleWakeWordRestart(mobileRecognition ? MOBILE_RECOGNITION_RESTART_MIN_MS : 300);
+    if (mobileRecognition) {
+      if (!mobileRecognitionHadResults) {
+        mobileEmptyRecognitionSessions += 1;
+      } else {
+        mobileEmptyRecognitionSessions = 0;
+      }
+      const backoffMs = Math.min(
+        12000,
+        MOBILE_RECOGNITION_RESTART_MIN_MS * 1.45 ** mobileEmptyRecognitionSessions,
+      );
+      scheduleWakeWordRestart(Math.round(backoffMs));
+      return;
+    }
+    scheduleWakeWordRestart(300);
   };
 
   const tryStartRecognition = (muteStreamForCapture) => {

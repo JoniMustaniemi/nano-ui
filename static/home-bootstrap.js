@@ -122,11 +122,7 @@ async function loadNanoVersionFromBackend() {
     const data = await response.json();
     const version = String(data?.version || "").trim();
     nanoVersion.textContent = version ? `v${version}` : "";
-    if (typeof isDebugModeEnabled === "function" && isDebugModeEnabled() && version) {
-      nanoVersion.removeAttribute("hidden");
-    } else {
-      nanoVersion.setAttribute("hidden", "");
-    }
+    nanoVersion.setAttribute("hidden", "");
     if (typeof syncStatusMetaStrip === "function") {
       syncStatusMetaStrip();
     }
