@@ -290,6 +290,22 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "usesAndroidVadListening" in voice_js
     assert "startVoiceVadMonitor" in voice_js
     assert "stopVoiceVadMonitor" in voice_js
+    assert "releaseAndroidMicForRecognition" in voice_js
+    assert "resumeAndroidVadListeningAfterRecognition" in voice_js
+    start_wake_fn = voice_js.split("function startWakeWordRecognition", 1)[1].split(
+        "function pauseWakeWordListening",
+        1,
+    )[0]
+    assert "releaseAndroidMicForRecognition" in start_wake_fn
+    assert "resumeAndroidVadListeningAfterRecognition" in start_wake_fn
+    start_idx = start_wake_fn.index("const tryStartRecognition")
+    assert start_wake_fn.index("releaseAndroidMicForRecognition") < start_idx
+    resume_vad_fn = voice_js.split("function resumeAndroidVadListeningAfterRecognition", 1)[1].split(
+        "function measureMicInputLevel",
+        1,
+    )[0]
+    assert "ensureVoiceInputStream" in resume_vad_fn
+    assert "startVoiceVadMonitor" in resume_vad_fn
     assert "any-pointer: coarse" in voice_js
     assert "connectBrowserMicrophoneIfEnabled" in voice_js
     assert "fromGesture" in voice_js

@@ -95,6 +95,31 @@ function setVoiceInputStreamMuted(muted) {
   }
 }
 
+function releaseAndroidMicForRecognition() {
+  stopVoiceVadMonitor();
+  stopVoiceInputStream();
+}
+
+function resumeAndroidVadListeningAfterRecognition() {
+  if (!usesAndroidVadListening()) {
+    return;
+  }
+  void (async () => {
+    if (!voiceModeEnabled || recognitionPaused || shouldPauseWakeWordListening()) {
+      return;
+    }
+    const streamReady = await ensureVoiceInputStream();
+    if (!streamReady) {
+      return;
+    }
+    microphoneReady = true;
+    startVoiceVadMonitor();
+    if (typeof syncDebugNanoState === "function") {
+      syncDebugNanoState();
+    }
+  })();
+}
+
 function measureMicInputLevel() {
   if (!voiceVadAnalyser || !voiceVadBuffer) {
     return 0;
@@ -355,7 +380,7 @@ function startWakeWordRecognition() {
   }
 
   if (usesAndroidVadListening()) {
-    stopVoiceVadMonitor();
+    releaseAndroidMicForRecognition();
   }
 
   const recognition = new SpeechRecognition();
@@ -430,7 +455,7 @@ function startWakeWordRecognition() {
       syncDebugNanoState();
     }
     if (usesAndroidVadListening()) {
-      startVoiceVadMonitor();
+      resumeAndroidVadListeningAfterRecognition();
       return;
     }
     scheduleWakeWordRestart(mobileRecognition ? MOBILE_RECOGNITION_RESTART_MIN_MS : 300);
@@ -454,14 +479,11 @@ function startWakeWordRecognition() {
   if (tryStartRecognition(false)) {
     return true;
   }
-  if (usesAndroidVadListening() && tryStartRecognition(true)) {
-    return true;
-  }
 
   wakeWordRecognition = null;
   setVoiceInputStreamMuted(false);
   if (usesAndroidVadListening()) {
-    startVoiceVadMonitor();
+    resumeAndroidVadListeningAfterRecognition();
   } else {
     scheduleWakeWordRestart(800);
   }
