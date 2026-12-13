@@ -13,6 +13,7 @@
   "home-tool-commands-data.js",
   "home-tool-commands-render.js",
   "home-tool-commands.js",
+  "home-room-light.js",
   "home-ui-commands.js",
   "home-ui-essence.js",
   "home-ui-chrome.js",

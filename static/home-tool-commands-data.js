@@ -28,6 +28,7 @@ const EXCLUDED_TOOL_COMMAND_IDS = new Set([
   "calendar_recap_today",
   "debug_mode_on",
   "debug_mode_off",
+  "set_room_light",
 ]);
 const SYSTEM_PINNED_UI_ACTIONS = [
   {
@@ -60,6 +61,9 @@ const COMMAND_ACTION_DESCRIPTIONS = {
   open_storage: "Browse persisted state on the server.",
   open_drive: "Open Google Drive Q&A (typed questions).",
   analyze_system: "Plain-language report on database, voice, model, and hardware.",
+  turn_room_light_on: "Turn on the EGLO room light via the Pi bridge.",
+  turn_room_light_off: "Turn off the EGLO room light via the Pi bridge.",
+  set_room_light: "Set brightness or warmth on the room light.",
 };
 const VOICE_YES_NO_PENDING_KINDS = new Set([
   "wipe_confirmation",

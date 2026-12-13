@@ -100,6 +100,9 @@ function updateInputLock() {
     voiceModeToggle.disabled = locked || !voiceSupported;
   }
   setCommandButtonsDisabled(locked);
+  if (typeof setRoomLightBrightnessDisabled === "function") {
+    setRoomLightBrightnessDisabled(locked || reconnectInProgress);
+  }
   syncInputActions();
   document.body.classList.toggle("inputs-locked", locked);
 }

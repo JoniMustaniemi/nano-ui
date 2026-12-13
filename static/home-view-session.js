@@ -73,7 +73,78 @@ function isConsoleAppView(view) {
   );
 }
 
-function registerDynamicToolCategoryView(sectionId, title, subtitle) {
+const HUB_CATEGORY_TILE_CORE_SVGS = {
+  light:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>',
+  clock:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="13" r="8"/><path d="M12 9v4.5l2.5 2.5M9 3h6"/></svg>',
+  system:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12h3l2-5 4 10 2-5h7"/></svg>',
+  terminal:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m7 8-4 4 4 4"/><path d="M11 16h9"/></svg>',
+};
+
+function hubIconModifierForCategoryKey(iconKey) {
+  const key = String(iconKey || "").trim().toLowerCase();
+  if (key === "light") {
+    return "hub-app-icon--home";
+  }
+  if (key === "clock") {
+    return "hub-app-icon--timer-actions";
+  }
+  if (key === "system") {
+    return "hub-app-icon--system";
+  }
+  return "hub-app-icon--system";
+}
+
+function ensureHubCategoryTile(sectionId, title, iconKey) {
+  const grid = document.querySelector(".hub-apps-grid");
+  if (!grid || !sectionId) {
+    return;
+  }
+  const existing = grid.querySelector(`.hub-app-tile[data-hub-target="${sectionId}"]`);
+  if (existing) {
+    return;
+  }
+  const key = String(iconKey || "terminal").trim().toLowerCase();
+  const coreSvg =
+    HUB_CATEGORY_TILE_CORE_SVGS[key] || HUB_CATEGORY_TILE_CORE_SVGS.terminal;
+  const iconModifier = hubIconModifierForCategoryKey(key);
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "hub-app-tile";
+  button.setAttribute("role", "listitem");
+  button.dataset.hubTarget = sectionId;
+
+  const iconWrap = document.createElement("span");
+  iconWrap.className = `hub-app-icon ${iconModifier}`;
+  iconWrap.setAttribute("aria-hidden", "true");
+  iconWrap.innerHTML = `<span class="hub-app-ring">
+<span class="hub-app-ring__glow" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--a" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--b" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--c" aria-hidden="true"></span>
+<span class="hub-app-ring__band hub-app-ring__band--d" aria-hidden="true"></span>
+<span class="hub-app-ring__core" aria-hidden="true">${coreSvg}</span>
+</span>`;
+
+  const name = document.createElement("span");
+  name.className = "hub-app-name";
+  name.textContent = title || sectionId;
+
+  button.append(iconWrap, name);
+
+  const systemTile = grid.querySelector('.hub-app-tile[data-hub-target="category-system"]');
+  if (systemTile) {
+    grid.insertBefore(button, systemTile);
+  } else {
+    grid.append(button);
+  }
+}
+
+function registerDynamicToolCategoryView(sectionId, title, subtitle, iconKey) {
   if (Object.hasOwn(VIEW_TITLES, sectionId)) {
     return;
   }
@@ -81,6 +152,8 @@ function registerDynamicToolCategoryView(sectionId, title, subtitle) {
   VIEW_SUBTITLES[sectionId] = subtitle || "";
   VIEW_OPEN_ACK[sectionId] = `Opening ${title}.`;
   VIEW_PANELS[sectionId] = () => document.getElementById(`view-panel-${sectionId}`);
+  HUB_APP_TARGETS.add(sectionId);
+  ensureHubCategoryTile(sectionId, title, iconKey);
 }
 
 function initToolCategoryViews() {
@@ -146,6 +219,25 @@ function hideAllViewPanels() {
     panel.setAttribute("hidden", "");
     panel.classList.remove("active");
   }
+  syncToolCategoryPanelHostVisibility(null);
+}
+
+function isHostedDynamicToolCategoryView(view) {
+  return (
+    typeof view === "string" &&
+    view.startsWith("category-") &&
+    view !== "category-timers" &&
+    view !== "category-system"
+  );
+}
+
+function syncToolCategoryPanelHostVisibility(activeView) {
+  if (!toolCategoryPanelHost) {
+    return;
+  }
+  const showHost = isHostedDynamicToolCategoryView(activeView);
+  toolCategoryPanelHost.hidden = !showHost;
+  toolCategoryPanelHost.setAttribute("aria-hidden", showHost ? "false" : "true");
 }
 
 function showViewPanel(view) {
@@ -163,6 +255,7 @@ function showViewPanel(view) {
     panel.setAttribute("hidden", "");
     panel.classList.remove("active");
   }
+  syncToolCategoryPanelHostVisibility(view);
 }
 
 async function loadViewData(view) {
@@ -192,7 +285,7 @@ async function loadViewData(view) {
   }
   if (isToolCategoryView(view)) {
     if (typeof ensureToolCommandsRendered === "function") {
-      await ensureToolCommandsRendered();
+      await ensureToolCommandsRendered(view);
     }
     return;
   }
@@ -300,6 +393,7 @@ function applyViewModalHeadline(view) {
     viewModalPanel.classList.toggle("view-modal-panel--connection-app", view === "connection");
     viewModalPanel.classList.toggle("view-modal-panel--system-app", view === "category-system");
     viewModalPanel.classList.toggle("view-modal-panel--timers-app", view === "category-timers");
+    viewModalPanel.classList.toggle("view-modal-panel--home-app", view === "category-home");
     viewModalPanel.classList.toggle("view-modal-panel--immersive", view === "calendar");
     viewModalPanel.classList.toggle("view-modal-panel--hub", view === "hub");
   }
@@ -319,6 +413,7 @@ function resetViewModalPanelChrome() {
     "view-modal-panel--connection-app",
     "view-modal-panel--system-app",
     "view-modal-panel--timers-app",
+    "view-modal-panel--home-app",
     "view-modal-panel--immersive",
     "view-modal-panel--hub",
   );
@@ -938,7 +1033,14 @@ function getViewOpenAck(view) {
   return VIEW_OPEN_ACK[view] || "Opening.";
 }
 
+function shouldSuppressMenuOpenSpeech() {
+  return typeof isLowSpecModeEnabled === "function" && isLowSpecModeEnabled();
+}
+
 function announceHubOpenLine() {
+  if (shouldSuppressMenuOpenSpeech()) {
+    return;
+  }
   const line = HUB_OPEN_LINE;
   const useVoice =
     typeof voiceAvailable !== "undefined" &&
