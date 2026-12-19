@@ -229,6 +229,21 @@ function shouldAcquireVoiceInputStream() {
   return true;
 }
 
+function buildVoiceInputAudioConstraints() {
+  if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
+    return {
+      audio: {
+        channelCount: { ideal: 1 },
+        echoCancellation: { ideal: true },
+        noiseSuppression: { ideal: true },
+        autoGainControl: { ideal: true },
+        sampleRate: { ideal: 48000 },
+      },
+    };
+  }
+  return { audio: true };
+}
+
 async function ensureVoiceInputStream() {
   if (!shouldAcquireVoiceInputStream()) {
     return true;
@@ -242,7 +257,7 @@ async function ensureVoiceInputStream() {
     return false;
   }
   try {
-    voiceInputStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    voiceInputStream = await navigator.mediaDevices.getUserMedia(buildVoiceInputAudioConstraints());
     microphoneReady = true;
     return true;
   } catch (error) {
