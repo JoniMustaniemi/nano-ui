@@ -64,7 +64,9 @@ async function connectBrowserMicrophoneIfEnabled({ fromGesture = false } = {}) {
   if (!voiceModeEnabled) {
     return;
   }
-  if (!fromGesture && !microphoneReady) {
+  const streamLive =
+    typeof isVoiceInputStreamActive === "function" && isVoiceInputStreamActive();
+  if (!fromGesture && !microphoneReady && !streamLive) {
     return;
   }
   await connectBrowserMicrophone();

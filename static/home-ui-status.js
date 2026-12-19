@@ -216,7 +216,10 @@ function showAnimatedListeningIndicator(_options = {}) {
   }
 
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  if (reducedMotion) {
+  const heavyMotionReduced =
+    reducedMotion ||
+    (typeof shouldReduceHeavyMotion === "function" && shouldReduceHeavyMotion());
+  if (heavyMotionReduced) {
     activityStatus.classList.remove("activity-status--animated-listening");
     if (activityStatusText) {
       activityStatusText.textContent = VOICE_READY_HEADLINE;
@@ -225,14 +228,14 @@ function showAnimatedListeningIndicator(_options = {}) {
     return;
   }
 
-  if (activityStatusText) {
-    activityStatusText.textContent = "";
-    activityStatusText.hidden = true;
-    activityStatusText.classList.remove("activity-status-text--live");
-  }
   activityStatus.classList.add("activity-status--animated-listening");
   if (typeof startListeningQuestionMarks === "function") {
     startListeningQuestionMarks();
+  }
+  if (activityStatusText) {
+    activityStatusText.textContent = VOICE_READY_HEADLINE;
+    activityStatusText.hidden = false;
+    activityStatusText.classList.remove("activity-status-text--live");
   }
 }
 

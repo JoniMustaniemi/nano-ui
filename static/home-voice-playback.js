@@ -85,7 +85,9 @@ function maybeStartListeningAfterGesture() {
   if (!voiceModeEnabled) {
     return;
   }
-  if (!microphoneReady) {
+  const streamLive =
+    typeof isVoiceInputStreamActive === "function" && isVoiceInputStreamActive();
+  if (!microphoneReady || !streamLive) {
     void connectBrowserMicrophoneIfEnabled({ fromGesture: true });
     return;
   }
@@ -209,7 +211,9 @@ async function playWakeAcknowledgment() {
     if (typeof schedulePendingVoiceSubmit === "function") {
       schedulePendingVoiceSubmit();
     }
-    if (typeof syncWakeListening === "function") {
+    if (pauseRecognitionForAck && typeof resumeAndroidMicAfterWakeAck === "function") {
+      await resumeAndroidMicAfterWakeAck();
+    } else if (typeof syncWakeListening === "function") {
       syncWakeListening();
     }
   }

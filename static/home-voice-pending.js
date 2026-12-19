@@ -149,6 +149,12 @@ async function flushPendingVoiceSubmit() {
       return;
     }
     if (now - wakeCommandArmedAt < WAKE_COMMAND_GRACE_MS) {
+      const retryMs = Math.max(50, WAKE_COMMAND_GRACE_MS - (now - wakeCommandArmedAt) + 40);
+      clearPendingVoiceSubmit();
+      pendingVoiceSubmitTimer = window.setTimeout(() => {
+        pendingVoiceSubmitTimer = null;
+        void flushPendingVoiceSubmit();
+      }, retryMs);
       return;
     }
   }

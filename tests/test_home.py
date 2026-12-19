@@ -327,11 +327,29 @@ def test_browser_voice_sends_text_to_pi() -> None:
     start_idx = start_wake_fn.index("const tryStartRecognition")
     assert start_wake_fn.index("releaseAndroidMicForRecognition") < start_idx
     resume_vad_fn = voice_js.split("function resumeAndroidVadListeningAfterRecognition", 1)[1].split(
-        "function measureMicInputLevel",
+        "async function resumeAndroidMicAfterWakeAck",
         1,
     )[0]
     assert "ensureVoiceInputStream" in resume_vad_fn
-    assert "startVoiceVadMonitor" in resume_vad_fn
+    assert "syncWakeListening()" in resume_vad_fn
+    sync_wake_fn = voice_js.split("function syncWakeListening", 1)[1].split(
+        "function attemptResumeWakeWordListening",
+        1,
+    )[0]
+    assert "isVoiceInputStreamActive" in sync_wake_fn
+    assert "resumeAndroidVadListeningAfterRecognition" in sync_wake_fn
+    assert "resumeAndroidMicAfterWakeAck" in voice_js
+    release_mic_fn = voice_js.split("function releaseAndroidMicForRecognition", 1)[1].split(
+        "function resumeAndroidVadListeningAfterRecognition",
+        1,
+    )[0]
+    assert "microphoneReady = false" in release_mic_fn
+    try_interim_wake_fn = voice_js.split("function tryWakeWordOnInterim", 1)[1].split(
+        "function shouldCaptureInterimVoice",
+        1,
+    )[0]
+    assert "isWakeWordOnlyUtterance" in try_interim_wake_fn
+    assert "clearPendingVoiceBuffer" not in try_interim_wake_fn
     assert "any-pointer: coarse" in voice_js
     assert "connectBrowserMicrophoneIfEnabled" in voice_js
     assert "fromGesture" in voice_js
@@ -366,6 +384,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
         1,
     )[0]
     assert "microphoneReady" in gesture_fn
+    assert "isVoiceInputStreamActive" in gesture_fn
     assert "primeVoiceRecognitionFromUserGesture" in voice_js
     assert "getDebugMobileRecognitionBackoff" in voice_js
     set_voice_mode_fn = (
@@ -1430,7 +1449,19 @@ def test_voice_mode_is_ui_toggle_only() -> None:
         1,
     )[0]
     assert 'suspendWakeListening("wake-ack")' in wake_ack_fn
+    assert "resumeAndroidMicAfterWakeAck" in wake_ack_fn
     assert "playWakeAcknowledgment" in pending_js
+    flush_fn = voice_js.split("async function flushPendingVoiceSubmit", 1)[1].split(
+        "function armWakeCommandWindow",
+        1,
+    )[0]
+    assert "WAKE_COMMAND_GRACE_MS" in flush_fn
+    assert "flushPendingVoiceSubmit" in flush_fn.split("WAKE_COMMAND_GRACE_MS", 1)[1]
+    connect_if_enabled_fn = voice_js.split("async function connectBrowserMicrophoneIfEnabled", 1)[1].split(
+        "async function handleVoiceTranscript",
+        1,
+    )[0]
+    assert "isVoiceInputStreamActive" in connect_if_enabled_fn
     intent_js = (STATIC_DIR / "home-ui-intent.js").read_text(encoding="utf-8")
     assert "isWakeCommandListenActive" in intent_js
     assert "shouldBlockVoiceCaptureForSpeech" in intent_js
