@@ -737,17 +737,19 @@ function tryWakeWordOnInterim(transcript) {
     }
     if (!wakeCommandArmed) {
       armWakeCommandWindow();
-      if (typeof shouldPlayWakeAckForTranscript === "function" && shouldPlayWakeAckForTranscript(text)) {
+      const match = matchWakeWordPrefix(candidate);
+      const afterWake = match ? textAfterWakeWord(candidate, match) : "";
+      const wakeOnly =
+        (typeof shouldPlayWakeAckForTranscript === "function" &&
+          shouldPlayWakeAckForTranscript(candidate)) ||
+        isWakeWordOnlyUtterance(candidate) ||
+        WAKE_NAME_ONLY_PATTERN.test(normalizedCandidate) ||
+        !afterWake;
+      if (wakeOnly) {
         acknowledgeWakeWordOnly();
-      } else {
-        const match = matchWakeWordPrefix(text);
-        if (match) {
-          const afterWake = textAfterWakeWord(text, match);
-          if (afterWake) {
-            updatePendingVoiceBuffer(text);
-            schedulePendingVoiceSubmit();
-          }
-        }
+      } else if (afterWake) {
+        updatePendingVoiceBuffer(candidate);
+        schedulePendingVoiceSubmit();
         if (typeof renderState === "function") {
           renderState();
         }

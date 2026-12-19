@@ -289,6 +289,8 @@ function normalizeWakeTranscriptText(text) {
     return "";
   }
   normalized = normalized.replace(/[,.!?;:]+/g, " ").replace(/\s+/g, " ").trim();
+  normalized = normalized.replace(/\b(?:he|the)\s+(?:no|nano|nana|nanno|nanna)\b/g, "hey nano");
+  normalized = normalized.replace(/\b(?:hey|hay|hi|he)\s+no\b/g, "hey nano");
   normalized = normalized.replace(/\b(hey|hay|hi)\s*(nano|nanno|nana|nanna)\b/g, "hey nano");
   normalized = normalized.replace(/\b(hey|hay|hi)(nano|nanno|nana|nanna)\b/g, "hey $2");
   return normalized.replace(/\s+/g, " ").trim();
