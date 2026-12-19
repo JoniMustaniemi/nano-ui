@@ -1,7 +1,6 @@
 const DEBUG_EMPTY = "—";
 const LEGACY_VOICE_DEBUG_STORAGE_KEY = "nano.voiceDebug";
 
-let debugVoiceLastFinal = "";
 let debugVoiceLastError = DEBUG_EMPTY;
 let debugConnectionHealthLabel = DEBUG_EMPTY;
 let debugActivityEventStreamOpen = false;
@@ -31,6 +30,69 @@ function saveDebugModeEnabled(enabled) {
     window.localStorage.setItem(DEBUG_MODE_STORAGE_KEY, enabled ? "true" : "false");
   } catch (_error) {
     return;
+  }
+}
+
+function loadDebugPanelVisible() {
+  try {
+    return window.localStorage.getItem(DEBUG_PANEL_VISIBLE_STORAGE_KEY) !== "false";
+  } catch (_error) {
+    return true;
+  }
+}
+
+function saveDebugPanelVisible(visible) {
+  try {
+    window.localStorage.setItem(DEBUG_PANEL_VISIBLE_STORAGE_KEY, visible ? "true" : "false");
+  } catch (_error) {
+    return;
+  }
+}
+
+function isDebugPanelVisible() {
+  return debugModeEnabled && debugPanelVisible;
+}
+
+function isDebugMenuChromeActive() {
+  return Boolean(commandsToggle?.classList.contains("active"));
+}
+
+function syncDebugTopToggleUi() {
+  if (nanoDebugChrome) {
+    nanoDebugChrome.hidden = !debugModeEnabled;
+  }
+  if (!debugToggleTop) {
+    return;
+  }
+  if (!debugModeEnabled) {
+    debugToggleTop.classList.remove("active");
+    debugToggleTop.setAttribute("aria-pressed", "false");
+    debugToggleTop.setAttribute("aria-expanded", "false");
+    return;
+  }
+  const menuActive = isDebugMenuChromeActive();
+  const highlight = menuActive || debugPanelVisible;
+  debugToggleTop.classList.toggle("active", highlight);
+  debugToggleTop.setAttribute("aria-pressed", debugPanelVisible ? "true" : "false");
+  debugToggleTop.setAttribute("aria-expanded", debugPanelVisible ? "true" : "false");
+  const toggleLabel = debugPanelVisible ? "Close debug" : "Debug panel";
+  debugToggleTop.setAttribute("aria-label", toggleLabel);
+  debugToggleTop.setAttribute("title", toggleLabel);
+  const debugToggleSr = debugToggleTop.querySelector(".debug-toggle-sr");
+  if (debugToggleSr) {
+    debugToggleSr.textContent = debugPanelVisible ? "Close debug" : "Debug";
+  }
+}
+
+function toggleDebugPanelVisible() {
+  if (!debugModeEnabled) {
+    return;
+  }
+  debugPanelVisible = !debugPanelVisible;
+  saveDebugPanelVisible(debugPanelVisible);
+  applyDebugPanelVisibility();
+  if (debugPanelVisible) {
+    syncDebugNanoState();
   }
 }
 
@@ -69,16 +131,19 @@ function syncDebugVersionFromChip() {
 }
 
 function applyDebugPanelVisibility() {
+  syncDebugTopToggleUi();
   if (!nanoDebugPanel) {
     return;
   }
-  nanoDebugPanel.hidden = !debugModeEnabled;
-  document.body.classList.toggle("debug-mode-active", debugModeEnabled);
+  const showPanel = isDebugPanelVisible();
+  nanoDebugPanel.hidden = !showPanel;
+  document.body.classList.toggle("debug-mode-enabled", debugModeEnabled);
+  document.body.classList.toggle("debug-mode-active", showPanel);
   const nanoVersion = document.getElementById("nano-version");
   if (nanoVersion) {
     nanoVersion.setAttribute("hidden", "");
   }
-  if (debugModeEnabled) {
+  if (showPanel) {
     syncDebugVersionFromChip();
   }
   if (typeof syncStatusMetaStrip === "function") {
@@ -87,10 +152,7 @@ function applyDebugPanelVisibility() {
 }
 
 function clearDebugVoiceCapture() {
-  debugVoiceLastFinal = "";
   setDebugField("voice-live", DEBUG_EMPTY);
-  setDebugField("voice-final", DEBUG_EMPTY);
-  setDebugField("voice-buffer", DEBUG_EMPTY);
 }
 
 function clearDebugVoiceFields() {
@@ -111,12 +173,8 @@ function clearDebugPanel() {
   }
 }
 
-function syncDebugVoiceBuffer(buffer) {
-  if (!debugModeEnabled) {
-    return;
-  }
-  const trimmed = String(buffer || "").trim();
-  setDebugField("voice-buffer", trimmed || DEBUG_EMPTY);
+function syncDebugVoiceBuffer(_buffer) {
+  return;
 }
 
 function updateDebugVoiceRecognition({ interim = "", finalChunk = "" } = {}) {
@@ -124,11 +182,9 @@ function updateDebugVoiceRecognition({ interim = "", finalChunk = "" } = {}) {
     return;
   }
   if (finalChunk) {
-    debugVoiceLastFinal = debugVoiceLastFinal
-      ? `${debugVoiceLastFinal} ${finalChunk}`.trim()
-      : finalChunk;
-    setDebugField("voice-live", DEBUG_EMPTY);
-    setDebugField("voice-final", debugVoiceLastFinal);
+    setDebugField("voice-live", finalChunk);
+    syncDebugVoiceFields();
+    return;
   }
   if (interim) {
     setDebugField("voice-live", interim);
@@ -140,9 +196,8 @@ function updateDebugVoiceSubmitted(message) {
     return;
   }
   setDebugField("voice-submitted", message || DEBUG_EMPTY);
-  debugVoiceLastFinal = "";
   setDebugField("voice-live", DEBUG_EMPTY);
-  setDebugField("voice-final", DEBUG_EMPTY);
+  syncDebugVoiceFields();
 }
 
 function setDebugVoiceError(code) {
@@ -154,28 +209,23 @@ function setDebugVoiceError(code) {
   if (!debugModeEnabled) {
     return;
   }
-  setDebugField("voice-error", debugVoiceLastError);
+  setDebugField("voice-error", formatDebugVoiceIssue());
+  syncDebugVoiceFields();
 }
 
 function clearDebugVoiceError() {
   debugVoiceLastError = DEBUG_EMPTY;
-  setDebugField("voice-error", DEBUG_EMPTY);
+  setDebugField("voice-error", "None");
+  syncDebugVoiceFields();
 }
 
 function syncDebugConnectionStatus(_state, label) {
   const nextLabel = String(label || "").trim();
   debugConnectionHealthLabel = nextLabel || DEBUG_EMPTY;
-  if (debugModeEnabled) {
-    setDebugField("connection-health", debugConnectionHealthLabel);
-  }
 }
 
 function syncDebugActivityEventStream(open) {
   debugActivityEventStreamOpen = Boolean(open);
-  if (!debugModeEnabled) {
-    return;
-  }
-  setDebugField("events-sse", debugActivityEventStreamOpen ? "open" : "closed");
 }
 
 function formatDebugBool(value) {
@@ -224,6 +274,61 @@ function formatDebugPendingPrompt() {
     parts.push("follow-up");
   }
   return parts.length ? parts.join(" · ") : "none";
+}
+
+function formatDebugVoiceIssue() {
+  const code = String(debugVoiceLastError || "").trim();
+  if (!code || code === DEBUG_EMPTY) {
+    return "None";
+  }
+  if (typeof resolveVoiceRecognitionErrorMessage === "function") {
+    return resolveVoiceRecognitionErrorMessage(code);
+  }
+  return code;
+}
+
+function formatDebugVoiceListeningSummary() {
+  if (!voiceModeEnabled) {
+    return "Idle";
+  }
+  if (waitingForWakeCommand) {
+    return "Wake armed";
+  }
+  if (waitingForPresence) {
+    return "Waiting for presence";
+  }
+  if (waitingForFollowUp || waitingForVoiceAnswer) {
+    return "Waiting for answer";
+  }
+  if (requestInFlight) {
+    return "Request in flight";
+  }
+  if (speakingActive) {
+    return "Speaking";
+  }
+  if (!microphoneReady) {
+    return "Microphone not ready";
+  }
+  const recognitionStatus =
+    typeof getDebugRecognitionStatus === "function" ? getDebugRecognitionStatus() : "";
+  if (!recognitionStatus || recognitionStatus === "off") {
+    return "Off";
+  }
+  if (recognitionStatus === "active") {
+    return "Active";
+  }
+  if (recognitionStatus === "watching") {
+    return "Watching";
+  }
+  if (recognitionStatus === "starting") {
+    return "Starting";
+  }
+  if (recognitionStatus.startsWith("paused")) {
+    const reason =
+      typeof getRecognitionPauseReason === "function" ? getRecognitionPauseReason().trim() : "";
+    return reason ? `Paused (${reason})` : "Paused";
+  }
+  return recognitionStatus;
 }
 
 function formatDebugReconnectMode() {
@@ -278,61 +383,76 @@ function syncDebugConnectionFields() {
 }
 
 function syncDebugVoiceFields() {
-  setDebugField("voice-mode", formatDebugBool(voiceModeEnabled));
-  setDebugField("microphone", formatDebugBool(microphoneReady));
-  const recognitionStatus =
-    typeof getDebugRecognitionStatus === "function"
-      ? getDebugRecognitionStatus()
-      : DEBUG_EMPTY;
-  setDebugField("recognition", recognitionStatus);
-  setDebugField("voice-server", formatDebugBool(voiceAvailable));
-  setDebugField("wake-window", formatDebugBool(waitingForWakeCommand));
-  setDebugField("voice-error", debugVoiceLastError);
-  if (typeof getDebugMobileRecognitionBackoff === "function") {
-    const backoff = getDebugMobileRecognitionBackoff();
-    setDebugField("voice-empty-sessions", String(backoff.emptySessions));
-    if (backoff.restartInMs == null) {
-      setDebugField("voice-restart-in", DEBUG_EMPTY);
-    } else {
-      setDebugField("voice-restart-in", `${backoff.restartInMs}ms`);
-    }
-  }
+  setDebugField("voice-mode", voiceModeEnabled ? "On" : "Off");
+  setDebugField("voice-listening", formatDebugVoiceListeningSummary());
+  setDebugField("voice-error", formatDebugVoiceIssue());
 }
 
 function syncDebugNanoState() {
   if (!debugModeEnabled) {
     return;
   }
-  syncDebugSessionFields();
-  syncDebugConnectionFields();
+  syncDebugVersionFromChip();
   syncDebugVoiceFields();
 }
 
 function setDebugModeEnabled(enabled, { persist = true } = {}) {
   debugModeEnabled = Boolean(enabled);
+  if (debugModeEnabled) {
+    debugPanelVisible = loadDebugPanelVisible();
+  } else {
+    debugPanelVisible = false;
+  }
   if (persist) {
     saveDebugModeEnabled(debugModeEnabled);
   }
   syncDebugToggleUi();
   applyDebugPanelVisibility();
-  if (debugModeEnabled) {
+  if (debugModeEnabled && debugPanelVisible) {
     syncDebugNanoState();
     return;
   }
-  clearDebugPanel();
+  if (!debugModeEnabled) {
+    clearDebugPanel();
+  }
 }
 
 function initDebugControl() {
   debugModeEnabled = loadDebugModeEnabled();
+  debugPanelVisible = debugModeEnabled ? loadDebugPanelVisible() : false;
   syncDebugToggleUi();
   applyDebugPanelVisibility();
-  if (debugModeEnabled) {
+  if (debugModeEnabled && debugPanelVisible) {
     syncDebugNanoState();
   }
   if (debugModeToggle && debugModeToggle.dataset.bound !== "true") {
     debugModeToggle.dataset.bound = "true";
     debugModeToggle.addEventListener("change", () => {
       setDebugModeEnabled(debugModeToggle.checked);
+    });
+  }
+  if (debugToggleTop && debugToggleTop.dataset.bound !== "true") {
+    debugToggleTop.dataset.bound = "true";
+    debugToggleTop.addEventListener("click", () => {
+      toggleDebugPanelVisible();
+    });
+  }
+  const debugPanelHeader = nanoDebugPanel?.querySelector(".nano-debug-header");
+  if (debugPanelHeader && debugPanelHeader.dataset.bound !== "true") {
+    debugPanelHeader.dataset.bound = "true";
+    const closeDebugFromHeader = () => {
+      if (!debugPanelVisible) {
+        return;
+      }
+      toggleDebugPanelVisible();
+    };
+    debugPanelHeader.addEventListener("click", closeDebugFromHeader);
+    debugPanelHeader.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") {
+        return;
+      }
+      event.preventDefault();
+      closeDebugFromHeader();
     });
   }
 }
@@ -343,3 +463,4 @@ window.syncDebugActivityEventStream = syncDebugActivityEventStream;
 window.syncDebugVersionFromChip = syncDebugVersionFromChip;
 window.setDebugVoiceError = setDebugVoiceError;
 window.clearDebugVoiceError = clearDebugVoiceError;
+window.syncDebugTopToggleUi = syncDebugTopToggleUi;

@@ -39,6 +39,8 @@ let mobileEmptyRecognitionSessions = 0;
 let mobileRecognitionHadResults = false;
 let wakeWordRestartScheduledDelayMs = 0;
 let wakeWordRestartScheduledAt = 0;
+let pendingMobileRestartDelayMs = null;
+const wakeListeningSuspendReasons = new Set();
 
 const VOICE_UNSUPPORTED_MESSAGE =
   "Voice commands require Chrome or Safari. This browser does not support speech recognition yet.";
@@ -89,7 +91,54 @@ function usesAndroidVadListening() {
 }
 
 function shouldKeepRecognitionAliveDuringSubmit() {
-  return isMobileVoiceDevice();
+  return false;
+}
+
+function suspendWakeListening(reason) {
+  const key = String(reason || "").trim();
+  if (!key) {
+    return;
+  }
+  wakeListeningSuspendReasons.add(key);
+  if (key === "manual") {
+    recognitionPaused = true;
+  }
+  if (isWakeListeningSuspended()) {
+    clearWakeWordRestartTimer();
+    pendingMobileRestartDelayMs = null;
+    if (wakeWordRecognition) {
+      stopWakeWordRecognitionOnly();
+    }
+    stopVoiceVadMonitor();
+  }
+  syncWakeListening();
+}
+
+function resumeWakeListening(reason) {
+  const key = String(reason || "").trim();
+  if (!key) {
+    return;
+  }
+  wakeListeningSuspendReasons.delete(key);
+  if (key === "manual") {
+    recognitionPaused = false;
+  }
+  syncWakeListening();
+}
+
+function isWakeListeningSuspended() {
+  return wakeListeningSuspendReasons.size > 0;
+}
+
+function getWakeListeningSuspendReasons() {
+  return Array.from(wakeListeningSuspendReasons);
+}
+
+function clearWakeListeningSuspensions() {
+  wakeListeningSuspendReasons.clear();
+  recognitionPaused = false;
+  pendingMobileRestartDelayMs = null;
+  clearWakeWordRestartTimer();
 }
 
 function setVoiceInputStreamMuted(muted) {
@@ -241,18 +290,7 @@ function startVoiceVadMonitor() {
 }
 
 function ensureWakeWordListeningActive() {
-  if (!voiceModeEnabled || shouldPauseWakeWordListening()) {
-    return;
-  }
-  if (usesAndroidVadListening()) {
-    if (!wakeWordRecognition) {
-      startVoiceVadMonitor();
-    }
-    return;
-  }
-  if (!wakeWordRecognition) {
-    attemptResumeWakeWordListening();
-  }
+  syncWakeListening();
 }
 
 function resetWakeCommandWindow() {
@@ -263,7 +301,7 @@ function resetWakeCommandWindow() {
 }
 
 function shouldPauseWakeWordListening() {
-  if (!voiceModeEnabled || recognitionPaused) {
+  if (!voiceModeEnabled || isWakeListeningSuspended()) {
     return true;
   }
   if (typeof getActiveViewSession === "function" && getActiveViewSession() === "drive") {
@@ -279,8 +317,9 @@ function getRecognitionPauseReason() {
   if (!voiceModeEnabled) {
     return "";
   }
-  if (recognitionPaused) {
-    return "held";
+  const suspended = getWakeListeningSuspendReasons();
+  if (suspended.length) {
+    return suspended.join(", ");
   }
   if (typeof getActiveViewSession === "function" && getActiveViewSession() === "drive") {
     return "drive view";
@@ -314,22 +353,20 @@ function getDebugMobileRecognitionBackoff() {
   return {
     emptySessions: mobileEmptyRecognitionSessions,
     restartInMs,
+    suspendReasons: getWakeListeningSuspendReasons(),
   };
 }
 
 function primeVoiceRecognitionFromUserGesture() {
-  if (!voiceModeEnabled || shouldPauseWakeWordListening()) {
+  if (!voiceModeEnabled) {
     return false;
   }
-  recognitionPaused = false;
-  if (wakeWordRecognition) {
-    return true;
+  resumeWakeListening("manual");
+  if (shouldPauseWakeWordListening()) {
+    return Boolean(wakeWordRecognition);
   }
-  if (startWakeWordRecognition()) {
-    return true;
-  }
-  scheduleWakeWordRestart(300);
-  return false;
+  syncWakeListening();
+  return Boolean(wakeWordRecognition);
 }
 
 function getDebugRecognitionStatus() {
@@ -358,8 +395,7 @@ function clearWakeWordRestartTimer() {
   wakeWordRestartScheduledAt = 0;
 }
 
-function stopWakeWordRecognition() {
-  clearWakeWordRestartTimer();
+function stopWakeWordRecognitionOnly() {
   if (!wakeWordRecognition) {
     return;
   }
@@ -371,26 +407,64 @@ function stopWakeWordRecognition() {
   wakeWordRecognition = null;
 }
 
-function attemptResumeWakeWordListening() {
+function stopWakeWordRecognition() {
+  clearWakeWordRestartTimer();
+  stopWakeWordRecognitionOnly();
+}
+
+function syncWakeListening() {
   if (!voiceModeEnabled) {
+    clearWakeWordRestartTimer();
+    pendingMobileRestartDelayMs = null;
+    stopWakeWordRecognitionOnly();
+    stopVoiceVadMonitor();
+    if (typeof syncDebugNanoState === "function") {
+      syncDebugNanoState();
+    }
     return;
   }
   if (shouldPauseWakeWordListening()) {
-    if (!usesAndroidVadListening()) {
-      scheduleWakeWordRestart(500);
+    if (isWakeListeningSuspended() || !voiceModeEnabled) {
+      clearWakeWordRestartTimer();
+      pendingMobileRestartDelayMs = null;
     }
+    if (wakeWordRecognition) {
+      stopWakeWordRecognitionOnly();
+    }
+    stopVoiceVadMonitor();
+    if (typeof syncDebugNanoState === "function") {
+      syncDebugNanoState();
+    }
+    return;
+  }
+  if (wakeWordRecognition) {
     return;
   }
   if (usesAndroidVadListening()) {
     startVoiceVadMonitor();
     return;
   }
-  if (!startWakeWordRecognition()) {
-    scheduleWakeWordRestart(800);
+  if (startWakeWordRecognition()) {
+    return;
+  }
+  const fallbackDelay =
+    pendingMobileRestartDelayMs ??
+    (isMobileVoiceDevice() ? MOBILE_RECOGNITION_RESTART_MIN_MS : 300);
+  pendingMobileRestartDelayMs = null;
+  scheduleWakeWordRestart(fallbackDelay);
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
   }
 }
 
+function attemptResumeWakeWordListening() {
+  syncWakeListening();
+}
+
 function scheduleWakeWordRestart(delayMs = 300) {
+  if (shouldPauseWakeWordListening()) {
+    return;
+  }
   clearWakeWordRestartTimer();
   if (!voiceModeEnabled) {
     return;
@@ -413,7 +487,7 @@ function scheduleWakeWordRestart(delayMs = 300) {
     wakeWordRestartTimer = null;
     wakeWordRestartScheduledDelayMs = 0;
     wakeWordRestartScheduledAt = 0;
-    attemptResumeWakeWordListening();
+    syncWakeListening();
   }, delayMs);
 }
 
@@ -500,9 +574,6 @@ function startWakeWordRecognition() {
   recognition.onend = () => {
     wakeWordRecognition = null;
     setVoiceInputStreamMuted(false);
-    if (typeof syncDebugNanoState === "function") {
-      syncDebugNanoState();
-    }
     if (usesAndroidVadListening()) {
       resumeAndroidVadListeningAfterRecognition();
       return;
@@ -517,10 +588,11 @@ function startWakeWordRecognition() {
         12000,
         MOBILE_RECOGNITION_RESTART_MIN_MS * 1.45 ** mobileEmptyRecognitionSessions,
       );
-      scheduleWakeWordRestart(Math.round(backoffMs));
-      return;
+      pendingMobileRestartDelayMs = Math.round(backoffMs);
+    } else {
+      pendingMobileRestartDelayMs = 300;
     }
-    scheduleWakeWordRestart(300);
+    syncWakeListening();
   };
 
   const tryStartRecognition = (muteStreamForCapture) => {
@@ -547,15 +619,14 @@ function startWakeWordRecognition() {
   if (usesAndroidVadListening()) {
     resumeAndroidVadListeningAfterRecognition();
   } else {
-    scheduleWakeWordRestart(800);
+    pendingMobileRestartDelayMs = 800;
+    syncWakeListening();
   }
   return false;
 }
 
 function pauseWakeWordListening() {
-  recognitionPaused = true;
-  stopWakeWordRecognition();
-  stopVoiceVadMonitor();
+  suspendWakeListening("manual");
   clearDebugVoiceCapture();
 }
 
@@ -563,22 +634,13 @@ function restartWakeWordListening() {
   if (!voiceModeEnabled) {
     return;
   }
-  recognitionPaused = false;
-  clearWakeWordRestartTimer();
-  stopWakeWordRecognition();
-  if (usesAndroidVadListening()) {
-    startVoiceVadMonitor();
-    return;
-  }
-  scheduleWakeWordRestart(120);
+  resumeWakeListening("manual");
+  pendingMobileRestartDelayMs = 120;
+  syncWakeListening();
 }
 
 function resumeWakeWordListening() {
-  recognitionPaused = false;
-  if (!voiceModeEnabled) {
-    return;
-  }
-  restartWakeWordListening();
+  resumeWakeListening("manual");
 }
 
 function tryWakeWordOnInterim(transcript) {
@@ -628,3 +690,15 @@ function shouldCaptureInterimVoice(text) {
   }
   return WAKE_FRAGMENT_PATTERN.test(text);
 }
+
+function initWakeListeningLifecycle() {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      suspendWakeListening("hidden");
+      return;
+    }
+    resumeWakeListening("hidden");
+  });
+}
+
+initWakeListeningLifecycle();

@@ -103,6 +103,7 @@ def test_homepage_shows_standby_ui() -> None:
     active_stopwatches_index = response_text.index('id="active-stopwatches"')
     assert answer_index < user_speech_index < active_timers_index < active_stopwatches_index < essence_index
     assert 'id="commands-toggle"' in response_text
+    assert 'id="debug-toggle-top"' in response_text
     assert 'class="footer-cluster"' not in response_text
     assert 'id="input-actions"' in response_text
     assert 'class="input-action-btn"' not in response_text
@@ -202,6 +203,8 @@ def test_homepage_uses_remote_api_client() -> None:
     assert "ensureApiConnection" in activity_js
     assert "handleVoiceTranscript" in activity_js
     assert 'id="commands-toggle"' in html_text
+    assert "nano-debug-chrome" in html_text
+    assert "debug-toggle-chip" in html_text
     assert ".user-speech" in css_text
 
 
@@ -274,12 +277,28 @@ def test_browser_voice_sends_text_to_pi() -> None:
         1,
     )[0]
     assert 'submitMessage(message, "voice")' in flush_fn
+    assert 'suspendWakeListening("request")' in flush_fn
+    assert "syncWakeListening()" in flush_fn
+    assert "shouldKeepRecognitionAliveDuringSubmit" in voice_js
+    keep_alive_fn = voice_js.split("function shouldKeepRecognitionAliveDuringSubmit", 1)[1].split(
+        "function suspendWakeListening",
+        1,
+    )[0]
+    assert "return false" in keep_alive_fn
+    assert "function syncWakeListening" in voice_js
+    assert "function suspendWakeListening" in voice_js
+    assert "function resumeWakeListening" in voice_js
+    attempt_resume_fn = voice_js.split("function attemptResumeWakeWordListening", 1)[1].split(
+        "function scheduleWakeWordRestart",
+        1,
+    )[0]
+    assert "syncWakeListening()" in attempt_resume_fn
+    assert "scheduleWakeWordRestart" not in attempt_resume_fn
     ensure_listen_fn = voice_js.split("function ensureDirectAnswerListening", 1)[1].split(
         "async function enterPresenceListenMode",
         1,
     )[0]
     assert "clearPendingVoiceBuffer" in ensure_listen_fn
-    assert "shouldKeepRecognitionAliveDuringSubmit" in voice_js
     assert "attemptResumeWakeWordListening" in voice_js
     assert "restartWakeWordListening" in voice_js
     assert "clearDebugVoiceCapture" in debug_js
@@ -298,6 +317,9 @@ def test_browser_voice_sends_text_to_pi() -> None:
     )[0]
     assert "releaseAndroidMicForRecognition" in start_wake_fn
     assert "resumeAndroidVadListeningAfterRecognition" in start_wake_fn
+    assert "syncWakeListening()" in start_wake_fn.split("recognition.onend", 1)[1]
+    onend_fn = start_wake_fn.split("recognition.onend", 1)[1].split("const tryStartRecognition", 1)[0]
+    assert "scheduleWakeWordRestart" not in onend_fn
     start_idx = start_wake_fn.index("const tryStartRecognition")
     assert start_wake_fn.index("releaseAndroidMicForRecognition") < start_idx
     resume_vad_fn = voice_js.split("function resumeAndroidVadListeningAfterRecognition", 1)[1].split(
@@ -327,8 +349,14 @@ def test_browser_voice_sends_text_to_pi() -> None:
         "async function connectBrowserMicrophoneIfEnabled",
         1,
     )[0]
-    assert "startWakeWordRecognition" in connect_mic_fn
+    assert "syncWakeListening()" in connect_mic_fn
     playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
+    play_voice_fn = playback_js.split("async function playVoiceNow", 1)[1].split(
+        "function clearVoiceSource",
+        1,
+    )[0]
+    assert 'suspendWakeListening("speaking")' in play_voice_fn
+    assert "restartWakeWordListening()" not in play_voice_fn
     gesture_fn = playback_js.split("function maybeStartListeningAfterGesture", 1)[1].split(
         "let voiceAudioContext",
         1,
@@ -1343,6 +1371,7 @@ def test_debug_panel_integration() -> None:
     dom_js = (STATIC_DIR / "home-dom.js").read_text(encoding="utf-8")
     state_js = (STATIC_DIR / "home-state.js").read_text(encoding="utf-8")
     bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
+    view_session_js = (STATIC_DIR / "home-view-session.js").read_text(encoding="utf-8")
     css_text = _load_home_css()
 
     assert "home-debug.js" in modules
@@ -1354,6 +1383,10 @@ def test_debug_panel_integration() -> None:
     assert "DEBUG_MODE_STORAGE_KEY" in state_js
     assert "debugModeEnabled" in state_js
     assert "initDebugControl" in debug_js
+    assert "toggleDebugPanelVisible" in debug_js
+    assert "syncDebugTopToggleUi" in view_session_js
+    assert "nanoDebugChrome" in dom_js
+    assert "debugToggleTop" in dom_js
     assert "syncDebugNanoState" in debug_js
     assert "data-debug-field" in html_text
     assert 'id="debug-mode-toggle"' in html_text
@@ -1368,22 +1401,32 @@ def test_debug_panel_integration() -> None:
     assert "syncDebugSessionFields" in debug_js
     assert "syncDebugConnectionFields" in debug_js
     assert "syncDebugVoiceFields" in debug_js
-    assert 'data-debug-field="listening-intent"' in html_text
-    assert 'data-debug-field="connection-health"' in html_text
-    assert 'data-debug-field="recognition"' in html_text
+    assert "formatDebugVoiceListeningSummary" in debug_js
+    listening_summary_fn = debug_js.split("function formatDebugVoiceListeningSummary", 1)[1].split(
+        "function formatDebugReconnectMode",
+        1,
+    )[0]
+    assert "Turn voice mode on" not in listening_summary_fn
+    assert "Tap anywhere" not in listening_summary_fn
+    assert "say " not in listening_summary_fn.lower()
+    assert 'data-debug-field="voice-listening"' in html_text
+    assert 'data-debug-field="voice-mode"' in html_text
+    assert 'data-debug-field="voice-live"' in html_text
+    assert 'data-debug-field="voice-submitted"' in html_text
     assert 'data-debug-field="voice-error"' in html_text
-    assert 'data-debug-field="voice-empty-sessions"' in html_text
-    assert 'data-debug-field="voice-restart-in"' in html_text
-    assert "getDebugMobileRecognitionBackoff" in debug_js
-    assert 'data-debug-field="events-sse"' in html_text
+    assert "<dt>Error</dt>" in html_text
+    assert 'data-debug-field="listening-intent"' not in html_text
+    assert 'data-debug-field="recognition"' not in html_text
+    assert 'class="nano-debug-title">Debug</' in html_text
     assert 'data-debug-field="core-version"' in html_text
+    assert "nano-debug-header__version" in html_text
+    assert "nano-debug-body--voice" in html_text
     assert "nano-debug-section--voice" in html_text
     assert "nano-debug-fields--transcripts" in css_text
-    assert "nano-debug-header__version" in html_text
     assert "debug-mode-active" in debug_js
-    assert "view-modal-open.debug-mode-active .nano-debug-panel" in css_text
-    modal_debug_rule = css_text.split("view-modal-open.debug-mode-active .nano-debug-panel", 1)[1]
-    assert "display: none !important" in modal_debug_rule.split(".nano-debug-header", 1)[0]
+    assert "nano-debug-chrome" in html_text
+    assert html_text.index('id="nano-debug-chrome"') < html_text.index('id="nano-debug-panel"')
+    assert "body.debug-mode-active .nano-debug-chrome .debug-toggle-chip" in css_text
     voice_wake_js = (STATIC_DIR / "home-voice-wake.js").read_text(encoding="utf-8")
     assert "getDebugRecognitionStatus" in voice_wake_js
     assert "setDebugVoiceError" in voice_wake_js
