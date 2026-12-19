@@ -186,8 +186,23 @@ function shouldPauseRecognitionForWakeAck() {
   return typeof isMobileVoiceDevice === "function" && isMobileVoiceDevice();
 }
 
+const WAKE_ACK_STATIC_URL = "static/audio/wake-ack.webm";
+const LOCAL_WAKE_ACK_PHRASES = [
+  "Yeah?",
+  "I'm here.",
+  "What do you need?",
+  "I'm listening.",
+  "Go ahead.",
+  "Ready when you are.",
+  "What's on your mind?",
+  "You have the floor.",
+];
+const WAKE_ACK_SPEECH_LANG = "en-US";
+
 let cachedWakeAckAudioUrl = null;
 let wakeAckPrefetchInFlight = null;
+let lastWakeAckAudioAt = 0;
+const WAKE_ACK_AUDIO_DEBOUNCE_MS = 2000;
 
 function revokeCachedWakeAckAudio() {
   if (!cachedWakeAckAudioUrl) {
@@ -197,6 +212,23 @@ function revokeCachedWakeAckAudio() {
   cachedWakeAckAudioUrl = null;
 }
 
+function chooseLocalWakeAckPhrase() {
+  if (!LOCAL_WAKE_ACK_PHRASES.length) {
+    return "I'm here.";
+  }
+  const index = Math.floor(Math.random() * LOCAL_WAKE_ACK_PHRASES.length);
+  return LOCAL_WAKE_ACK_PHRASES[index] || LOCAL_WAKE_ACK_PHRASES[0];
+}
+
+function clearWakeAckInFlightSoon(delayMs = 1200) {
+  window.setTimeout(() => {
+    wakeAckInFlight = false;
+    if (typeof syncWakeListening === "function") {
+      syncWakeListening();
+    }
+  }, delayMs);
+}
+
 function playCachedWakeEarcon() {
   if (!cachedWakeAckAudioUrl) {
     return false;
@@ -204,15 +236,96 @@ function playCachedWakeEarcon() {
   try {
     const earcon = new Audio(cachedWakeAckAudioUrl);
     earcon.volume = typeof loadVoiceVolume === "function" ? loadVoiceVolume() : DEFAULT_VOICE_VOLUME;
-    void earcon.play().catch(() => undefined);
+    wakeAckInFlight = true;
+    earcon.addEventListener(
+      "ended",
+      () => {
+        wakeAckInFlight = false;
+        if (typeof syncWakeListening === "function") {
+          syncWakeListening();
+        }
+      },
+      { once: true },
+    );
+    earcon.addEventListener(
+      "error",
+      () => {
+        wakeAckInFlight = false;
+      },
+      { once: true },
+    );
+    void earcon.play().catch(() => {
+      wakeAckInFlight = false;
+    });
     return true;
   } catch (_error) {
+    wakeAckInFlight = false;
     return false;
   }
 }
 
+function playLocalWakeAckSpeech() {
+  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== "function") {
+    return false;
+  }
+  try {
+    const phrase = chooseLocalWakeAckPhrase();
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(phrase);
+    utterance.lang = WAKE_ACK_SPEECH_LANG;
+    utterance.volume =
+      typeof loadVoiceVolume === "function" ? loadVoiceVolume() : DEFAULT_VOICE_VOLUME;
+    wakeAckInFlight = true;
+    utterance.onend = () => {
+      wakeAckInFlight = false;
+      if (typeof syncWakeListening === "function") {
+        syncWakeListening();
+      }
+    };
+    utterance.onerror = () => {
+      wakeAckInFlight = false;
+    };
+    window.speechSynthesis.speak(utterance);
+    return true;
+  } catch (_error) {
+    wakeAckInFlight = false;
+    return false;
+  }
+}
+
+function playImmediateWakeAckAudio() {
+  if (playCachedWakeEarcon()) {
+    return true;
+  }
+  if (playLocalWakeAckSpeech()) {
+    return true;
+  }
+  wakeAckInFlight = true;
+  clearWakeAckInFlightSoon(400);
+  return false;
+}
+
+async function warmLocalWakeAckSpeechVoices() {
+  if (!window.speechSynthesis) {
+    return;
+  }
+  await new Promise((resolve) => {
+    const voices = window.speechSynthesis.getVoices();
+    if (voices.length) {
+      resolve();
+      return;
+    }
+    const onVoices = () => {
+      window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
+      resolve();
+    };
+    window.speechSynthesis.addEventListener("voiceschanged", onVoices);
+    window.setTimeout(resolve, 400);
+  });
+}
+
 async function prefetchWakeAckAudio() {
-  if (!voiceModeEnabled || typeof nanoFetch !== "function") {
+  if (!voiceModeEnabled) {
     return;
   }
   if (cachedWakeAckAudioUrl) {
@@ -224,28 +337,19 @@ async function prefetchWakeAckAudio() {
   }
   wakeAckPrefetchInFlight = (async () => {
     try {
-      const wakeResponse = await nanoFetch("/api/chat/wake");
-      if (!wakeResponse.ok) {
+      await warmLocalWakeAckSpeechVoices();
+      const response = await fetch(WAKE_ACK_STATIC_URL, { cache: "force-cache" });
+      if (!response.ok) {
         return;
       }
-      const wakeData = await wakeResponse.json();
-      const text = String(wakeData.content || "").trim();
-      if (!text) {
+      const blob = await response.blob();
+      if (!blob.size) {
         return;
       }
-      const voiceResponse = await nanoFetch("/api/voice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      if (!voiceResponse.ok) {
-        return;
-      }
-      const blob = await voiceResponse.blob();
       revokeCachedWakeAckAudio();
       cachedWakeAckAudioUrl = URL.createObjectURL(blob);
     } catch (_error) {
-      /* optional */
+      /* optional bundled clip */
     } finally {
       wakeAckPrefetchInFlight = null;
     }
@@ -257,12 +361,22 @@ async function playWakeAcknowledgment() {
   if (!voiceModeEnabled) {
     return;
   }
-  if (typeof playVoice !== "function" || typeof nanoFetch !== "function") {
+  const now = Date.now();
+  if (now - lastWakeAckAudioAt < WAKE_ACK_AUDIO_DEBOUNCE_MS) {
+    if (wakeCommandArmed) {
+      wakeCommandArmedAt = now;
+    }
+    if (typeof schedulePendingVoiceSubmit === "function") {
+      schedulePendingVoiceSubmit();
+    }
+    if (typeof syncWakeListening === "function") {
+      syncWakeListening();
+    }
     return;
   }
-  if (!playCachedWakeEarcon()) {
-    void prefetchWakeAckAudio().then(() => playCachedWakeEarcon());
-  }
+  lastWakeAckAudioAt = now;
+  playImmediateWakeAckAudio();
+  void prefetchWakeAckAudio();
   if (wakeCommandArmed) {
     wakeCommandArmedAt = Date.now();
   }
@@ -271,49 +385,6 @@ async function playWakeAcknowledgment() {
   }
   if (typeof syncWakeListening === "function") {
     syncWakeListening();
-  }
-  void playWakeAcknowledgmentFromPi();
-}
-
-async function playWakeAcknowledgmentFromPi() {
-  if (wakeAckInFlight) {
-    return;
-  }
-  const pauseRecognitionForAck = shouldPauseRecognitionForWakeAck();
-  if (pauseRecognitionForAck && typeof suspendWakeListening === "function") {
-    suspendWakeListening("wake-ack");
-  }
-  wakeAckInFlight = true;
-  try {
-    const response = await nanoFetch("/api/chat/wake");
-    if (!response.ok) {
-      return;
-    }
-    const data = await response.json();
-    const text = String(data.content || "").trim();
-    if (!text) {
-      return;
-    }
-    void playVoice(text, {
-      skipAnswerUpdate: true,
-      forcePlayback: voiceModeEnabled,
-      suspendWakeListening: pauseRecognitionForAck,
-    });
-  } catch (_error) {
-    // Wake ack is optional when the Pi is unreachable.
-  } finally {
-    wakeAckInFlight = false;
-    if (pauseRecognitionForAck && typeof resumeWakeListening === "function") {
-      resumeWakeListening("wake-ack");
-    }
-    if (wakeCommandArmed) {
-      wakeCommandArmedAt = Date.now();
-    }
-    if (pauseRecognitionForAck && typeof resumeAndroidMicAfterWakeAck === "function") {
-      void resumeAndroidMicAfterWakeAck();
-    } else if (typeof syncWakeListening === "function") {
-      syncWakeListening();
-    }
   }
 }
 

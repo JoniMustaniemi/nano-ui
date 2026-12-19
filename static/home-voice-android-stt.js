@@ -311,6 +311,20 @@ function androidWakeTextFromPiTranscript(raw) {
   if (!trimmed) {
     return "";
   }
+  const normalizeWakeLine = (text) => {
+    if (typeof normalizeWakeTranscriptText === "function") {
+      return normalizeWakeTranscriptText(text) || String(text || "").trim();
+    }
+    return String(text || "").trim();
+  };
+  const fromTrimmed = normalizeWakeLine(trimmed);
+  if (
+    !wakeCommandArmed &&
+    typeof transcriptLooksLikeWakePhrase === "function" &&
+    transcriptLooksLikeWakePhrase(fromTrimmed)
+  ) {
+    return fromTrimmed;
+  }
   let merged = trimmed;
   let prior = "";
   if (typeof combinedRecentVoiceText === "function") {
@@ -328,19 +342,15 @@ function androidWakeTextFromPiTranscript(raw) {
   ) {
     merged = "hey no";
   }
-  let pipeline = merged;
-  if (typeof normalizeWakeOnlyUtterance === "function" && !wakeCommandArmed) {
-    pipeline = normalizeWakeOnlyUtterance(pipeline, { armed: false });
+  const fromMerged = normalizeWakeLine(merged);
+  if (
+    !wakeCommandArmed &&
+    typeof transcriptLooksLikeWakePhrase === "function" &&
+    transcriptLooksLikeWakePhrase(fromMerged)
+  ) {
+    return fromMerged;
   }
-  if (typeof normalizeWakeTranscriptText === "function") {
-    return (
-      normalizeWakeTranscriptText(pipeline) ||
-      normalizeWakeTranscriptText(merged) ||
-      normalizeWakeTranscriptText(trimmed) ||
-      trimmed
-    );
-  }
-  return merged;
+  return fromMerged || fromTrimmed || trimmed;
 }
 
 async function deliverAndroidTranscript(transcript) {
