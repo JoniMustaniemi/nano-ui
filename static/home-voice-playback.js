@@ -162,12 +162,23 @@ function stopVoiceLevelMonitor() {
   pushVoiceLevelToEssence(0);
 }
 
+function shouldPauseRecognitionForWakeAck() {
+  return (
+    (typeof isMobileVoiceDevice === "function" && isMobileVoiceDevice()) ||
+    (typeof isAndroidVoiceDevice === "function" && isAndroidVoiceDevice())
+  );
+}
+
 async function playWakeAcknowledgment() {
   if (!voiceModeEnabled || wakeAckInFlight) {
     return;
   }
   if (typeof playVoice !== "function" || typeof nanoFetch !== "function") {
     return;
+  }
+  const pauseRecognitionForAck = shouldPauseRecognitionForWakeAck();
+  if (pauseRecognitionForAck && typeof suspendWakeListening === "function") {
+    suspendWakeListening("wake-ack");
   }
   wakeAckInFlight = true;
   try {
@@ -183,12 +194,15 @@ async function playWakeAcknowledgment() {
     await playVoice(text, {
       skipAnswerUpdate: true,
       forcePlayback: voiceModeEnabled,
-      suspendWakeListening: false,
+      suspendWakeListening: pauseRecognitionForAck,
     });
   } catch (_error) {
     // Wake ack is optional when the Pi is unreachable.
   } finally {
     wakeAckInFlight = false;
+    if (pauseRecognitionForAck && typeof resumeWakeListening === "function") {
+      resumeWakeListening("wake-ack");
+    }
     if (wakeCommandArmed) {
       wakeCommandArmedAt = Date.now();
     }

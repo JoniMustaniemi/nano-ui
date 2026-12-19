@@ -343,12 +343,12 @@ def test_browser_voice_sends_text_to_pi() -> None:
         "isCoarsePointerDevice",
         1,
     )[0]
-    assert "return false" in android_acquire_fn
+    assert "usesAndroidVadListening" in android_acquire_fn
     uses_vad_fn = voice_js.split("function usesAndroidVadListening", 1)[1].split(
         "function shouldKeepRecognitionAliveDuringSubmit",
         1,
     )[0]
-    assert "return false" in uses_vad_fn
+    assert "isAndroidVoiceDevice" in uses_vad_fn
     connect_mic_fn = voice_js.split("async function connectBrowserMicrophone", 1)[1].split(
         "async function connectBrowserMicrophoneIfEnabled",
         1,
@@ -1308,6 +1308,8 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "LIGHT_CHAT_WALMART_WARMER" in room_light_js
     assert "LIGHT_CHAT_WARNER" in room_light_js
     assert "LIGHT_CHAT_WATERMEL" in room_light_js
+    assert "LIGHT_CHAT_FARMER" in room_light_js
+    assert "LIGHT_CHAT_BALTIMORE" in room_light_js
     assert "light_id:" in room_light_js.split("function buildRoomLightCommandArguments", 1)[1].split(
         "function usesRoomLightCommandEnvelope", 1
     )[0]
@@ -1422,7 +1424,12 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
     assert "playWakeAcknowledgment" in playback_js
     assert "/api/chat/wake" in playback_js
-    assert "suspendWakeListening: false" in playback_js
+    assert "shouldPauseRecognitionForWakeAck" in playback_js
+    wake_ack_fn = playback_js.split("async function playWakeAcknowledgment", 1)[1].split(
+        "async function playVoice",
+        1,
+    )[0]
+    assert 'suspendWakeListening("wake-ack")' in wake_ack_fn
     assert "playWakeAcknowledgment" in pending_js
     intent_js = (STATIC_DIR / "home-ui-intent.js").read_text(encoding="utf-8")
     assert "isWakeCommandListenActive" in intent_js
