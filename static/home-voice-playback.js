@@ -81,11 +81,7 @@ function maybeStartListeningAfterGesture() {
   if (wakeWordRecognition || shouldPauseWakeWordListening()) {
     return;
   }
-  if (typeof isMobileVoiceDevice === "function" && isMobileVoiceDevice()) {
-    if (!startWakeWordRecognition()) {
-      scheduleWakeWordRestart(400);
-    }
-  }
+  syncWakeListening();
 }
 
 let voiceAudioContext = null;
@@ -183,10 +179,7 @@ async function playVoiceNow(text, options = {}) {
   if ((!voiceAvailable && !forcePlayback) || !text.trim()) {
     return;
   }
-  const keepRecognitionDuringFetch = isMobileVoiceDevice();
-  if (!keepRecognitionDuringFetch) {
-    pauseWakeWordListening();
-  }
+  suspendWakeListening("speaking");
   clearVoiceSource();
   speakingActive = true;
   updateEssenceState();
@@ -207,7 +200,6 @@ async function playVoiceNow(text, options = {}) {
     voiceAudio.src = currentVoiceUrl;
     applyVoiceVolume();
     await resumeVoiceAudioContext();
-    pauseWakeWordListening();
     await voiceAudio.play();
     startVoiceLevelMonitor();
     await waitForVoicePlayback();
@@ -219,7 +211,8 @@ async function playVoiceNow(text, options = {}) {
     updateEssenceState();
     clearVoiceSource();
     resumeAnswerClearAfterSpeech();
-    restartWakeWordListening();
+    resumeWakeListening("speaking");
+    syncWakeListening();
   }
 }
 

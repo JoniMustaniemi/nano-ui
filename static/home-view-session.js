@@ -320,6 +320,9 @@ function setViewModalExpanded(expanded) {
     );
     commandsToggle.classList.toggle("active", expanded && viewSessionActive);
   }
+  if (typeof syncDebugTopToggleUi === "function") {
+    syncDebugTopToggleUi();
+  }
 }
 
 function prepareViewSwitch(fromView) {

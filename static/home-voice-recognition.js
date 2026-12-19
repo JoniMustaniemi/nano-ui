@@ -21,7 +21,10 @@ function handleVoiceInterim(transcript) {
 }
 
 function releaseMicrophone() {
-  pauseWakeWordListening();
+  clearWakeListeningSuspensions();
+  stopWakeWordRecognitionOnly();
+  stopVoiceVadMonitor();
+  clearDebugVoiceCapture();
   stopVoiceInputStream();
   clearPendingVoiceSubmit();
   clearPendingVoiceBuffer();
@@ -44,7 +47,7 @@ async function connectBrowserMicrophone() {
     );
     return false;
   }
-  recognitionPaused = false;
+  resumeWakeListening("manual");
   setVoiceSupportNotice("");
   const streamReady = await ensureVoiceInputStream();
   if (!streamReady) {
@@ -53,10 +56,7 @@ async function connectBrowserMicrophone() {
   if (wakeWordRecognition) {
     return true;
   }
-  if (startWakeWordRecognition()) {
-    return true;
-  }
-  scheduleWakeWordRestart(500);
+  syncWakeListening();
   return true;
 }
 

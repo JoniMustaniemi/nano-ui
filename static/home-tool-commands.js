@@ -102,6 +102,9 @@ function updateInputLock() {
   messageBox.disabled = locked;
   sendButton.disabled = locked;
   commandsToggle.disabled = locked;
+  if (typeof debugToggleTop !== "undefined" && debugToggleTop) {
+    debugToggleTop.disabled = locked;
+  }
   if (voiceModeToggle) {
     const voiceSupported =
       typeof isVoiceRecognitionSupported === "function"

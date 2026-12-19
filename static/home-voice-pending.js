@@ -169,19 +169,12 @@ async function flushPendingVoiceSubmit() {
   if (typeof submitMessage !== "function") {
     return;
   }
-  if (shouldKeepRecognitionAliveDuringSubmit()) {
-    try {
-      await submitMessage(message, "voice");
-    } finally {
-      ensureWakeWordListeningActive();
-    }
-    return;
-  }
-  pauseWakeWordListening();
+  suspendWakeListening("request");
   try {
     await submitMessage(message, "voice");
   } finally {
-    resumeWakeWordListening();
+    resumeWakeListening("request");
+    syncWakeListening();
   }
 }
 
