@@ -190,6 +190,14 @@ function syncDebugVoiceBuffer(_buffer) {
   return;
 }
 
+function updateDebugVoiceSttRaw(raw) {
+  if (!debugModeEnabled) {
+    return;
+  }
+  const text = String(raw || "").trim();
+  setDebugField("voice-stt-raw", text || DEBUG_EMPTY);
+}
+
 function updateDebugVoiceRecognition({ interim = "", finalChunk = "" } = {}) {
   if (!debugModeEnabled) {
     return;

@@ -38,6 +38,7 @@ export default [
         console: "readonly",
         process: "readonly",
         URL: "readonly",
+        URLSearchParams: "readonly",
         fetch: "readonly",
         AudioWorkletNode: "readonly",
         globalThis: "readonly",

@@ -284,6 +284,9 @@ const WAKE_NAME_ALIAS_PATTERNS = [
   "no\\s+no",
   "na\\s+nah",
   "nay\\s+no",
+  "know\\s+no",
+  "no\\s+know",
+  "nuh\\s+no",
 ];
 const WAKE_GREETING_PATTERN = WAKE_GREETINGS.join("|");
 const WAKE_NAME_PATTERN = WAKE_NAME_ALIAS_PATTERNS.join("|");
@@ -298,15 +301,87 @@ const WAKE_FRAGMENT_PATTERN = new RegExp(
   "i",
 );
 
-function normalizeWakeTranscriptText(text) {
+const WAKE_PHONETIC_EXACT_MAP = {
+  "i dunno": "hey nano",
+  "i don't know": "hey nano",
+  "i dont know": "hey nano",
+  "i know": "hey nano",
+  "you know": "hey nano",
+  "no no": "hey nano",
+  "no know": "hey nano",
+  "know know": "hey nano",
+  "know no": "hey nano",
+  "na no": "hey nano",
+  "nah no": "hey nano",
+  "nay no": "hey nano",
+  nono: "hey nano",
+  "a nano": "hey nano",
+  "eh nano": "hey nano",
+  "hay nano": "hey nano",
+  anno: "hey nano",
+  "eight nano": "hey nano",
+  "ate nano": "hey nano",
+  "a nana": "hey nano",
+  "hey nino": "hey nano",
+  "hey neno": "hey nano",
+  "hey nono": "hey nano",
+  "hey no no": "hey nano",
+  "hey nana": "hey nano",
+  "hate nano": "hey nano",
+};
+
+function looksLikeWakeCommandHint(text) {
+  return /\b(light|lamp|room|turn|timer|brightness|warmth|dim|brighter|cooler|percent|stopwatch|weather|on|off)\b/i.test(
+    text,
+  );
+}
+
+function normalizeWakeOnlyUtterance(text, { armed = false } = {}) {
+  if (armed) {
+    return String(text || "").trim();
+  }
   let normalized = String(text || "").trim().toLowerCase();
   if (!normalized) {
     return "";
   }
   normalized = normalized.replace(/[,.!?;:]+/g, " ").replace(/\s+/g, " ").trim();
+  const words = normalized.split(/\s+/);
+  if (words.length > 5 || looksLikeWakeCommandHint(normalized)) {
+    return normalized;
+  }
+  if (Object.prototype.hasOwnProperty.call(WAKE_PHONETIC_EXACT_MAP, normalized)) {
+    return WAKE_PHONETIC_EXACT_MAP[normalized];
+  }
+  if (/^hey\s+no\s+no$/i.test(normalized)) {
+    return "hey nano";
+  }
+  if (/^(?:hey|hay|hi|he|eh|a|ate|eight)\s+nano$/i.test(normalized)) {
+    return "hey nano";
+  }
+  return normalized;
+}
+
+function normalizeWakeTranscriptText(text) {
+  let normalized = normalizeWakeOnlyUtterance(text, { armed: Boolean(wakeCommandArmed) });
+  if (!normalized) {
+    return "";
+  }
+  normalized = normalized.replace(/[,.!?;:]+/g, " ").replace(/\s+/g, " ").trim();
   normalized = normalized.replace(/\b(?:he|the)\s+(?:no|nano|nana|nanno|nanna)\b/g, "hey nano");
-  normalized = normalized.replace(/\b(?:hey|hay|hi|he)\s+no\b/g, "hey nano");
+  normalized = normalized.replace(/\b(?:hey|hay|hi|he|eh)\s+no\b/g, "hey nano");
+  normalized = normalized.replace(/\b(?:hey|hay|hi)\s+no\s+no\b/g, "hey nano");
   normalized = normalized.replace(/\b(hey|hay|hi)\s*(nano|nanno|nana|nanna)\b/g, "hey nano");
   normalized = normalized.replace(/\b(hey|hay|hi)(nano|nanno|nana|nanna)\b/g, "hey $2");
   return normalized.replace(/\s+/g, " ").trim();
+}
+
+function transcriptLooksLikeWakePhrase(text) {
+  const normalized = normalizeWakeTranscriptText(text);
+  if (!normalized) {
+    return false;
+  }
+  if (matchWakeWordPrefix(normalized)) {
+    return true;
+  }
+  return WAKE_NAME_ONLY_PATTERN.test(normalized);
 }

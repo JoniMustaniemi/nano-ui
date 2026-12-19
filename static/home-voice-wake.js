@@ -18,6 +18,7 @@ const WAKE_COMMAND_GRACE_MS = 800;
 const WAKE_COMMAND_GRACE_KWS_MS = 200;
 const PENDING_VOICE_DEBOUNCE_MS = 900;
 const PENDING_VOICE_DEBOUNCE_ARMED_MS = 250;
+const VOICE_ANDROID_WEB_SPEECH_WAKE = false;
 const MOBILE_RECOGNITION_RESTART_MIN_MS = 2500;
 const VAD_SPEECH_THRESHOLD = 0.045;
 const VAD_SPEECH_HOLD_MS = 280;
@@ -60,12 +61,19 @@ function getSpeechRecognitionConstructor() {
   return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 }
 
+function shouldUseAndroidWebSpeechWake() {
+  if (!VOICE_ANDROID_WEB_SPEECH_WAKE || !usesAndroidPiStt() || !window.isSecureContext) {
+    return false;
+  }
+  return Boolean(getSpeechRecognitionConstructor());
+}
+
 function isVoiceRecognitionSupported() {
   if (!window.isSecureContext) {
     return false;
   }
   if (usesAndroidPiStt()) {
-    return isAndroidMediaCaptureAvailable();
+    return isAndroidMediaCaptureAvailable() || shouldUseAndroidWebSpeechWake();
   }
   return Boolean(getSpeechRecognitionConstructor());
 }
@@ -542,6 +550,9 @@ function scheduleWakeWordRestart(delayMs = 300) {
 function beginRecognitionSession(options = {}) {
   const source = String(options.source || "desktop").trim() || "desktop";
   if (usesAndroidPiStt()) {
+    if (shouldUseAndroidWebSpeechWake() && source === "android-wake") {
+      return createAndStartRecognitionSession(source);
+    }
     startAndroidListeningFromSource({ source });
     return false;
   }
@@ -715,7 +726,16 @@ function resumeWakeWordListening() {
 }
 
 function tryWakeWordOnInterim(transcript) {
-  const text = (transcript || "").trim();
+  let text = (transcript || "").trim();
+  if (
+    typeof normalizeWakeOnlyUtterance === "function" &&
+    !wakeCommandArmed
+  ) {
+    text = normalizeWakeOnlyUtterance(text, { armed: false });
+  }
+  if (typeof normalizeWakeTranscriptText === "function") {
+    text = normalizeWakeTranscriptText(text) || text;
+  }
   if (!text || acceptsVoiceWithoutWakeWord() || requestInFlight || speakingActive) {
     return false;
   }
@@ -738,7 +758,9 @@ function tryWakeWordOnInterim(transcript) {
       continue;
     }
     if (!wakeCommandArmed) {
-      armWakeCommandWindow({ source: "stt" });
+      armWakeCommandWindow({
+        source: shouldUseAndroidWebSpeechWake() && wakeWordRecognition ? "web" : "stt",
+      });
       const match = matchWakeWordPrefix(candidate);
       const afterWake = match ? textAfterWakeWord(candidate, match) : "";
       const wakeOnly =

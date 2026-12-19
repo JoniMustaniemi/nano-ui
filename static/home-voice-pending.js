@@ -227,6 +227,14 @@ function armWakeCommandWindow(options = {}) {
   clearPendingVoiceBuffer();
   const source = String(options.source || lastWakeSource || "stt").trim();
   lastWakeSource = source;
+  if (
+    typeof shouldUseAndroidWebSpeechWake === "function" &&
+    shouldUseAndroidWebSpeechWake() &&
+    typeof stopWakeWordRecognitionOnly === "function" &&
+    wakeWordRecognition
+  ) {
+    stopWakeWordRecognitionOnly();
+  }
   wakeCommandArmed = true;
   wakeCommandArmedAt = Date.now();
   wakeCommandArmedUntil = wakeCommandArmedAt + WAKE_COMMAND_WINDOW_MS;

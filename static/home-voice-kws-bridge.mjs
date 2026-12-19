@@ -10,43 +10,72 @@ let kwsSource = null;
 let kwsNode = null;
 let kwsSink = null;
 
+function isAndroidKwsDevJarvisEnabled() {
+  try {
+    if (globalThis.localStorage?.getItem("nano.androidKwsDevJarvis") === "1") {
+      return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    const params = new URLSearchParams(globalThis.location?.search || "");
+    return params.get("debugWake") === "jarvis";
+  } catch {
+    return false;
+  }
+}
+
+export async function probeHeyNanoWakeModel() {
+  const nanoUrl = `${MODELS_URL}hey_nano_v0.1.onnx`;
+  try {
+    const response = await fetch(nanoUrl, { method: "HEAD" });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function resolveWakeModels() {
   const nanoUrl = `${MODELS_URL}hey_nano_v0.1.onnx`;
   try {
     const response = await fetch(nanoUrl, { method: "HEAD" });
     if (response.ok) {
-      return ["hey_nano"];
+      return { models: ["hey_nano"], primary: true };
     }
   } catch {
-    /* fallback below */
+    /* no nano model */
+  }
+  if (!isAndroidKwsDevJarvisEnabled()) {
+    return { models: [], primary: false };
   }
   const jarvisUrl = `${MODELS_URL}hey_jarvis_v0.1.onnx`;
   try {
     const response = await fetch(jarvisUrl, { method: "HEAD" });
     if (response.ok) {
-      return ["hey_jarvis"];
+      return { models: ["hey_jarvis"], primary: false };
     }
   } catch {
-    return [];
+    return { models: [], primary: false };
   }
-  return [];
+  return { models: [], primary: false };
 }
 
 export async function startKwsOnStream(mediaStream, { threshold = 0.55, onDetection }) {
   if (!mediaStream || owwInstance) {
-    return false;
+    return { started: false, primary: false };
   }
   configureOrt({
     wasmPaths: VENDOR_URL,
     numThreads: 1,
   });
-  const wakewordModels = await resolveWakeModels();
-  if (!wakewordModels.length) {
-    return false;
+  const resolved = await resolveWakeModels();
+  if (!resolved.models.length) {
+    return { started: false, primary: false };
   }
   owwInstance = await OpenWakeWord.create({
     baseUrl: MODELS_URL,
-    wakewordModels,
+    wakewordModels: resolved.models,
     threshold,
     onDetection,
   });
@@ -71,7 +100,7 @@ export async function startKwsOnStream(mediaStream, { threshold = 0.55, onDetect
   kwsSink.gain.value = 0;
   kwsNode.connect(kwsSink);
   kwsSink.connect(kwsAudioContext.destination);
-  return true;
+  return { started: true, primary: resolved.primary };
 }
 
 export async function stopKws() {

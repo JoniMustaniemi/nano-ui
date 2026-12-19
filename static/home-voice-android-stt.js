@@ -1,3 +1,6 @@
+const ANDROID_IDLE_UTTERANCE_END_SILENCE_MS = 650;
+const ANDROID_IDLE_UTTERANCE_MAX_MS = 3000;
+const ANDROID_IDLE_MIN_RECORD_MS_BEFORE_SILENCE_END = 500;
 const ANDROID_UTTERANCE_END_SILENCE_MS = 1000;
 const ANDROID_ARMED_UTTERANCE_END_SILENCE_MS = 450;
 const ANDROID_UTTERANCE_MAX_MS = 12000;
@@ -39,6 +42,9 @@ function resolveAndroidUtteranceEndSilenceMs() {
   if (wakeCommandArmed) {
     return ANDROID_ARMED_UTTERANCE_END_SILENCE_MS;
   }
+  if (shouldAndroidIdlePiSttCapture()) {
+    return ANDROID_IDLE_UTTERANCE_END_SILENCE_MS;
+  }
   return ANDROID_UTTERANCE_END_SILENCE_MS;
 }
 
@@ -46,7 +52,20 @@ function resolveAndroidMinRecordMsBeforeSilenceEnd() {
   if (wakeCommandArmed) {
     return ANDROID_ARMED_MIN_RECORD_MS_BEFORE_SILENCE_END;
   }
+  if (shouldAndroidIdlePiSttCapture()) {
+    return ANDROID_IDLE_MIN_RECORD_MS_BEFORE_SILENCE_END;
+  }
   return ANDROID_MIN_RECORD_MS_BEFORE_SILENCE_END;
+}
+
+function resolveAndroidUtteranceMaxMs() {
+  if (wakeCommandArmed) {
+    return ANDROID_UTTERANCE_MAX_MS;
+  }
+  if (shouldAndroidIdlePiSttCapture()) {
+    return ANDROID_IDLE_UTTERANCE_MAX_MS;
+  }
+  return ANDROID_UTTERANCE_MAX_MS;
 }
 
 function isAndroidMediaCaptureAvailable() {
@@ -309,8 +328,13 @@ function androidWakeTextFromPiTranscript(raw) {
   ) {
     merged = "hey no";
   }
+  let pipeline = merged;
+  if (typeof normalizeWakeOnlyUtterance === "function" && !wakeCommandArmed) {
+    pipeline = normalizeWakeOnlyUtterance(pipeline, { armed: false });
+  }
   if (typeof normalizeWakeTranscriptText === "function") {
     return (
+      normalizeWakeTranscriptText(pipeline) ||
       normalizeWakeTranscriptText(merged) ||
       normalizeWakeTranscriptText(trimmed) ||
       trimmed
@@ -324,12 +348,20 @@ async function deliverAndroidTranscript(transcript) {
   if (!raw) {
     return;
   }
-  pushRecentVoiceSegment(raw);
+  if (typeof updateDebugVoiceSttRaw === "function") {
+    updateDebugVoiceSttRaw(raw);
+  }
   const wakeText = androidWakeTextFromPiTranscript(raw);
   const debugLive =
-    wakeText && wakeText.toLowerCase() !== raw.toLowerCase() ? `${raw} → ${wakeText}` : raw;
-  updateDebugVoiceRecognition({ finalChunk: debugLive });
+    wakeText && wakeText.toLowerCase() !== raw.toLowerCase() ? `${raw} → ${wakeText}` : wakeText;
+  const wasArmed = wakeCommandArmed;
   tryWakeWordOnInterim(wakeText);
+  if (!wasArmed && !wakeCommandArmed) {
+    updateDebugVoiceRecognition({ finalChunk: debugLive });
+    return;
+  }
+  pushRecentVoiceSegment(raw);
+  updateDebugVoiceRecognition({ finalChunk: debugLive });
   await handleVoiceTranscript(wakeText);
 }
 
@@ -501,7 +533,7 @@ function androidPiSttMonitorTick() {
         return;
       }
     }
-    if (elapsed >= ANDROID_UTTERANCE_MAX_MS) {
+    if (elapsed >= resolveAndroidUtteranceMaxMs()) {
       void finishAndroidRecording();
       voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
       return;
@@ -578,6 +610,15 @@ function startAndroidListeningFromSource(options = {}) {
     return;
   }
   startAndroidPiSttMonitor();
+  if (
+    typeof shouldUseAndroidWebSpeechWake === "function" &&
+    shouldUseAndroidWebSpeechWake() &&
+    typeof createAndStartRecognitionSession === "function" &&
+    !wakeCommandArmed &&
+    !wakeWordRecognition
+  ) {
+    createAndStartRecognitionSession("android-wake");
+  }
 }
 
 function stopAndroidPiSttCapture() {

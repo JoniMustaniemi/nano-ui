@@ -275,6 +275,12 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "resolvePendingVoiceDebounceMs" in voice_js
     assert "isAndroidKwsPrimaryWake" in voice_js
     assert "startAndroidKwsMonitor" in voice_js
+    assert "normalizeWakeOnlyUtterance" in voice_js
+    assert "ANDROID_IDLE_UTTERANCE_END_SILENCE_MS" in (
+        STATIC_DIR / "home-voice-android-stt.js"
+    ).read_text(encoding="utf-8")
+    assert "VOICE_ANDROID_WEB_SPEECH_WAKE" in voice_js
+    assert "voice-stt-raw" in _load_index_html()
     assert "mergeVoiceTranscript" in voice_js
     assert "pendingVoiceBuffer" in voice_js
     assert "updatePendingVoiceBuffer" in voice_js
