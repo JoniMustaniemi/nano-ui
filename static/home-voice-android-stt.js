@@ -1,6 +1,17 @@
 const ANDROID_UTTERANCE_END_SILENCE_MS = 1000;
+const ANDROID_ARMED_UTTERANCE_END_SILENCE_MS = 450;
 const ANDROID_UTTERANCE_MAX_MS = 12000;
 const ANDROID_TRANSCRIBE_MIN_MS = 550;
+const ANDROID_ARMED_MIN_RECORD_MS_BEFORE_SILENCE_END = 400;
+const ANDROID_USE_VOICE_COMMAND_API = true;
+let androidLastTranscribeMs = 0;
+
+function recordAndroidTranscribeMs(durationMs) {
+  androidLastTranscribeMs = Math.max(0, Number(durationMs) || 0);
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
+}
 const ANDROID_VAD_START_HOLD_MS = 90;
 const ANDROID_MIN_RECORD_MS_BEFORE_SILENCE_END = 1200;
 
@@ -15,6 +26,27 @@ let androidRecordingSpeechStartedAt = 0;
 
 function usesAndroidPiStt() {
   return typeof isAndroidVoiceDevice === "function" && isAndroidVoiceDevice();
+}
+
+function shouldAndroidIdlePiSttCapture() {
+  if (typeof isAndroidKwsPrimaryWake === "function" && isAndroidKwsPrimaryWake()) {
+    return false;
+  }
+  return true;
+}
+
+function resolveAndroidUtteranceEndSilenceMs() {
+  if (wakeCommandArmed) {
+    return ANDROID_ARMED_UTTERANCE_END_SILENCE_MS;
+  }
+  return ANDROID_UTTERANCE_END_SILENCE_MS;
+}
+
+function resolveAndroidMinRecordMsBeforeSilenceEnd() {
+  if (wakeCommandArmed) {
+    return ANDROID_ARMED_MIN_RECORD_MS_BEFORE_SILENCE_END;
+  }
+  return ANDROID_MIN_RECORD_MS_BEFORE_SILENCE_END;
 }
 
 function isAndroidMediaCaptureAvailable() {
@@ -175,10 +207,42 @@ async function prepareAndroidTranscribeBlob(mediaBlob) {
   }
 }
 
+async function postAndroidVoiceCommandBlob(blob) {
+  const uploadBlob = await prepareAndroidTranscribeBlob(blob);
+  const form = new FormData();
+  const mime = uploadBlob.type || blob.type || resolveAndroidRecorderMimeType() || "audio/webm";
+  const extension = mime.includes("wav")
+    ? "wav"
+    : mime.includes("mp4")
+      ? "m4a"
+      : mime.includes("ogg")
+        ? "ogg"
+        : "webm";
+  form.append("audio", uploadBlob, `utterance.${extension}`);
+  const startedAt = Date.now();
+  const response = await nanoFetch("/api/voice/command", {
+    method: "POST",
+    body: form,
+  });
+  recordAndroidTranscribeMs(Date.now() - startedAt);
+  if (!response.ok) {
+    let detail = "Voice command failed.";
+    try {
+      const payload = await response.json();
+      detail = payload?.detail || detail;
+    } catch (_error) {
+      /* ignore */
+    }
+    throw new Error(detail);
+  }
+  return response.json();
+}
+
 async function transcribeAndroidAudioBlob(blob) {
   if (!blob || blob.size < 1) {
     return "";
   }
+  const transcribeStartedAt = Date.now();
   const uploadBlob = await prepareAndroidTranscribeBlob(blob);
   const form = new FormData();
   const mime = uploadBlob.type || blob.type || resolveAndroidRecorderMimeType() || "audio/webm";
@@ -217,6 +281,9 @@ async function transcribeAndroidAudioBlob(blob) {
     return "";
   }
   const data = await response.json();
+  if (typeof recordAndroidTranscribeMs === "function") {
+    recordAndroidTranscribeMs(Date.now() - transcribeStartedAt);
+  }
   return String(data?.transcript || "").trim();
 }
 
@@ -313,6 +380,15 @@ function onAndroidRecorderStop() {
   }
   void (async () => {
     try {
+      if (
+        ANDROID_USE_VOICE_COMMAND_API &&
+        wakeCommandArmed &&
+        typeof completePiVoiceCommandResult === "function"
+      ) {
+        const result = await postAndroidVoiceCommandBlob(blob);
+        await completePiVoiceCommandResult(result);
+        return;
+      }
       const transcript = await transcribeAndroidAudioBlob(blob);
       await deliverAndroidTranscript(transcript);
     } catch (_error) {
@@ -416,10 +492,10 @@ function androidPiSttMonitorTick() {
     if (level >= VAD_SPEECH_THRESHOLD) {
       androidRecordingHeardSpeech = true;
       androidSilenceAfterSpeechAt = 0;
-    } else if (elapsed >= ANDROID_MIN_RECORD_MS_BEFORE_SILENCE_END) {
+    } else if (elapsed >= resolveAndroidMinRecordMsBeforeSilenceEnd()) {
       if (!androidSilenceAfterSpeechAt) {
         androidSilenceAfterSpeechAt = now;
-      } else if (now - androidSilenceAfterSpeechAt >= ANDROID_UTTERANCE_END_SILENCE_MS) {
+      } else if (now - androidSilenceAfterSpeechAt >= resolveAndroidUtteranceEndSilenceMs()) {
         void finishAndroidRecording();
         voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
         return;
@@ -435,6 +511,10 @@ function androidPiSttMonitorTick() {
   }
 
   if (level >= VAD_SPEECH_THRESHOLD) {
+    if (!wakeCommandArmed && !shouldAndroidIdlePiSttCapture()) {
+      voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
+      return;
+    }
     if (!voiceVadSpeechHoldStart) {
       voiceVadSpeechHoldStart = now;
     } else if (now - voiceVadSpeechHoldStart >= ANDROID_VAD_START_HOLD_MS) {
@@ -484,6 +564,9 @@ async function primeAndroidVoiceCaptureFromGesture() {
   }
   microphoneReady = true;
   markSpeechRecognitionPrimed();
+  if (typeof startAndroidKwsMonitor === "function") {
+    void startAndroidKwsMonitor();
+  }
   startAndroidPiSttMonitor();
   return true;
 }

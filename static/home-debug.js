@@ -434,6 +434,19 @@ function syncDebugVoiceFields() {
   const androidMode =
     typeof formatDebugAndroidVoiceMode === "function" ? formatDebugAndroidVoiceMode() : "n/a";
   setDebugField("voice-android-mode", androidMode);
+  const kwsMode =
+    typeof formatDebugAndroidKwsMode === "function" ? formatDebugAndroidKwsMode() : "n/a";
+  setDebugField("voice-kws-mode", kwsMode);
+  setDebugField(
+    "voice-wake-source",
+    typeof lastWakeSource === "string" && lastWakeSource ? lastWakeSource : DEBUG_EMPTY,
+  );
+  setDebugField(
+    "voice-transcribe-ms",
+    typeof androidLastTranscribeMs === "number" && androidLastTranscribeMs > 0
+      ? String(androidLastTranscribeMs)
+      : DEBUG_EMPTY,
+  );
   setDebugField("voice-listening", formatDebugVoiceListeningSummary());
   setDebugField("voice-error", formatDebugVoiceIssue());
   if (debugMicPermissionLabel !== DEBUG_EMPTY) {

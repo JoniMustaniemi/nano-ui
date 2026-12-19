@@ -15,7 +15,9 @@ function matchWakeWordPrefix(text) {
 const VOICE_SEGMENT_BUFFER_MS = 3500;
 const VOICE_RECOGNITION_LANG = "en-US";
 const WAKE_COMMAND_GRACE_MS = 800;
+const WAKE_COMMAND_GRACE_KWS_MS = 200;
 const PENDING_VOICE_DEBOUNCE_MS = 900;
+const PENDING_VOICE_DEBOUNCE_ARMED_MS = 250;
 const MOBILE_RECOGNITION_RESTART_MIN_MS = 2500;
 const VAD_SPEECH_THRESHOLD = 0.045;
 const VAD_SPEECH_HOLD_MS = 280;
@@ -736,7 +738,7 @@ function tryWakeWordOnInterim(transcript) {
       continue;
     }
     if (!wakeCommandArmed) {
-      armWakeCommandWindow();
+      armWakeCommandWindow({ source: "stt" });
       const match = matchWakeWordPrefix(candidate);
       const afterWake = match ? textAfterWakeWord(candidate, match) : "";
       const wakeOnly =

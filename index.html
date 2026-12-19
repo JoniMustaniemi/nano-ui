@@ -30,7 +30,8 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "./static/three.module.min.js?v=0.160.1"
+    "three": "./static/three.module.min.js?v=0.160.1",
+    "onnxruntime-web": "./static/vendor/ort.wasm.min.mjs?v=1.20.0"
   }
 }
 </script>
@@ -117,6 +118,9 @@ aria-label="Menu"
 <dl class="nano-debug-fields nano-debug-fields--transcripts">
 <div class="nano-debug-field nano-debug-field--compact"><dt>Voice mode</dt><dd data-debug-field="voice-mode">—</dd></div>
 <div class="nano-debug-field nano-debug-field--compact"><dt>Android mode</dt><dd data-debug-field="voice-android-mode">—</dd></div>
+<div class="nano-debug-field nano-debug-field--compact"><dt>KWS</dt><dd data-debug-field="voice-kws-mode">—</dd></div>
+<div class="nano-debug-field nano-debug-field--compact"><dt>Wake src</dt><dd data-debug-field="voice-wake-source">—</dd></div>
+<div class="nano-debug-field nano-debug-field--compact"><dt>STT ms</dt><dd data-debug-field="voice-transcribe-ms">—</dd></div>
 <div class="nano-debug-field nano-debug-field--full"><dt>Listening</dt><dd data-debug-field="voice-listening">—</dd></div>
 <div class="nano-debug-field nano-debug-field--compact"><dt>Mic permission</dt><dd data-debug-field="voice-mic-permission">—</dd></div>
 <div class="nano-debug-field nano-debug-field--full"><dt>Hearing now</dt><dd class="nano-debug-value--live" data-debug-field="voice-live">—</dd></div>

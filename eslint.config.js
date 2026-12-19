@@ -3,7 +3,11 @@ import js from "@eslint/js";
 export default [
   js.configs.recommended,
   {
-    ignores: ["static/three.module.min.js"],
+    ignores: [
+      "static/three.module.min.js",
+      "static/vendor/**",
+      "static/openwakeword/**",
+    ],
   },
   {
     files: ["static/**/*.js"],
@@ -26,7 +30,7 @@ export default [
     },
   },
   {
-    files: ["scripts/**/*.mjs"],
+    files: ["scripts/**/*.mjs", "static/**/*.mjs"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",
@@ -34,6 +38,9 @@ export default [
         console: "readonly",
         process: "readonly",
         URL: "readonly",
+        fetch: "readonly",
+        AudioWorkletNode: "readonly",
+        globalThis: "readonly",
       },
     },
     rules: {

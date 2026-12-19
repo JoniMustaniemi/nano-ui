@@ -102,6 +102,12 @@ async function setVoiceModeEnabled(enabled, { persist = true } = {}) {
 
   if (!nextEnabled) {
     voiceModeEnabled = false;
+    if (typeof stopAndroidKwsMonitor === "function") {
+      stopAndroidKwsMonitor();
+    }
+    if (typeof revokeCachedWakeAckAudio === "function") {
+      revokeCachedWakeAckAudio();
+    }
     releaseMicrophone();
     if (persist) {
       saveVoiceModeEnabled(false);
@@ -134,6 +140,9 @@ async function setVoiceModeEnabled(enabled, { persist = true } = {}) {
   setVoiceSupportNotice("");
   if (persist) {
     saveVoiceModeEnabled(true);
+  }
+  if (typeof prefetchWakeAckAudio === "function") {
+    void prefetchWakeAckAudio();
   }
   if (typeof primeVoiceRecognitionFromUserGesture === "function") {
     primeVoiceRecognitionFromUserGesture();
