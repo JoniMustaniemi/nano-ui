@@ -32,8 +32,24 @@ Mesh credentials and bridge setup are **not** exposed in nano-ui. See nano-core 
 6. **Voice** and typed chat use the same `/api/chat` path with natural language only — no `source` / `tool_id` from the client.
 7. Activity headlines while the agent runs may appear via `GET /api/events` (SSE), same as other tools.
 8. Room light commands skip the generic pre-request task ack for a snappier feel; the UI still waits on HTTP 200 for the authoritative `content` result.
+9. **Slider sync:** After a successful room-light `/api/chat`, nano-core may include optional `room_light` (`brightness`, `warmth`, `on`) on the response. nano-ui applies brightness/warmth to the Home sliders and `localStorage`. Voice, typed chat, and quick commands stay aligned. Older core builds without `room_light` fall back to parsing tool success text in `content`.
+10. **Home stays open:** Slider release and Home light on/off do not dismiss the Home app; Nano can speak in the background while you fine-tune sliders.
 
 There is no settings screen for `AWOX_BRIDGE_*`. If the bridge is down, the assistant surfaces a normal error in chat (`content` at HTTP 200).
+
+## Chat response (`room_light`)
+
+On successful room-light tool runs, nano-core may attach:
+
+```json
+{
+  "content": "Adjusted the room light (brightness 30%).",
+  "speak": true,
+  "room_light": { "on": true, "brightness": 30 }
+}
+```
+
+Only fields that changed need to be present. Brightness/warmth sliders are not forced to 0 when `on` is false—the UI keeps the last known levels until brightness or warmth is set again.
 
 ## Command fast path (Home controls)
 

@@ -1,0 +1,19 @@
+---
+description: nano-core sibling repo path and cross-repo work (UI + Pi backend)
+alwaysApply: true
+---
+
+# nano-core (sibling repository)
+
+This chat and project often ship features across **two repos**:
+
+| Repo | Path |
+|------|------|
+| **nano-ui** | `C:\Users\musta\Desktop\Projects\nano-ui` |
+| **nano-core** | `C:\Users\musta\Desktop\Projects\nano-core` |
+
+When a task mentions room light, `/api/chat`, tool commands, voice, or Pi backend behavior, **read and edit nano-core** as needed without asking the user to re-approve repo access.
+
+Prefer a **multi-root workspace** with both folders open (`nano-ui` + `nano-core`) so file tools and edits stay in context.
+
+Deploy order for coupled changes: **nano-core first**, then **nano-ui** (or both in the same session).

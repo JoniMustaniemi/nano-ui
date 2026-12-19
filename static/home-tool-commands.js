@@ -263,7 +263,7 @@ async function runToolCommand(command) {
     replyStatus.textContent = "This command has no message configured.";
     return;
   }
-  if (isViewSessionActive()) {
+  if (isViewSessionActive() && !roomLightCommand) {
     await closeViewSession({ reason: "ui", restoreWake: false });
   }
   const stopwatchCommandResult = await handleStopwatchToolCommand(resolvedCommand, message);
