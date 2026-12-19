@@ -222,6 +222,7 @@ def test_ui_does_not_run_legacy_wake_loop() -> None:
 
 
 def test_browser_voice_sends_text_to_pi() -> None:
+    """Android manual check: tap to enable, hey nano + command, idle watching without beep loop."""
     voice_js = _load_voice_js()
     activity_js = (STATIC_DIR / "home-activity.js").read_text(encoding="utf-8")
     chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
@@ -246,7 +247,10 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert 'nanoFetch("/api/voice/command"' not in activity_js
     assert 'submitMessage(message, "voice")' in voice_js
     assert "SpeechRecognition" in voice_js
-    assert "recognition.continuous = usesAndroidVadListening()" in voice_js
+    assert "shouldUseRecognitionContinuous" in voice_js
+    assert "beginRecognitionSession" in voice_js
+    assert "speechRecognitionPrimedUntil" in voice_js
+    assert "isSpeechRecognitionPrimed" in voice_js
     assert "shouldAcquireVoiceInputStream" in voice_js
     assert "connectBrowserMicrophoneIfEnabled" in activity_js
     assert "waitingForVoiceAnswer" in voice_js
@@ -315,17 +319,22 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "stopVoiceVadMonitor" in voice_js
     assert "releaseAndroidMicForRecognition" in voice_js
     assert "resumeAndroidVadListeningAfterRecognition" in voice_js
-    start_wake_fn = voice_js.split("function startWakeWordRecognition", 1)[1].split(
+    begin_session_fn = voice_js.split("function beginRecognitionSession", 1)[1].split(
+        "function startWakeWordRecognition",
+        1,
+    )[0]
+    assert "isSpeechRecognitionPrimed" in begin_session_fn
+    create_session_fn = voice_js.split("function createAndStartRecognitionSession", 1)[1].split(
         "function pauseWakeWordListening",
         1,
     )[0]
-    assert "releaseAndroidMicForRecognition" in start_wake_fn
-    assert "resumeAndroidVadListeningAfterRecognition" in start_wake_fn
-    assert "syncWakeListening()" in start_wake_fn.split("recognition.onend", 1)[1]
-    onend_fn = start_wake_fn.split("recognition.onend", 1)[1].split("const tryStartRecognition", 1)[0]
+    assert "releaseAndroidMicForRecognition" in create_session_fn
+    assert "shouldUseRecognitionContinuous" in create_session_fn
+    assert "new SpeechRecognition()" in create_session_fn
+    onend_fn = create_session_fn.split("recognition.onend", 1)[1].split("const tryStartRecognition", 1)[0]
+    assert "wakeWordRecognition = null" in onend_fn
+    assert "beginRecognitionSession({ source: \"wakeWindow\" })" in onend_fn
     assert "scheduleWakeWordRestart" not in onend_fn
-    start_idx = start_wake_fn.index("const tryStartRecognition")
-    assert start_wake_fn.index("releaseAndroidMicForRecognition") < start_idx
     resume_vad_fn = voice_js.split("function resumeAndroidVadListeningAfterRecognition", 1)[1].split(
         "async function resumeAndroidMicAfterWakeAck",
         1,
@@ -394,6 +403,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
     )[0]
     assert "microphoneReady" in gesture_fn
     assert "isVoiceInputStreamActive" in gesture_fn
+    assert "beginRecognitionSession" in gesture_fn
     assert "primeVoiceRecognitionFromUserGesture" in voice_js
     assert "getDebugMobileRecognitionBackoff" in voice_js
     set_voice_mode_fn = (
@@ -1450,6 +1460,7 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     assert "stopListeningQuestionMarks" in listening_q_js
     pending_js = (STATIC_DIR / "home-voice-pending.js").read_text(encoding="utf-8")
     playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
+    debug_js = (STATIC_DIR / "home-debug.js").read_text(encoding="utf-8")
     assert "playWakeAcknowledgment" in playback_js
     assert "/api/chat/wake" in playback_js
     assert "shouldPauseRecognitionForWakeAck" in playback_js
@@ -1459,6 +1470,9 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     )[0]
     assert 'suspendWakeListening("wake-ack")' in wake_ack_fn
     assert "resumeAndroidMicAfterWakeAck" in wake_ack_fn
+    assert "voice-tap-listen" in html_text
+    assert "voice-android-mode" in html_text
+    assert "formatDebugAndroidVoiceMode" in debug_js
     assert "playWakeAcknowledgment" in pending_js
     flush_fn = voice_js.split("async function flushPendingVoiceSubmit", 1)[1].split(
         "function armWakeCommandWindow",

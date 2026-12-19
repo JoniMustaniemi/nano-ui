@@ -122,6 +122,9 @@ function syncVoiceModeToggleUi() {
   voiceModeToggle.setAttribute("aria-checked", voiceModeEnabled ? "true" : "false");
   voiceModeToggle.disabled = !supported;
   syncVoiceAppPresentation();
+  if (typeof syncAndroidTapToListenUi === "function") {
+    syncAndroidTapToListenUi();
+  }
 }
 
 function syncVoiceAppPresentation() {
@@ -271,3 +274,14 @@ const WAKE_FRAGMENT_PATTERN = new RegExp(
   `^(?:${WAKE_GREETING_PATTERN}|${WAKE_NAME_PATTERN})$`,
   "i",
 );
+
+function normalizeWakeTranscriptText(text) {
+  let normalized = String(text || "").trim().toLowerCase();
+  if (!normalized) {
+    return "";
+  }
+  normalized = normalized.replace(/[,.!?;:]+/g, " ").replace(/\s+/g, " ").trim();
+  normalized = normalized.replace(/\b(hey|hay|hi)\s*(nano|nanno|nana|nanna)\b/g, "hey nano");
+  normalized = normalized.replace(/\b(hey|hay|hi)(nano|nanno|nana|nanna)\b/g, "hey $2");
+  return normalized.replace(/\s+/g, " ").trim();
+}
