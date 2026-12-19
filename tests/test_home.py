@@ -1291,6 +1291,17 @@ def test_room_light_chat_fast_path() -> None:
     )[0]
     assert "roomLightCommand" in run_tool_fn
     assert "!roomLightCommand" in run_tool_fn
+    chrome_js = (STATIC_DIR / "home-ui-chrome.js").read_text(encoding="utf-8")
+    keep_open_fn = chrome_js.split("function shouldKeepViewOpenWhileWorking", 1)[1].split(
+        "function applyControlsVisibility", 1
+    )[0]
+    apply_fn = chrome_js.split("function applyControlsVisibility", 1)[1].split(
+        "function setControlsHidden", 1
+    )[0]
+    assert 'view === "drive"' in keep_open_fn
+    assert 'view === "category-home"' in keep_open_fn
+    assert "shouldKeepViewOpenWhileWorking()" in apply_fn
+    assert 'reason: "working"' in apply_fn
 
 
 def test_saved_timers_panel_uses_runtime_state() -> None:
