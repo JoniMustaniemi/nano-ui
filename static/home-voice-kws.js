@@ -7,6 +7,7 @@ let androidKwsBridgePromise = null;
 let androidKwsLastScore = 0;
 let androidKwsLastLabel = "";
 let androidKwsLastDetectAt = 0;
+let androidKwsNoModel = false;
 
 function isAndroidKwsPrimaryWake() {
   return (
@@ -66,12 +67,17 @@ async function startAndroidKwsMonitor() {
   }
   try {
     const bridge = await ensureAndroidKwsBridge();
-    const started = await bridge.startKwsOnStream(voiceInputStream, {
+    const result = await bridge.startKwsOnStream(voiceInputStream, {
       threshold: ANDROID_KWS_THRESHOLD,
       onDetection: handleAndroidKwsDetection,
     });
-    androidKwsReady = Boolean(started);
-    androidKwsPrimary = androidKwsReady;
+    androidKwsReady = Boolean(result?.started);
+    androidKwsPrimary = Boolean(result?.started && result?.primary);
+    if (!androidKwsReady) {
+      androidKwsNoModel = !(await bridge.probeHeyNanoWakeModel());
+    } else {
+      androidKwsNoModel = false;
+    }
     if (typeof syncDebugNanoState === "function") {
       syncDebugNanoState();
     }
@@ -79,6 +85,12 @@ async function startAndroidKwsMonitor() {
   } catch (_error) {
     androidKwsReady = false;
     androidKwsPrimary = false;
+    try {
+      const bridge = await ensureAndroidKwsBridge();
+      androidKwsNoModel = !(await bridge.probeHeyNanoWakeModel());
+    } catch {
+      androidKwsNoModel = true;
+    }
     if (typeof syncDebugNanoState === "function") {
       syncDebugNanoState();
     }
@@ -89,6 +101,7 @@ async function startAndroidKwsMonitor() {
 async function stopAndroidKwsMonitor() {
   androidKwsReady = false;
   androidKwsPrimary = false;
+  androidKwsNoModel = false;
   try {
     const bridge = await ensureAndroidKwsBridge();
     await bridge.stopKws();
@@ -105,7 +118,7 @@ function formatDebugAndroidKwsMode() {
     return "n/a";
   }
   if (!androidKwsReady) {
-    return "off";
+    return androidKwsNoModel ? "off (no hey_nano model)" : "off";
   }
   if (androidKwsLastScore > 0) {
     return `${androidKwsLastLabel || "kws"} ${androidKwsLastScore.toFixed(2)}`;
