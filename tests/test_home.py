@@ -246,7 +246,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert 'nanoFetch("/api/voice/command"' not in activity_js
     assert 'submitMessage(message, "voice")' in voice_js
     assert "SpeechRecognition" in voice_js
-    assert "recognition.continuous = !mobileRecognition" in voice_js
+    assert "recognition.continuous = usesAndroidVadListening()" in voice_js
     assert "shouldAcquireVoiceInputStream" in voice_js
     assert "connectBrowserMicrophoneIfEnabled" in activity_js
     assert "waitingForVoiceAnswer" in voice_js
@@ -348,8 +348,17 @@ def test_browser_voice_sends_text_to_pi() -> None:
         "function shouldCaptureInterimVoice",
         1,
     )[0]
-    assert "isWakeWordOnlyUtterance" in try_interim_wake_fn
+    assert "shouldPlayWakeAckForTranscript" in try_interim_wake_fn
     assert "clearPendingVoiceBuffer" not in try_interim_wake_fn
+    assert "pushRecentVoiceSegment" in try_interim_fn
+    bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
+    startup_gesture_fn = bootstrap_js.split("async function handleStartupGesture", 1)[1].split(
+        "window.addEventListener",
+        1,
+    )[0]
+    assert startup_gesture_fn.index("maybeStartListeningAfterGesture") < startup_gesture_fn.index(
+        "retryPendingBootGreetingSpeech"
+    )
     assert "any-pointer: coarse" in voice_js
     assert "connectBrowserMicrophoneIfEnabled" in voice_js
     assert "fromGesture" in voice_js

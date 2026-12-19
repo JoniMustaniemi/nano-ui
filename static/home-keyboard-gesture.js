@@ -64,7 +64,7 @@ function onEssencePointerDown(event) {
     return;
   }
   if (typeof maybeStartListeningAfterGesture === "function") {
-    maybeStartListeningAfterGesture();
+    void maybeStartListeningAfterGesture();
   }
   if (typeof dismissHubFromEssenceClick === "function" && dismissHubFromEssenceClick()) {
     resetDoubleClickTap();

@@ -72,8 +72,8 @@ window.addEventListener("keydown", (event) => {
   }
 });
 async function handleStartupGesture() {
+  await maybeStartListeningAfterGesture();
   await retryPendingBootGreetingSpeech();
-  maybeStartListeningAfterGesture();
 }
 
 window.addEventListener("pointerdown", handleStartupGesture, { passive: true });

@@ -3,6 +3,7 @@ function handleVoiceInterim(transcript) {
   if (!text) {
     return;
   }
+  pushRecentVoiceSegment(text);
   tryWakeWordOnInterim(text);
   if (requestInFlight || shouldBlockVoiceCaptureForSpeech()) {
     return;
@@ -54,9 +55,15 @@ async function connectBrowserMicrophone() {
     return false;
   }
   if (wakeWordRecognition) {
+    if (typeof refreshVoiceModeUiAfterMicConnect === "function") {
+      refreshVoiceModeUiAfterMicConnect();
+    }
     return true;
   }
   syncWakeListening();
+  if (typeof refreshVoiceModeUiAfterMicConnect === "function") {
+    refreshVoiceModeUiAfterMicConnect();
+  }
   return true;
 }
 
@@ -76,6 +83,7 @@ async function handleVoiceTranscript(transcript) {
   if (requestInFlight || shouldBlockVoiceCaptureForSpeech()) {
     return;
   }
+  pushRecentVoiceSegment(transcript);
   updatePendingVoiceBuffer(transcript);
   detectWakeWordOnBuffer();
   if (wakeCommandArmed && Date.now() > wakeCommandArmedUntil) {

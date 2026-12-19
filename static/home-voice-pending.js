@@ -206,6 +206,25 @@ function armWakeCommandWindow() {
   wakeCommandArmedAt = Date.now();
   wakeCommandArmedUntil = wakeCommandArmedAt + WAKE_COMMAND_WINDOW_MS;
   waitingForWakeCommand = true;
+  if (typeof renderState === "function") {
+    renderState();
+  }
+}
+
+function shouldPlayWakeAckForTranscript(text) {
+  const trimmed = (text || "").trim();
+  if (!trimmed) {
+    return false;
+  }
+  if (isWakeWordOnlyUtterance(trimmed)) {
+    return true;
+  }
+  for (const candidate of voiceTranscriptCandidates(trimmed)) {
+    if (isWakeWordOnlyUtterance(candidate)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function normalizeArmedVoiceCommand(text) {

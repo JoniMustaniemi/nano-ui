@@ -81,20 +81,33 @@ async function syncVoiceListeningState() {
   }
 }
 
-function maybeStartListeningAfterGesture() {
+function refreshVoiceModeUiAfterMicConnect() {
+  if (!voiceModeEnabled) {
+    return;
+  }
+  if (!isVoiceStatusOverridden() && typeof setVoiceStatus === "function") {
+    setVoiceStatus(resolveVoiceModeStatusText());
+  }
+  if (typeof renderState === "function") {
+    renderState();
+  }
+}
+
+async function maybeStartListeningAfterGesture() {
   if (!voiceModeEnabled) {
     return;
   }
   const streamLive =
     typeof isVoiceInputStreamActive === "function" && isVoiceInputStreamActive();
   if (!microphoneReady || !streamLive) {
-    void connectBrowserMicrophoneIfEnabled({ fromGesture: true });
-    return;
+    await connectBrowserMicrophoneIfEnabled({ fromGesture: true });
+  } else if (!wakeWordRecognition && !shouldPauseWakeWordListening()) {
+    syncWakeListening();
   }
-  if (wakeWordRecognition || shouldPauseWakeWordListening()) {
-    return;
+  if (typeof primeVoiceRecognitionFromUserGesture === "function") {
+    primeVoiceRecognitionFromUserGesture();
   }
-  syncWakeListening();
+  refreshVoiceModeUiAfterMicConnect();
 }
 
 let voiceAudioContext = null;

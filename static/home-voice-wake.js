@@ -566,7 +566,7 @@ function startWakeWordRecognition() {
   const recognition = new SpeechRecognition();
   wakeWordRecognition = recognition;
   const mobileRecognition = isMobileVoiceDevice();
-  recognition.continuous = !mobileRecognition;
+  recognition.continuous = usesAndroidVadListening() ? true : !mobileRecognition;
   recognition.interimResults = true;
   recognition.lang = VOICE_RECOGNITION_LANG;
 
@@ -574,7 +574,11 @@ function startWakeWordRecognition() {
     lastRecognitionStartAt = Date.now();
     recognitionSessionStartCount += 1;
     mobileRecognitionHadResults = false;
-    microphoneReady = true;
+    const streamLive =
+      typeof isVoiceInputStreamActive === "function" && isVoiceInputStreamActive();
+    if (!usesAndroidVadListening() || streamLive) {
+      microphoneReady = true;
+    }
     clearDebugVoiceCapture();
     if (typeof clearDebugVoiceError === "function") {
       clearDebugVoiceError();
@@ -738,7 +742,7 @@ function tryWakeWordOnInterim(transcript) {
     }
     if (!wakeCommandArmed) {
       armWakeCommandWindow();
-      if (isWakeWordOnlyUtterance(text)) {
+      if (typeof shouldPlayWakeAckForTranscript === "function" && shouldPlayWakeAckForTranscript(text)) {
         acknowledgeWakeWordOnly();
       } else {
         const match = matchWakeWordPrefix(text);
@@ -748,6 +752,9 @@ function tryWakeWordOnInterim(transcript) {
             updatePendingVoiceBuffer(text);
             schedulePendingVoiceSubmit();
           }
+        }
+        if (typeof renderState === "function") {
+          renderState();
         }
       }
     }
