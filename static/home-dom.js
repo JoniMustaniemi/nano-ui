@@ -2,6 +2,11 @@
 const stateLine = document.getElementById("state-line");
 const activityStatus = document.getElementById("activity-status");
 const activityStatusText = activityStatus.querySelector(".activity-status-text");
+const activityListeningIndicator = activityStatus.querySelector(".activity-listening-indicator");
+const activityListeningLabel = activityListeningIndicator
+  ? activityListeningIndicator.querySelector(".activity-listening-indicator__label")
+  : null;
+const activityCursor = activityStatus.querySelector(".activity-cursor");
 const userSpeech = document.getElementById("user-speech");
 const userSpeechText = userSpeech ? userSpeech.querySelector(".user-speech-text") : null;
 const activityLog = document.getElementById("activity-log");

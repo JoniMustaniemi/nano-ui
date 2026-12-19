@@ -22,8 +22,13 @@ function resolveVoiceModeStatusText() {
   if (!voiceModeEnabled) {
     return "";
   }
-  const detail = resolveVoiceModeDetail();
-  return detail ? `${VOICE_READY_HEADLINE} ${detail}` : VOICE_READY_HEADLINE;
+  if (waitingForWakeCommand) {
+    return VOICE_READY_HEADLINE;
+  }
+  if (!microphoneReady) {
+    return VOICE_STARTING_DETAIL;
+  }
+  return "";
 }
 
 function setVoiceStatus(text) {
@@ -157,6 +162,45 @@ function stopVoiceLevelMonitor() {
   pushVoiceLevelToEssence(0);
 }
 
+async function playWakeAcknowledgment() {
+  if (!voiceModeEnabled || wakeAckInFlight) {
+    return;
+  }
+  if (typeof playVoice !== "function" || typeof nanoFetch !== "function") {
+    return;
+  }
+  wakeAckInFlight = true;
+  try {
+    const response = await nanoFetch("/api/chat/wake");
+    if (!response.ok) {
+      return;
+    }
+    const data = await response.json();
+    const text = String(data.content || "").trim();
+    if (!text) {
+      return;
+    }
+    await playVoice(text, {
+      skipAnswerUpdate: true,
+      forcePlayback: voiceModeEnabled,
+      suspendWakeListening: false,
+    });
+  } catch (_error) {
+    // Wake ack is optional when the Pi is unreachable.
+  } finally {
+    wakeAckInFlight = false;
+    if (wakeCommandArmed) {
+      wakeCommandArmedAt = Date.now();
+    }
+    if (typeof schedulePendingVoiceSubmit === "function") {
+      schedulePendingVoiceSubmit();
+    }
+    if (typeof syncWakeListening === "function") {
+      syncWakeListening();
+    }
+  }
+}
+
 async function playVoice(text, options = {}) {
   const content = (text || "").trim();
   const forcePlayback = options.forcePlayback === true;
@@ -182,10 +226,13 @@ async function playVoice(text, options = {}) {
 
 async function playVoiceNow(text, options = {}) {
   const forcePlayback = options.forcePlayback === true;
+  const suspendListening = options.suspendWakeListening !== false;
   if ((!voiceAvailable && !forcePlayback) || !text.trim()) {
     return;
   }
-  suspendWakeListening("speaking");
+  if (suspendListening) {
+    suspendWakeListening("speaking");
+  }
   clearVoiceSource();
   speakingActive = true;
   updateEssenceState();
@@ -217,8 +264,13 @@ async function playVoiceNow(text, options = {}) {
     updateEssenceState();
     clearVoiceSource();
     resumeAnswerClearAfterSpeech();
-    resumeWakeListening("speaking");
+    if (suspendListening) {
+      resumeWakeListening("speaking");
+    }
     syncWakeListening();
+    if (wakeCommandArmed && typeof schedulePendingVoiceSubmit === "function") {
+      schedulePendingVoiceSubmit();
+    }
   }
 }
 

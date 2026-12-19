@@ -28,6 +28,18 @@ function isListeningStateActive() {
   );
 }
 
+function isIdleWakeListeningActivity() {
+  return resolveListeningIntent() === "voice_mode" && microphoneReady;
+}
+
+function isWakeCommandListenActive() {
+  return wakeCommandArmed && Date.now() <= wakeCommandArmedUntil;
+}
+
+function shouldBlockVoiceCaptureForSpeech() {
+  return Boolean(speakingActive && !isWakeCommandListenActive());
+}
+
 function isWaitingForUserAnswer() {
   return waitingForPresence || waitingForFollowUp || waitingForVoiceAnswer;
 }

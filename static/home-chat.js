@@ -460,18 +460,40 @@ async function submitMessage(message, source, commandHint, options = {}) {
   const explicitDisplay = String(options.displayMessage || "").trim();
   const displayMessage = explicitDisplay || message;
   let chatMessage = message;
+  let speechCorrections = [];
   if (
+    (source === "voice" || source === "text") &&
+    typeof normalizeLightChatTranscriptDetailed === "function"
+  ) {
+    const detailed = normalizeLightChatTranscriptDetailed(message);
+    chatMessage = detailed.normalized;
+    speechCorrections = detailed.corrections;
+  } else if (
     (source === "voice" || source === "text") &&
     typeof normalizeLightChatTranscript === "function"
   ) {
     chatMessage = normalizeLightChatTranscript(message);
   }
-  const visibleSpeech =
-    explicitDisplay ||
-    (typeof resolveVisibleLightTranscript === "function"
-      ? resolveVisibleLightTranscript(displayMessage, chatMessage)
-      : displayMessage);
-  showUserSpeech(visibleSpeech);
+  let visibleSpeech = explicitDisplay || displayMessage;
+  let visibleSpeechHtml = null;
+  if (typeof resolveUserLightSpeechDisplay === "function") {
+    const displayDetailed =
+      typeof normalizeLightChatTranscriptDetailed === "function"
+        ? normalizeLightChatTranscriptDetailed(displayMessage)
+        : { normalized: chatMessage, corrections: speechCorrections };
+    const visible = resolveUserLightSpeechDisplay(
+      displayMessage,
+      displayDetailed.normalized,
+      displayDetailed.corrections,
+    );
+    if (!explicitDisplay) {
+      visibleSpeech = visible.text || displayMessage;
+      visibleSpeechHtml = visible.html;
+    }
+  } else if (typeof resolveVisibleLightTranscript === "function") {
+    visibleSpeech = resolveVisibleLightTranscript(displayMessage, chatMessage);
+  }
+  showUserSpeech(visibleSpeech, { html: visibleSpeechHtml });
   requestInFlight = true;
   if (!shouldSkipRequestAck(message, source, commandHint, context)) {
     await acknowledgeRequest(source, commandHint);

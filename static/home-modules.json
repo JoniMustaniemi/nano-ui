@@ -20,6 +20,7 @@
   "home-keyboard-gesture.js",
   "home-ui-speech.js",
   "home-ui-intent.js",
+  "home-listening-questions.js",
   "home-ui-status.js",
   "home-ui-answer.js",
   "home-ui.js",

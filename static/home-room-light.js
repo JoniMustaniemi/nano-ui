@@ -7,10 +7,21 @@ const ROOM_LIGHT_SET_MESSAGE = "Set the room light";
 const ROOM_LIGHT_DEFAULT_LIGHT_ID = "room";
 
 const LIGHT_CHAT_HOME_COMMAND_HINT =
-  /\b(?:brightness|warmth|dim|brighter|cooler|coolness|warmer|cool|warm|tone|worm|worth|on|off|percent|light|lamp|room|ceiling|\d)\b/i;
+  /\b(?:brightness|warmth|dim|brighter|cooler|coolness|warmer|cool|warm|tone|worm|worth|walmarts?|warmmer|wormer|warners?|watermels?|coalers?|coulers?|on|off|percent|light|lamp|room|ceiling|\d{1,3})\b/i;
 const LIGHT_CHAT_WWARMTH = /\bwwarmth\b/gi;
 const LIGHT_CHAT_WORM_LEVEL = /\bworm\s+(\d{1,3})\b/gi;
 const LIGHT_CHAT_WORTH_LEVEL = /\bworth\s+(\d{1,3})\b/gi;
+const LIGHT_CHAT_WALMART_WARMER = /\bwalmarts?\b/gi;
+const LIGHT_CHAT_WAL_MART_WARMER = /\bwal\s*marts?\b/gi;
+const LIGHT_CHAT_WARMMER = /\bwarmmers?\b/gi;
+const LIGHT_CHAT_WORMER = /\bwormers?\b/gi;
+const LIGHT_CHAT_WAR_MER = /\bwar\s+mers?\b/gi;
+const LIGHT_CHAT_WARM_ER = /\bwarm\s+ers?\b/gi;
+const LIGHT_CHAT_WARNER = /\bwarners?\b/gi;
+const LIGHT_CHAT_WATERMEL = /\bwatermels?\b/gi;
+const LIGHT_CHAT_COALER = /\bcoalers?\b/gi;
+const LIGHT_CHAT_COULER = /\bcoulers?\b/gi;
+const LIGHT_CHAT_COOL_ER = /\bcool\s+ers?\b/gi;
 const LIGHT_CHAT_SATELLITE_ROOM_LIGHT = /\bsatellite\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?light\b/gi;
 const LIGHT_CHAT_SATELLITE_ROOM_LAMP = /\bsatellite\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lamp\b/gi;
 const LIGHT_CHAT_SET_LITE = /\bset\s+lite\b/gi;
@@ -70,24 +81,108 @@ function looksLikeHomeLightChatCommand(message) {
   return false;
 }
 
-function normalizeLightChatTranscript(transcript) {
+const LIGHT_CHAT_FIX_RULES = [
+  { pattern: LIGHT_CHAT_WWARMTH, to: "warmth" },
+  { pattern: LIGHT_CHAT_WORM_LEVEL, to: "warmth $1" },
+  { pattern: LIGHT_CHAT_WORTH_LEVEL, to: "warmth $1" },
+  { pattern: LIGHT_CHAT_WALMART_WARMER, to: "warmer" },
+  { pattern: LIGHT_CHAT_WAL_MART_WARMER, to: "warmer" },
+  { pattern: LIGHT_CHAT_WARMMER, to: "warmer" },
+  { pattern: LIGHT_CHAT_WORMER, to: "warmer" },
+  { pattern: LIGHT_CHAT_WAR_MER, to: "warmer" },
+  { pattern: LIGHT_CHAT_WARM_ER, to: "warmer" },
+  { pattern: LIGHT_CHAT_WARNER, to: "warmer" },
+  { pattern: LIGHT_CHAT_WATERMEL, to: "warmer" },
+  { pattern: LIGHT_CHAT_COALER, to: "cooler" },
+  { pattern: LIGHT_CHAT_COULER, to: "cooler" },
+  { pattern: LIGHT_CHAT_COOL_ER, to: "cooler" },
+  { pattern: LIGHT_CHAT_SATELLITE_ROOM_LIGHT, to: "set the room light" },
+  { pattern: LIGHT_CHAT_SATELLITE_ROOM_LAMP, to: "set the room lamp" },
+  { pattern: LIGHT_CHAT_SET_LITE, to: "set light" },
+  { pattern: LIGHT_CHAT_SAT_LIGHT, to: "set light" },
+  { pattern: LIGHT_CHAT_SATELLITE, to: "set light" },
+];
+
+function escapeHtmlForUserSpeech(text) {
+  return String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function escapeRegExpForUserSpeech(text) {
+  return String(text || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function applyLightChatFixRules(text) {
+  let normalized = text;
+  const corrections = [];
+  for (const rule of LIGHT_CHAT_FIX_RULES) {
+    const flags = rule.pattern.flags.includes("g") ? rule.pattern.flags : `${rule.pattern.flags}g`;
+    const pattern = new RegExp(rule.pattern.source, flags);
+    normalized = normalized.replace(pattern, (match, ...groups) => {
+      let to = rule.to;
+      for (let index = 0; index < groups.length; index += 1) {
+        const group = groups[index];
+        if (group === undefined) {
+          continue;
+        }
+        to = to.replace(new RegExp(`\\$${index + 1}`, "g"), group);
+      }
+      corrections.push({ from: match, to });
+      return to;
+    });
+  }
+  return { normalized, corrections };
+}
+
+function normalizeLightChatTranscriptDetailed(transcript) {
   const cleaned = String(transcript || "").replace(/\s+/g, " ").trim();
   if (!cleaned) {
-    return cleaned;
+    return { normalized: cleaned, corrections: [] };
   }
   if (!looksLikeHomeLightChatCommand(cleaned)) {
-    return cleaned;
+    return { normalized: cleaned, corrections: [] };
   }
-  let normalized = cleaned.toLowerCase();
-  normalized = normalized.replace(LIGHT_CHAT_WWARMTH, "warmth");
-  normalized = normalized.replace(LIGHT_CHAT_WORM_LEVEL, "warmth $1");
-  normalized = normalized.replace(LIGHT_CHAT_WORTH_LEVEL, "warmth $1");
-  normalized = normalized.replace(LIGHT_CHAT_SATELLITE_ROOM_LIGHT, "set the room light");
-  normalized = normalized.replace(LIGHT_CHAT_SATELLITE_ROOM_LAMP, "set the room lamp");
-  normalized = normalized.replace(LIGHT_CHAT_SET_LITE, "set light");
-  normalized = normalized.replace(LIGHT_CHAT_SAT_LIGHT, "set light");
-  normalized = normalized.replace(LIGHT_CHAT_SATELLITE, "set light");
-  return normalized;
+  return applyLightChatFixRules(cleaned.toLowerCase());
+}
+
+function normalizeLightChatTranscript(transcript) {
+  return normalizeLightChatTranscriptDetailed(transcript).normalized;
+}
+
+function buildUserSpeechCorrectionHtml(normalized, corrections) {
+  const text = String(normalized || "").trim();
+  if (!text || !corrections.length) {
+    return null;
+  }
+  let html = escapeHtmlForUserSpeech(text);
+  const marked = new Set();
+  for (const fix of corrections) {
+    const heard = escapeHtmlForUserSpeech(fix.from);
+    const replacement = String(fix.to || "").trim();
+    if (!replacement) {
+      continue;
+    }
+    const words = replacement.split(/\s+/).filter(Boolean);
+    for (const word of words) {
+      const key = word.toLowerCase();
+      if (marked.has(key)) {
+        continue;
+      }
+      const re = new RegExp(`\\b(${escapeRegExpForUserSpeech(word)})\\b`, "i");
+      if (!re.test(html)) {
+        continue;
+      }
+      html = html.replace(
+        re,
+        `<span class="user-speech-fix" title="Heard: ${heard}">$1</span>`,
+      );
+      marked.add(key);
+    }
+  }
+  return html.includes("user-speech-fix") ? html : null;
 }
 
 function collapseTranscriptForCompare(text) {
@@ -98,15 +193,22 @@ function collapseTranscriptForCompare(text) {
 }
 
 function resolveVisibleLightTranscript(raw, normalized) {
+  return resolveUserLightSpeechDisplay(raw, normalized, []).text;
+}
+
+function resolveUserLightSpeechDisplay(raw, normalized, corrections = []) {
   const rawCmp = collapseTranscriptForCompare(raw);
   const normCmp = collapseTranscriptForCompare(normalized);
   if (!rawCmp) {
-    return String(normalized || "").trim();
+    const text = String(normalized || "").trim();
+    return { text, html: buildUserSpeechCorrectionHtml(text, corrections) };
   }
   if (normCmp && normCmp !== rawCmp) {
-    return String(normalized || "").trim();
+    const text = String(normalized || "").trim();
+    return { text, html: buildUserSpeechCorrectionHtml(text, corrections) };
   }
-  return String(raw || "").trim();
+  const text = String(raw || "").trim();
+  return { text, html: null };
 }
 
 function beginLightTargetFollowUp() {
