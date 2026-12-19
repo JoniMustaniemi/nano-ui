@@ -3,13 +3,17 @@ function isWorkingOnTask() {
 }
 
 
+function shouldKeepViewOpenWhileWorking() {
+  const view =
+    typeof getActiveViewSession === "function" ? getActiveViewSession() : null;
+  return view === "drive" || view === "category-home";
+}
+
 function applyControlsVisibility() {
   document.body.classList.toggle("controls-hidden", shouldSuppressControlsChrome());
   if (getDisplayState() === "working") {
     closeKeyboardPanel();
-    const keepDriveViewOpen =
-      typeof getActiveViewSession === "function" && getActiveViewSession() === "drive";
-    if (!keepDriveViewOpen) {
+    if (!shouldKeepViewOpenWhileWorking()) {
       closeViewSession({ reason: "working", restoreWake: false });
     }
   }
