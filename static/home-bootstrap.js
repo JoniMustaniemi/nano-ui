@@ -145,7 +145,7 @@ async function initApp() {
   initLowSpecControl();
   void initMeetingReminders();
   restoreBaseAnswer();
-  setVoiceStatus("Voice on standby.");
+  setVoiceStatus("");
   syncVoiceListeningState();
   await bootstrap();
 }

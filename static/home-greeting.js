@@ -169,17 +169,31 @@ function clearPendingState() {
   syncInputActions();
 }
 
+function shouldPreserveLightTargetFollowUp() {
+  return (
+    localLightTargetPromptActive ||
+    currentInputKind === "light_target" ||
+    (waitingForFollowUp && currentAnswerPendingKind === "light_target")
+  );
+}
+
 function applyPendingSnapshot(pending, proactive) {
   if (suppressPendingRearm) {
     clearPendingState();
     return;
   }
   if (!pending || typeof pending !== "object") {
+    if (shouldPreserveLightTargetFollowUp()) {
+      return;
+    }
     clearPendingState();
     return;
   }
   const kind = pending.kind;
   if (!kind) {
+    if (shouldPreserveLightTargetFollowUp()) {
+      return;
+    }
     clearPendingState();
     return;
   }
@@ -199,9 +213,12 @@ function applyPendingSnapshot(pending, proactive) {
   if (PENDING_SYSTEM_COMMAND_KINDS[kind] && typeof setPendingSystemCommand === "function") {
     setPendingSystemCommand(PENDING_SYSTEM_COMMAND_KINDS[kind]);
   }
+  if (kind === "light_target" && typeof beginLightTargetFollowUp === "function") {
+    beginLightTargetFollowUp();
+  }
   currentAnswerPendingKind = kind;
   currentPendingSnapshot = pending;
-  currentInputKind = null;
+  currentInputKind = kind === "light_target" ? "light_target" : null;
   ensureDirectAnswerListening(pendingListenStatus(kind));
   setYesNoConfirmationActive(VOICE_YES_NO_PENDING_KINDS.has(kind));
   syncInputActions();

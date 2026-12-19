@@ -94,7 +94,7 @@ async function setVoiceModeEnabled(enabled, { persist = true } = {}) {
     }
     syncVoiceModeToggleUi();
     setVoiceSupportNotice("");
-    setVoiceStatus("Voice on standby.");
+    setVoiceStatus("");
     if (typeof restoreBaseAnswer === "function") {
       restoreBaseAnswer();
     }
@@ -127,7 +127,7 @@ async function setVoiceModeEnabled(enabled, { persist = true } = {}) {
   await connectBrowserMicrophone();
   if (!isVoiceStatusOverridden()) {
     setVoiceStatus(
-      microphoneReady ? resolveVoiceModeStatusText() : `${VOICE_READY_HEADLINE} ${VOICE_STARTING_DETAIL}`,
+      microphoneReady ? resolveVoiceModeStatusText() : VOICE_STARTING_DETAIL,
     );
   }
   renderState();
@@ -164,5 +164,5 @@ function initVoiceModeControl() {
   }
 }
 
-let voiceAnswerPrompt = 'Say your answer after "hey nano".';
+let voiceAnswerPrompt = "Listening for your answer.";
 

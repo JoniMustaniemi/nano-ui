@@ -196,13 +196,22 @@ function armVoiceFollowUpIfNeeded(answerText, { inferCommandFromMessage } = {}) 
     Boolean(pendingSystemCommandId);
   const isTimerFollowUp = answerNeedsTimerDuration(answerText);
   const isLightTargetFollowUp = answerNeedsLightTargetDisambiguation(answerText);
+  let listenStatus = "Listening for your answer.";
+  if (isYesNoConfirmation) {
+    listenStatus = "Listening — say yes or no.";
+  } else if (isLightTargetFollowUp) {
+    listenStatus = pendingListenStatus("light_target");
+    currentAnswerPendingKind = "light_target";
+    if (typeof beginLightTargetFollowUp === "function") {
+      beginLightTargetFollowUp();
+    }
+  } else if (isTimerFollowUp) {
+    listenStatus = pendingListenStatus("timer_duration");
+  }
   const followUpPrompt = isYesNoConfirmation
     ? "Reply yes to confirm or no to cancel."
-    : 'Say your answer after "hey nano".';
-  setVoiceStatus('Say your answer after "hey nano".');
-  if (isLightTargetFollowUp) {
-    currentAnswerPendingKind = "light_target";
-  }
+    : listenStatus;
+  setVoiceStatus(listenStatus);
   armVoiceFollowUp(followUpPrompt, {
     yesNo: isYesNoConfirmation,
     inputKind: isLightTargetFollowUp
@@ -271,6 +280,9 @@ function prepareSubmitMessageState(message, source, commandHint, context) {
     waitingForFollowUp = false;
     waitingForVoiceAnswer = false;
     currentInputKind = null;
+    if (typeof clearLightTargetFollowUp === "function") {
+      clearLightTargetFollowUp();
+    }
     syncInputActions();
   }
 
@@ -389,6 +401,8 @@ async function handleChatVoiceFollowUp(answerText, shouldSpeak, message) {
     }
     if (!armVoiceFollowUpIfNeeded(answerText)) {
       returnToWakeDetection();
+    } else if (typeof rearmVoiceFollowUpListeningIfNeeded === "function") {
+      rearmVoiceFollowUpListeningIfNeeded();
     }
     suppressPendingRearm = false;
     return;
@@ -401,6 +415,9 @@ async function handleChatVoiceFollowUp(answerText, shouldSpeak, message) {
 
   if (armVoiceFollowUpIfNeeded(answerText, { inferCommandFromMessage: message })) {
     await playVoice(answerText);
+    if (typeof rearmVoiceFollowUpListeningIfNeeded === "function") {
+      rearmVoiceFollowUpListeningIfNeeded();
+    }
     return;
   }
 
@@ -440,7 +457,8 @@ async function submitMessage(message, source, commandHint, options = {}) {
     return;
   }
 
-  const displayMessage = String(options.displayMessage || "").trim() || message;
+  const explicitDisplay = String(options.displayMessage || "").trim();
+  const displayMessage = explicitDisplay || message;
   let chatMessage = message;
   if (
     (source === "voice" || source === "text") &&
@@ -448,7 +466,12 @@ async function submitMessage(message, source, commandHint, options = {}) {
   ) {
     chatMessage = normalizeLightChatTranscript(message);
   }
-  showUserSpeech(displayMessage);
+  const visibleSpeech =
+    explicitDisplay ||
+    (typeof resolveVisibleLightTranscript === "function"
+      ? resolveVisibleLightTranscript(displayMessage, chatMessage)
+      : displayMessage);
+  showUserSpeech(visibleSpeech);
   requestInFlight = true;
   if (!shouldSkipRequestAck(message, source, commandHint, context)) {
     await acknowledgeRequest(source, commandHint);
