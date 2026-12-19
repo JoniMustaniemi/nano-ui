@@ -1385,6 +1385,8 @@ def test_debug_panel_integration() -> None:
     assert "initDebugControl" in debug_js
     assert "toggleDebugPanelVisible" in debug_js
     assert "syncDebugTopToggleUi" in view_session_js
+    assert "collapseDebugPanelForViewModal" in view_session_js
+    assert "collapseDebugPanelForViewModal" in debug_js
     assert "nanoDebugChrome" in dom_js
     assert "debugToggleTop" in dom_js
     assert "syncDebugNanoState" in debug_js
@@ -1412,8 +1414,10 @@ def test_debug_panel_integration() -> None:
     assert 'data-debug-field="voice-listening"' in html_text
     assert 'data-debug-field="voice-mode"' in html_text
     assert 'data-debug-field="voice-live"' in html_text
-    assert 'data-debug-field="voice-submitted"' in html_text
+    assert 'data-debug-field="voice-submitted"' not in html_text
     assert 'data-debug-field="voice-error"' in html_text
+    assert 'data-debug-field="voice-mic-permission"' in html_text
+    assert 'data-debug-field="voice-stt"' not in html_text
     assert "<dt>Error</dt>" in html_text
     assert 'data-debug-field="listening-intent"' not in html_text
     assert 'data-debug-field="recognition"' not in html_text
@@ -1428,6 +1432,7 @@ def test_debug_panel_integration() -> None:
     assert html_text.index('id="nano-debug-chrome"') < html_text.index('id="nano-debug-panel"')
     assert "body.debug-mode-active .nano-debug-chrome .debug-toggle-chip" in css_text
     voice_wake_js = (STATIC_DIR / "home-voice-wake.js").read_text(encoding="utf-8")
+    assert "getDebugRecognitionSessionCounts" in voice_wake_js
     assert "getDebugRecognitionStatus" in voice_wake_js
     assert "setDebugVoiceError" in voice_wake_js
     events_js = (STATIC_DIR / "home-events.js").read_text(encoding="utf-8")
