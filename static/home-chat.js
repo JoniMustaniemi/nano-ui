@@ -425,6 +425,95 @@ async function handleChatVoiceFollowUp(answerText, shouldSpeak, message) {
   returnToWakeDetection();
 }
 
+async function completePiVoiceCommandResult(result) {
+  if (
+    typeof getActiveViewSession === "function" &&
+    getActiveViewSession() === "drive"
+  ) {
+    return;
+  }
+  if (requestInFlight || countdownCreateInFlight || stopwatchCreateInFlight) {
+    return;
+  }
+  const rawTranscript = String(result?.transcript || "").trim();
+  let message = rawTranscript;
+  if (wakeCommandArmed && typeof normalizeArmedVoiceCommand === "function") {
+    message = normalizeArmedVoiceCommand(rawTranscript) || "";
+  }
+  if (!message) {
+    message = String(result?.normalized_transcript || rawTranscript).trim();
+  }
+  if (!message) {
+    return;
+  }
+  if (typeof resetWakeCommandWindow === "function") {
+    resetWakeCommandWindow();
+  }
+  if (typeof clearPendingVoiceBuffer === "function") {
+    clearPendingVoiceBuffer();
+  }
+  if (typeof clearRecentVoiceSegments === "function") {
+    clearRecentVoiceSegments();
+  }
+
+  const context = buildSubmitMessageContext(message, "voice", null, {});
+  prepareSubmitMessageState(message, "voice", null, context);
+
+  let visibleSpeech = rawTranscript || message;
+  if (typeof normalizeLightChatTranscriptDetailed === "function") {
+    const detailed = normalizeLightChatTranscriptDetailed(message);
+    if (typeof resolveUserLightSpeechDisplay === "function") {
+      visibleSpeech = resolveUserLightSpeechDisplay(
+        rawTranscript || message,
+        detailed.normalized,
+        detailed.corrections,
+      ).text;
+    }
+  }
+  showUserSpeech(visibleSpeech);
+
+  requestInFlight = true;
+  if (!shouldSkipRequestAck(message, "voice", null, context)) {
+    await acknowledgeRequest("voice", null);
+  }
+
+  const answerText = String(result?.content || "").trim();
+  const shouldSpeak = result?.speak !== false;
+  let requestFailed = false;
+  if (typeof suspendWakeListening === "function") {
+    suspendWakeListening("request");
+  }
+  try {
+    if (!answerText) {
+      throw new Error("Voice command returned no answer.");
+    }
+    setAnswer(answerText, { deferClearUntilSpeech: shouldSpeak, allowDuringWorking: true });
+    replyStatus.textContent = "";
+    await refreshStorage();
+  } catch (error) {
+    requestFailed = true;
+    replyStatus.textContent = error.message;
+    returnToWakeDetection();
+  } finally {
+    if (typeof resumeWakeListening === "function") {
+      resumeWakeListening("request");
+    }
+    if (typeof syncWakeListening === "function") {
+      syncWakeListening();
+    }
+    await finalizeChatRequest(context);
+  }
+
+  if (requestFailed || !answerText) {
+    returnToWakeDetection();
+    return;
+  }
+  if (await handleChatSystemCommand(answerText, shouldSpeak)) {
+    return;
+  }
+  await handleChatVoiceFollowUp(answerText, shouldSpeak, message);
+}
+
 async function submitMessage(message, source, commandHint, options = {}) {
   if (
     source === "voice" &&

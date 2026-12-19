@@ -26,6 +26,7 @@
   "home-ui.js",
   "home-debug.js",
   "home-voice-controls.js",
+  "home-voice-kws.js",
   "home-voice-android-stt.js",
   "home-voice-wake.js",
   "home-voice-pending.js",

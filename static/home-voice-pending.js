@@ -54,12 +54,31 @@ function clearPendingVoiceSubmit() {
   }
 }
 
+function resolvePendingVoiceDebounceMs() {
+  if (
+    wakeCommandArmed &&
+    typeof usesAndroidPiStt === "function" &&
+    usesAndroidPiStt()
+  ) {
+    return PENDING_VOICE_DEBOUNCE_ARMED_MS;
+  }
+  return PENDING_VOICE_DEBOUNCE_MS;
+}
+
+function resolveWakeCommandGraceMs() {
+  if (lastWakeSource === "kws") {
+    return WAKE_COMMAND_GRACE_KWS_MS;
+  }
+  return WAKE_COMMAND_GRACE_MS;
+}
+
 function schedulePendingVoiceSubmit() {
   clearPendingVoiceSubmit();
+  const delayMs = resolvePendingVoiceDebounceMs();
   pendingVoiceSubmitTimer = window.setTimeout(() => {
     pendingVoiceSubmitTimer = null;
     void flushPendingVoiceSubmit();
-  }, PENDING_VOICE_DEBOUNCE_MS);
+  }, delayMs);
 }
 
 function extractVoiceCommandForSubmit(text) {
@@ -122,7 +141,7 @@ function detectWakeWordOnBuffer() {
   if (!text || !isWakeWordOnlyUtterance(text)) {
     return;
   }
-  armWakeCommandWindow();
+  armWakeCommandWindow({ source: "stt" });
   acknowledgeWakeWordOnly();
 }
 
@@ -151,8 +170,9 @@ async function flushPendingVoiceSubmit() {
       clearPendingVoiceBuffer();
       return;
     }
-    if (now - wakeCommandArmedAt < WAKE_COMMAND_GRACE_MS) {
-      const retryMs = Math.max(50, WAKE_COMMAND_GRACE_MS - (now - wakeCommandArmedAt) + 40);
+    const graceMs = resolveWakeCommandGraceMs();
+    if (now - wakeCommandArmedAt < graceMs) {
+      const retryMs = Math.max(50, graceMs - (now - wakeCommandArmedAt) + 40);
       clearPendingVoiceSubmit();
       pendingVoiceSubmitTimer = window.setTimeout(() => {
         pendingVoiceSubmitTimer = null;
@@ -203,8 +223,10 @@ async function flushPendingVoiceSubmit() {
   }
 }
 
-function armWakeCommandWindow() {
+function armWakeCommandWindow(options = {}) {
   clearPendingVoiceBuffer();
+  const source = String(options.source || lastWakeSource || "stt").trim();
+  lastWakeSource = source;
   wakeCommandArmed = true;
   wakeCommandArmedAt = Date.now();
   wakeCommandArmedUntil = wakeCommandArmedAt + WAKE_COMMAND_WINDOW_MS;
