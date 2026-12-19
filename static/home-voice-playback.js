@@ -81,15 +81,6 @@ async function syncVoiceListeningState() {
   }
 }
 
-function syncAndroidTapToListenUi() {
-  const button = document.getElementById("voice-tap-listen");
-  if (!button) {
-    return;
-  }
-  const show = voiceModeEnabled && usesAndroidPiStt();
-  button.hidden = !show;
-}
-
 function refreshVoiceModeUiAfterMicConnect() {
   if (!voiceModeEnabled) {
     return;
@@ -97,7 +88,6 @@ function refreshVoiceModeUiAfterMicConnect() {
   if (!isVoiceStatusOverridden() && typeof setVoiceStatus === "function") {
     setVoiceStatus(resolveVoiceModeStatusText());
   }
-  syncAndroidTapToListenUi();
   if (typeof renderState === "function") {
     renderState();
   }

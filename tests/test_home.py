@@ -245,7 +245,6 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "connectBrowserMicrophone" in voice_js
     assert 'nanoFetch("/api/voice/transcribe"' in voice_js
     assert "usesAndroidPiStt" in voice_js
-    assert "beginAndroidTapListenSession" in voice_js
     assert 'nanoFetch("/api/voice/mode"' not in voice_js
     assert 'nanoFetch("/api/voice/command"' not in activity_js
     assert 'submitMessage(message, "voice")' in voice_js
@@ -1473,7 +1472,7 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     )[0]
     assert 'suspendWakeListening("wake-ack")' in wake_ack_fn
     assert "resumeAndroidMicAfterWakeAck" in wake_ack_fn
-    assert "voice-tap-listen" in html_text
+    assert "voice-tap-listen" not in html_text
     assert "voice-android-mode" in html_text
     assert "formatDebugAndroidVoiceMode" in debug_js
     assert "playWakeAcknowledgment" in pending_js

@@ -694,23 +694,6 @@ body.view-section-opening .view-modal.open.view-modal--section-open.view-modal--
   accent-color: var(--accent);
 }
 
-.voice-tap-listen {
-  width: 100%;
-  margin-bottom: 0.75rem;
-  padding: clamp(12px, 2vh, 16px) clamp(16px, 3.5vw, 22px);
-  border-radius: 14px;
-  border: 1px solid rgba(var(--accent-rgb), 0.35);
-  background: rgba(var(--accent-rgb), 0.12);
-  color: inherit;
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.voice-tap-listen:hover {
-  border-color: rgba(var(--accent-rgb), 0.55);
-}
-
 .voice-app-mode {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

@@ -162,27 +162,6 @@ function applyUnsupportedVoiceModeState() {
   setVoiceSupportNotice(message);
 }
 
-function initAndroidTapToListenControl() {
-  const button = document.getElementById("voice-tap-listen");
-  if (!button || button.dataset.bound === "true") {
-    return;
-  }
-  button.dataset.bound = "true";
-  button.addEventListener("click", () => {
-    void (async () => {
-      await connectBrowserMicrophoneIfEnabled({ fromGesture: true });
-      if (usesAndroidPiStt()) {
-        await beginAndroidTapListenSession();
-      } else if (typeof beginRecognitionSession === "function") {
-        beginRecognitionSession({ source: "gesture" });
-      }
-      if (typeof refreshVoiceModeUiAfterMicConnect === "function") {
-        refreshVoiceModeUiAfterMicConnect();
-      }
-    })();
-  });
-}
-
 function initVoiceModeControl() {
   applyUnsupportedVoiceModeState();
   if (isVoiceRecognitionSupported()) {
@@ -191,10 +170,6 @@ function initVoiceModeControl() {
     voiceModeEnabled = false;
   }
   syncVoiceModeToggleUi();
-  initAndroidTapToListenControl();
-  if (typeof syncAndroidTapToListenUi === "function") {
-    syncAndroidTapToListenUi();
-  }
   if (voiceModeToggle && voiceModeToggle.dataset.bound !== "true") {
     voiceModeToggle.dataset.bound = "true";
     voiceModeToggle.addEventListener("change", () => {
