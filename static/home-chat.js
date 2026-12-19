@@ -195,13 +195,21 @@ function armVoiceFollowUpIfNeeded(answerText, { inferCommandFromMessage } = {}) 
     answerText.toLowerCase().includes("reply yes to proceed or no to cancel") ||
     Boolean(pendingSystemCommandId);
   const isTimerFollowUp = answerNeedsTimerDuration(answerText);
+  const isLightTargetFollowUp = answerNeedsLightTargetDisambiguation(answerText);
   const followUpPrompt = isYesNoConfirmation
     ? "Reply yes to confirm or no to cancel."
     : 'Say your answer after "hey nano".';
   setVoiceStatus('Say your answer after "hey nano".');
+  if (isLightTargetFollowUp) {
+    currentAnswerPendingKind = "light_target";
+  }
   armVoiceFollowUp(followUpPrompt, {
     yesNo: isYesNoConfirmation,
-    inputKind: isTimerFollowUp ? "timer_duration" : null,
+    inputKind: isLightTargetFollowUp
+      ? "light_target"
+      : isTimerFollowUp
+        ? "timer_duration"
+        : null,
   });
   return true;
 }
@@ -225,7 +233,9 @@ function buildSubmitMessageContext(message, source, commandHint, options = {}) {
       currentAnswerPendingKind === "service_restart_confirmation" ||
       currentAnswerPendingKind === "wipe_confirmation" ||
       currentAnswerPendingKind === "timer_duration" ||
-      currentInputKind === "timer_duration");
+      currentInputKind === "timer_duration" ||
+      currentAnswerPendingKind === "light_target" ||
+      currentInputKind === "light_target");
   const isTimerDurationSubmit =
     inputAnswer &&
     (currentAnswerPendingKind === "timer_duration" || currentInputKind === "timer_duration");
@@ -431,6 +441,13 @@ async function submitMessage(message, source, commandHint, options = {}) {
   }
 
   const displayMessage = String(options.displayMessage || "").trim() || message;
+  let chatMessage = message;
+  if (
+    (source === "voice" || source === "text") &&
+    typeof normalizeLightChatTranscript === "function"
+  ) {
+    chatMessage = normalizeLightChatTranscript(message);
+  }
   showUserSpeech(displayMessage);
   requestInFlight = true;
   if (!shouldSkipRequestAck(message, source, commandHint, context)) {
@@ -442,7 +459,7 @@ async function submitMessage(message, source, commandHint, options = {}) {
   let roomLight = null;
   let requestFailed = false;
   try {
-    const result = await sendChatRequest(message, source, commandHint, options);
+    const result = await sendChatRequest(chatMessage, source, commandHint, options);
     answerText = result.answerText;
     shouldSpeak = result.shouldSpeak;
     roomLight = result.roomLight ?? null;
