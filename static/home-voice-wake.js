@@ -40,6 +40,9 @@ let mobileRecognitionHadResults = false;
 let wakeWordRestartScheduledDelayMs = 0;
 let wakeWordRestartScheduledAt = 0;
 let pendingMobileRestartDelayMs = null;
+let recognitionSessionStartCount = 0;
+let recognitionSessionEndCount = 0;
+let lastRecognitionEndAt = 0;
 const wakeListeningSuspendReasons = new Set();
 
 const VOICE_UNSUPPORTED_MESSAGE =
@@ -339,9 +342,19 @@ function getRecognitionPauseReason() {
   return "";
 }
 
+function getDebugRecognitionSessionCounts() {
+  const now = Date.now();
+  return {
+    starts: recognitionSessionStartCount,
+    ends: recognitionSessionEndCount,
+    msSinceStart: lastRecognitionStartAt > 0 ? now - lastRecognitionStartAt : null,
+    msSinceEnd: lastRecognitionEndAt > 0 ? now - lastRecognitionEndAt : null,
+  };
+}
+
 function getDebugMobileRecognitionBackoff() {
   if (!isMobileVoiceDevice()) {
-    return { emptySessions: 0, restartInMs: null };
+    return { emptySessions: 0, restartInMs: null, suspendReasons: getWakeListeningSuspendReasons() };
   }
   let restartInMs = null;
   if (wakeWordRestartTimer !== null && wakeWordRestartScheduledAt > 0) {
@@ -513,6 +526,7 @@ function startWakeWordRecognition() {
 
   recognition.onstart = () => {
     lastRecognitionStartAt = Date.now();
+    recognitionSessionStartCount += 1;
     mobileRecognitionHadResults = false;
     microphoneReady = true;
     clearDebugVoiceCapture();
@@ -523,6 +537,9 @@ function startWakeWordRecognition() {
       setVoiceStatus(resolveVoiceModeStatusText());
     }
     renderState();
+    if (typeof syncDebugNanoState === "function") {
+      syncDebugNanoState();
+    }
   };
 
   recognition.onresult = (event) => {
@@ -573,6 +590,8 @@ function startWakeWordRecognition() {
 
   recognition.onend = () => {
     wakeWordRecognition = null;
+    lastRecognitionEndAt = Date.now();
+    recognitionSessionEndCount += 1;
     setVoiceInputStreamMuted(false);
     if (usesAndroidVadListening()) {
       resumeAndroidVadListeningAfterRecognition();
@@ -593,6 +612,9 @@ function startWakeWordRecognition() {
       pendingMobileRestartDelayMs = 300;
     }
     syncWakeListening();
+    if (typeof syncDebugNanoState === "function") {
+      syncDebugNanoState();
+    }
   };
 
   const tryStartRecognition = (muteStreamForCapture) => {

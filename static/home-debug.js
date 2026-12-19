@@ -2,6 +2,9 @@ const DEBUG_EMPTY = "—";
 const LEGACY_VOICE_DEBUG_STORAGE_KEY = "nano.voiceDebug";
 
 let debugVoiceLastError = DEBUG_EMPTY;
+let debugMicPermissionLabel = DEBUG_EMPTY;
+let debugMicPermissionCheckedAt = 0;
+const DEBUG_MIC_PERMISSION_REFRESH_MS = 2000;
 let debugConnectionHealthLabel = DEBUG_EMPTY;
 let debugActivityEventStreamOpen = false;
 
@@ -84,6 +87,17 @@ function syncDebugTopToggleUi() {
   }
 }
 
+function collapseDebugPanelForViewModal({ persist = true } = {}) {
+  if (!debugModeEnabled || !debugPanelVisible) {
+    return;
+  }
+  debugPanelVisible = false;
+  if (persist) {
+    saveDebugPanelVisible(false);
+  }
+  applyDebugPanelVisibility();
+}
+
 function toggleDebugPanelVisible() {
   if (!debugModeEnabled) {
     return;
@@ -157,7 +171,6 @@ function clearDebugVoiceCapture() {
 
 function clearDebugVoiceFields() {
   clearDebugVoiceCapture();
-  setDebugField("voice-submitted", DEBUG_EMPTY);
 }
 
 function clearDebugPanel() {
@@ -191,11 +204,10 @@ function updateDebugVoiceRecognition({ interim = "", finalChunk = "" } = {}) {
   }
 }
 
-function updateDebugVoiceSubmitted(message) {
+function updateDebugVoiceSubmitted(_message) {
   if (!debugModeEnabled) {
     return;
   }
-  setDebugField("voice-submitted", message || DEBUG_EMPTY);
   setDebugField("voice-live", DEBUG_EMPTY);
   syncDebugVoiceFields();
 }
@@ -210,6 +222,7 @@ function setDebugVoiceError(code) {
     return;
   }
   setDebugField("voice-error", formatDebugVoiceIssue());
+  void refreshDebugMicPermission({ force: true });
   syncDebugVoiceFields();
 }
 
@@ -285,6 +298,34 @@ function formatDebugVoiceIssue() {
     return resolveVoiceRecognitionErrorMessage(code);
   }
   return code;
+}
+
+async function refreshDebugMicPermission({ force = false } = {}) {
+  if (!debugModeEnabled) {
+    return;
+  }
+  const now = Date.now();
+  if (!force && now - debugMicPermissionCheckedAt < DEBUG_MIC_PERMISSION_REFRESH_MS) {
+    return;
+  }
+  debugMicPermissionCheckedAt = now;
+  if (!navigator.permissions?.query) {
+    debugMicPermissionLabel = "unknown (no Permissions API)";
+    setDebugField("voice-mic-permission", debugMicPermissionLabel);
+    return;
+  }
+  try {
+    const status = await navigator.permissions.query({ name: "microphone" });
+    debugMicPermissionLabel = status.state;
+    status.onchange = () => {
+      debugMicPermissionLabel = status.state;
+      debugMicPermissionCheckedAt = Date.now();
+      setDebugField("voice-mic-permission", debugMicPermissionLabel);
+    };
+  } catch (_error) {
+    debugMicPermissionLabel = "unknown";
+  }
+  setDebugField("voice-mic-permission", debugMicPermissionLabel);
 }
 
 function formatDebugVoiceListeningSummary() {
@@ -386,6 +427,10 @@ function syncDebugVoiceFields() {
   setDebugField("voice-mode", voiceModeEnabled ? "On" : "Off");
   setDebugField("voice-listening", formatDebugVoiceListeningSummary());
   setDebugField("voice-error", formatDebugVoiceIssue());
+  if (debugMicPermissionLabel !== DEBUG_EMPTY) {
+    setDebugField("voice-mic-permission", debugMicPermissionLabel);
+  }
+  void refreshDebugMicPermission();
 }
 
 function syncDebugNanoState() {
@@ -464,3 +509,4 @@ window.syncDebugVersionFromChip = syncDebugVersionFromChip;
 window.setDebugVoiceError = setDebugVoiceError;
 window.clearDebugVoiceError = clearDebugVoiceError;
 window.syncDebugTopToggleUi = syncDebugTopToggleUi;
+window.collapseDebugPanelForViewModal = collapseDebugPanelForViewModal;

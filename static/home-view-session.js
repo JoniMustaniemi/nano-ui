@@ -320,6 +320,9 @@ function setViewModalExpanded(expanded) {
     );
     commandsToggle.classList.toggle("active", expanded && viewSessionActive);
   }
+  if (expanded && viewSessionActive && typeof collapseDebugPanelForViewModal === "function") {
+    collapseDebugPanelForViewModal();
+  }
   if (typeof syncDebugTopToggleUi === "function") {
     syncDebugTopToggleUi();
   }

@@ -284,6 +284,15 @@ body.debug-mode-active .nano-debug-chrome {
   width: min(40rem, calc(100vw - 28px));
 }
 
+body.view-modal-open.debug-mode-active .nano-debug-chrome {
+  width: min(16.5rem, calc(100vw - 28px));
+  z-index: 38;
+}
+
+body.view-modal-open.debug-mode-active .nano-debug-panel:not([hidden]) {
+  max-height: min(22dvh, 176px);
+}
+
 body.debug-mode-active .nano-debug-chrome .debug-toggle-chip {
   display: none !important;
 }
