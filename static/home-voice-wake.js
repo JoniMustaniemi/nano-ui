@@ -157,6 +157,10 @@ function setVoiceInputStreamMuted(muted) {
 function releaseAndroidMicForRecognition() {
   stopVoiceVadMonitor();
   stopVoiceInputStream();
+  microphoneReady = false;
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
 }
 
 function resumeAndroidVadListeningAfterRecognition() {
@@ -172,11 +176,27 @@ function resumeAndroidVadListeningAfterRecognition() {
       return;
     }
     microphoneReady = true;
-    startVoiceVadMonitor();
+    syncWakeListening();
     if (typeof syncDebugNanoState === "function") {
       syncDebugNanoState();
     }
   })();
+}
+
+async function resumeAndroidMicAfterWakeAck() {
+  if (!usesAndroidVadListening() || !voiceModeEnabled) {
+    syncWakeListening();
+    return;
+  }
+  if (!shouldPauseWakeWordListening() && typeof isVoiceInputStreamActive === "function") {
+    if (!isVoiceInputStreamActive()) {
+      const streamReady = await ensureVoiceInputStream();
+      if (streamReady) {
+        microphoneReady = true;
+      }
+    }
+  }
+  syncWakeListening();
 }
 
 function measureMicInputLevel() {
@@ -462,7 +482,25 @@ function syncWakeListening() {
     return;
   }
   if (usesAndroidVadListening()) {
+    if (
+      wakeCommandArmed &&
+      typeof isWakeCommandListenActive === "function" &&
+      isWakeCommandListenActive() &&
+      startWakeWordRecognition()
+    ) {
+      if (typeof syncDebugNanoState === "function") {
+        syncDebugNanoState();
+      }
+      return;
+    }
+    if (typeof isVoiceInputStreamActive === "function" && !isVoiceInputStreamActive()) {
+      resumeAndroidVadListeningAfterRecognition();
+      return;
+    }
     startVoiceVadMonitor();
+    if (typeof syncDebugNanoState === "function") {
+      syncDebugNanoState();
+    }
     return;
   }
   if (startWakeWordRecognition()) {
@@ -700,8 +738,18 @@ function tryWakeWordOnInterim(transcript) {
     }
     if (!wakeCommandArmed) {
       armWakeCommandWindow();
-      acknowledgeWakeWordOnly();
-      clearPendingVoiceBuffer();
+      if (isWakeWordOnlyUtterance(text)) {
+        acknowledgeWakeWordOnly();
+      } else {
+        const match = matchWakeWordPrefix(text);
+        if (match) {
+          const afterWake = textAfterWakeWord(text, match);
+          if (afterWake) {
+            updatePendingVoiceBuffer(text);
+            schedulePendingVoiceSubmit();
+          }
+        }
+      }
     }
     return true;
   }
