@@ -88,9 +88,10 @@ function isMobileVoiceDevice() {
 }
 
 function usesAndroidVadListening() {
-  // Android cannot share getUserMedia with webkitSpeechRecognition; VAD-gated
-  // starts also lack a user gesture, so recognition never hears audio.
-  return false;
+  // Start SpeechRecognition only after VAD hears speech so idle Android sessions
+  // do not loop recognition.start/stop (OS double-beep). Release getUserMedia
+  // before each recognition session — Android cannot share the mic.
+  return isAndroidVoiceDevice();
 }
 
 function shouldKeepRecognitionAliveDuringSubmit() {
@@ -600,6 +601,12 @@ function startWakeWordRecognition() {
     lastRecognitionEndAt = Date.now();
     recognitionSessionEndCount += 1;
     setVoiceInputStreamMuted(false);
+    if (wakeAckInFlight) {
+      if (typeof syncDebugNanoState === "function") {
+        syncDebugNanoState();
+      }
+      return;
+    }
     if (usesAndroidVadListening()) {
       resumeAndroidVadListeningAfterRecognition();
       return;

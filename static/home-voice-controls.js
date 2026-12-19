@@ -201,6 +201,14 @@ function stopVoiceInputStream() {
 }
 
 function shouldAcquireVoiceInputStream() {
+  if (
+    typeof isAndroidVoiceDevice === "function" &&
+    isAndroidVoiceDevice() &&
+    typeof usesAndroidVadListening === "function" &&
+    usesAndroidVadListening()
+  ) {
+    return true;
+  }
   if (typeof isAndroidVoiceDevice === "function" && isAndroidVoiceDevice()) {
     return false;
   }

@@ -7,7 +7,7 @@ const ROOM_LIGHT_SET_MESSAGE = "Set the room light";
 const ROOM_LIGHT_DEFAULT_LIGHT_ID = "room";
 
 const LIGHT_CHAT_HOME_COMMAND_HINT =
-  /\b(?:brightness|warmth|dim|brighter|cooler|coolness|warmer|cool|warm|tone|worm|worth|walmarts?|warmmer|wormer|warners?|watermels?|coalers?|coulers?|on|off|percent|light|lamp|room|ceiling|\d{1,3})\b/i;
+  /\b(?:brightness|warmth|dim|brighter|cooler|coolness|warmer|cool|warm|tone|worm|worth|walmarts?|warmmer|wormer|warners?|watermels?|farmers?|formers?|burma|baltimore|larimer|coalers?|coulers?|on|off|percent|light|lamp|room|ceiling|\d{1,3})\b/i;
 const LIGHT_CHAT_WWARMTH = /\bwwarmth\b/gi;
 const LIGHT_CHAT_WORM_LEVEL = /\bworm\s+(\d{1,3})\b/gi;
 const LIGHT_CHAT_WORTH_LEVEL = /\bworth\s+(\d{1,3})\b/gi;
@@ -19,6 +19,11 @@ const LIGHT_CHAT_WAR_MER = /\bwar\s+mers?\b/gi;
 const LIGHT_CHAT_WARM_ER = /\bwarm\s+ers?\b/gi;
 const LIGHT_CHAT_WARNER = /\bwarners?\b/gi;
 const LIGHT_CHAT_WATERMEL = /\bwatermels?\b/gi;
+const LIGHT_CHAT_FARMER = /\bfarmers?\b/gi;
+const LIGHT_CHAT_FORMER = /\bformers?\b/gi;
+const LIGHT_CHAT_BURMA = /\bburma\b/gi;
+const LIGHT_CHAT_BALTIMORE = /\bbaltimore\b/gi;
+const LIGHT_CHAT_LARIMER = /\blarimer\b/gi;
 const LIGHT_CHAT_COALER = /\bcoalers?\b/gi;
 const LIGHT_CHAT_COULER = /\bcoulers?\b/gi;
 const LIGHT_CHAT_COOL_ER = /\bcool\s+ers?\b/gi;
@@ -93,6 +98,11 @@ const LIGHT_CHAT_FIX_RULES = [
   { pattern: LIGHT_CHAT_WARM_ER, to: "warmer" },
   { pattern: LIGHT_CHAT_WARNER, to: "warmer" },
   { pattern: LIGHT_CHAT_WATERMEL, to: "warmer" },
+  { pattern: LIGHT_CHAT_FARMER, to: "warmer" },
+  { pattern: LIGHT_CHAT_FORMER, to: "warmer" },
+  { pattern: LIGHT_CHAT_BURMA, to: "warmer" },
+  { pattern: LIGHT_CHAT_BALTIMORE, to: "warmer" },
+  { pattern: LIGHT_CHAT_LARIMER, to: "warmer" },
   { pattern: LIGHT_CHAT_COALER, to: "cooler" },
   { pattern: LIGHT_CHAT_COULER, to: "cooler" },
   { pattern: LIGHT_CHAT_COOL_ER, to: "cooler" },
