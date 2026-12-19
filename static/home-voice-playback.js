@@ -86,10 +86,7 @@ function syncAndroidTapToListenUi() {
   if (!button) {
     return;
   }
-  const show =
-    voiceModeEnabled &&
-    typeof isAndroidVoiceDevice === "function" &&
-    isAndroidVoiceDevice();
+  const show = voiceModeEnabled && usesAndroidPiStt();
   button.hidden = !show;
 }
 

@@ -24,6 +24,7 @@ function handleVoiceInterim(transcript) {
 function releaseMicrophone() {
   clearWakeListeningSuspensions();
   stopWakeWordRecognitionOnly();
+  stopAndroidVoiceCaptureIfNeeded();
   stopVoiceVadMonitor();
   clearDebugVoiceCapture();
   stopVoiceInputStream();
@@ -170,7 +171,9 @@ function initAndroidTapToListenControl() {
   button.addEventListener("click", () => {
     void (async () => {
       await connectBrowserMicrophoneIfEnabled({ fromGesture: true });
-      if (typeof beginRecognitionSession === "function") {
+      if (usesAndroidPiStt()) {
+        await beginAndroidTapListenSession();
+      } else if (typeof beginRecognitionSession === "function") {
         beginRecognitionSession({ source: "gesture" });
       }
       if (typeof refreshVoiceModeUiAfterMicConnect === "function") {
