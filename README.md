@@ -131,7 +131,6 @@ New feature code should add a `static/home-….js` file and a single entry in `h
 Specs written from the UI side for backend work on the Pi:
 
 - [Meeting reminders API](./docs/meeting-reminders-api.md) — calendar reminder persistence (implemented in core)
-- [Room light](./docs/room-light.md) — EGLO / awox-mesh quick actions (implemented in core + UI)
 
 ## Hosting
 

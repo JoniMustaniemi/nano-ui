@@ -3,6 +3,16 @@ const ROOM_LIGHT_WARMTH_STORAGE_KEY = "nano.roomLightWarmth";
 const ROOM_LIGHT_BRIGHTNESS_DEFAULT = 50;
 const ROOM_LIGHT_WARMTH_DEFAULT = 50;
 const ROOM_LIGHT_SET_MESSAGE = "Set the room light";
+/** Default fixture id; matches nano-core light_catalog single-room fixture today. */
+const ROOM_LIGHT_DEFAULT_LIGHT_ID = "room";
+
+const LIGHT_CHAT_HOME_COMMAND_HINT =
+  /\b(?:brightness|warmth|dim|brighter|cooler|coolness|warmer|on|off|percent|light|lamp|room|ceiling|\d)\b/i;
+const LIGHT_CHAT_SATELLITE_ROOM_LIGHT = /\bsatellite\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?light\b/gi;
+const LIGHT_CHAT_SATELLITE_ROOM_LAMP = /\bsatellite\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lamp\b/gi;
+const LIGHT_CHAT_SET_LITE = /\bset\s+lite\b/gi;
+const LIGHT_CHAT_SAT_LIGHT = /\bsat\s+light\b/gi;
+const LIGHT_CHAT_SATELLITE = /\bsatellite\b/gi;
 
 const ROOM_LIGHT_CANONICAL_MESSAGES = {
   turn_room_light_on: "Turn on the room light",
@@ -35,6 +45,43 @@ function clampRoomLightPercent(value, fallback) {
     return fallback;
   }
   return Math.min(100, Math.max(0, Math.round(parsed)));
+}
+
+function looksLikeHomeLightChatCommand(message) {
+  const lowered = String(message || "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!lowered) {
+    return false;
+  }
+  if (LIGHT_CHAT_HOME_COMMAND_HINT.test(lowered)) {
+    return true;
+  }
+  if (/\b(?:turn|lights?)\s+(?:on|off)\b/.test(lowered)) {
+    return true;
+  }
+  if (/\blights?\s+(?:on|off)\b/.test(lowered)) {
+    return true;
+  }
+  return false;
+}
+
+function normalizeLightChatTranscript(transcript) {
+  const cleaned = String(transcript || "").replace(/\s+/g, " ").trim();
+  if (!cleaned) {
+    return cleaned;
+  }
+  if (!looksLikeHomeLightChatCommand(cleaned)) {
+    return cleaned;
+  }
+  let normalized = cleaned.toLowerCase();
+  normalized = normalized.replace(LIGHT_CHAT_SATELLITE_ROOM_LIGHT, "set the room light");
+  normalized = normalized.replace(LIGHT_CHAT_SATELLITE_ROOM_LAMP, "set the room lamp");
+  normalized = normalized.replace(LIGHT_CHAT_SET_LITE, "set light");
+  normalized = normalized.replace(LIGHT_CHAT_SAT_LIGHT, "set light");
+  normalized = normalized.replace(LIGHT_CHAT_SATELLITE, "set light");
+  return normalized;
 }
 
 function getStoredRoomLightBrightness() {
@@ -140,6 +187,8 @@ function buildRoomLightCommandArguments(commandHint, options = {}) {
     const fromOptions = options.roomLightArguments;
     if (fromOptions && typeof fromOptions === "object") {
       return {
+        light_id:
+          String(fromOptions.light_id || "").trim() || ROOM_LIGHT_DEFAULT_LIGHT_ID,
         brightness: clampRoomLightPercent(
           fromOptions.brightness,
           getStoredRoomLightBrightness(),
@@ -148,7 +197,11 @@ function buildRoomLightCommandArguments(commandHint, options = {}) {
       };
     }
     const current = getCurrentRoomLightSliderValues();
-    return { brightness: current.brightness, warmth: current.warmth };
+    return {
+      light_id: ROOM_LIGHT_DEFAULT_LIGHT_ID,
+      brightness: current.brightness,
+      warmth: current.warmth,
+    };
   }
   return {};
 }

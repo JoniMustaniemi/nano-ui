@@ -1292,7 +1292,11 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "HUB_APP_TARGETS.add(sectionId)" in view_session_js
     assert "registerDynamicToolCategoryView(sectionId, category, meta.subtitle, meta.icon)" in render_js
     assert "hub-app-icon--home" in components_css
-    assert (ROOT_DIR / "docs" / "room-light.md").is_file()
+    assert 'ROOM_LIGHT_DEFAULT_LIGHT_ID = "room"' in room_light_js
+    assert "normalizeLightChatTranscript" in room_light_js
+    assert "light_id:" in room_light_js.split("function buildRoomLightCommandArguments", 1)[1].split(
+        "function usesRoomLightCommandEnvelope", 1
+    )[0]
 
 
 def test_room_light_chat_fast_path() -> None:
@@ -1330,6 +1334,32 @@ def test_room_light_chat_fast_path() -> None:
     assert 'view === "category-home"' in keep_open_fn
     assert "shouldKeepViewOpenWhileWorking()" in apply_fn
     assert 'reason: "working"' in apply_fn
+    assert "normalizeLightChatTranscript" in chat_js
+    assert "chatMessage" in chat_js
+    assert "sendChatRequest(chatMessage, source, commandHint, options)" in chat_js
+    submit_ctx_fn = chat_js.split("function buildSubmitMessageContext", 1)[1].split(
+        "function prepareSubmitMessageState", 1
+    )[0]
+    assert '"light_target"' in submit_ctx_fn
+    follow_up_fn = chat_js.split("function armVoiceFollowUpIfNeeded", 1)[1].split(
+        "function buildSubmitMessageContext", 1
+    )[0]
+    assert "answerNeedsLightTargetDisambiguation" in follow_up_fn
+    assert '"light_target"' in follow_up_fn
+
+
+def test_room_light_voice_handoff() -> None:
+    voice_js = _load_voice_js()
+    assert "function answerNeedsLightTargetDisambiguation" in voice_js
+    follow_up_fn = voice_js.split("function answerNeedsVoiceFollowUp", 1)[1].split(
+        "function pendingListenStatus", 1
+    )[0]
+    assert "answerNeedsLightTargetDisambiguation" in follow_up_fn
+    pending_fn = voice_js.split("function pendingListenStatus", 1)[1].split(
+        "function directAnswerListenStatus", 1
+    )[0]
+    assert "light_target:" in pending_fn
+    assert "Which light" in pending_fn or "which light" in pending_fn
 
 
 def test_saved_timers_panel_uses_runtime_state() -> None:

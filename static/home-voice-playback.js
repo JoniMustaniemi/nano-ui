@@ -253,10 +253,16 @@ function answerNeedsTimerDuration(text) {
   );
 }
 
+function answerNeedsLightTargetDisambiguation(text) {
+  const lowered = String(text || "").toLowerCase();
+  return /\bwhich light\b/.test(lowered) || lowered.includes("which light did you mean");
+}
+
 function answerNeedsVoiceFollowUp(text) {
   const lowered = text.toLowerCase();
   return (
     answerNeedsTimerDuration(text) ||
+    answerNeedsLightTargetDisambiguation(text) ||
     lowered.includes("reply yes to proceed or no to cancel") ||
     answerNeedsYesNoConfirmation(text)
   );
@@ -265,6 +271,7 @@ function answerNeedsVoiceFollowUp(text) {
 function pendingListenStatus(kind) {
   const labels = {
     timer_duration: 'Say a duration after "hey nano".',
+    light_target: 'Say which light after "hey nano".',
     wipe_confirmation: 'Say yes or no after "hey nano".',
     reboot_confirmation: 'Say yes or no after "hey nano".',
     service_restart_confirmation: 'Say yes or no after "hey nano".',
