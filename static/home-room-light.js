@@ -206,6 +206,83 @@ function updateRoomLightSliderValueDisplay(input, valueEl) {
   valueEl.textContent = formatRoomLightPercentLabel(Number(input.value));
 }
 
+function normalizeRoomLightChatPayload(payload) {
+  if (!payload || typeof payload !== "object") {
+    return null;
+  }
+  const patch = {};
+  if (payload.brightness !== undefined && payload.brightness !== null) {
+    patch.brightness = payload.brightness;
+  }
+  if (payload.warmth !== undefined && payload.warmth !== null) {
+    patch.warmth = payload.warmth;
+  }
+  return Object.keys(patch).length ? patch : null;
+}
+
+function parseRoomLightStateFromAnswer(content) {
+  const text = String(content || "").toLowerCase();
+  const patch = {};
+  const brightnessMatch = text.match(/\bbrightness\s+(\d{1,3})\s*%/);
+  if (brightnessMatch) {
+    patch.brightness = Number(brightnessMatch[1]);
+  }
+  const warmthMatch = text.match(/\bwarmth\s+(\d{1,3})\s*%/);
+  if (warmthMatch) {
+    patch.warmth = Number(warmthMatch[1]);
+  }
+  return Object.keys(patch).length ? patch : null;
+}
+
+function applyRoomLightSliderState(patch = {}) {
+  if (!patch || typeof patch !== "object") {
+    return false;
+  }
+  let changed = false;
+
+  if (patch.brightness !== undefined && patch.brightness !== null) {
+    const next = clampRoomLightPercent(patch.brightness, getStoredRoomLightBrightness());
+    storeRoomLightBrightness(next);
+    const brightnessInput = document.querySelector(".room-light-brightness-input");
+    if (brightnessInput) {
+      brightnessInput.value = String(next);
+      const valueEl = brightnessInput
+        .closest(".room-light-brightness")
+        ?.querySelector(".room-light-brightness-value");
+      updateRoomLightSliderValueDisplay(brightnessInput, valueEl);
+    }
+    changed = true;
+  }
+
+  if (patch.warmth !== undefined && patch.warmth !== null) {
+    const next = clampRoomLightPercent(patch.warmth, getStoredRoomLightWarmth());
+    storeRoomLightWarmth(next);
+    const warmthInput = document.querySelector(".room-light-warmth-input");
+    if (warmthInput) {
+      warmthInput.value = String(next);
+      const valueEl = warmthInput
+        .closest(".room-light-warmth")
+        ?.querySelector(".room-light-warmth-value");
+      updateRoomLightSliderValueDisplay(warmthInput, valueEl);
+    }
+    changed = true;
+  }
+
+  return changed;
+}
+
+function syncRoomLightFromChatPayload(payload, answerText) {
+  const fromPayload = normalizeRoomLightChatPayload(payload);
+  if (fromPayload && applyRoomLightSliderState(fromPayload)) {
+    return true;
+  }
+  const fromAnswer = parseRoomLightStateFromAnswer(answerText);
+  if (fromAnswer && applyRoomLightSliderState(fromAnswer)) {
+    return true;
+  }
+  return false;
+}
+
 async function applyRoomLightSettings({ brightness, warmth, displayMessage } = {}) {
   if (isRoomLightCommandBusyBlocked()) {
     if (replyStatus) {
@@ -231,9 +308,6 @@ async function applyRoomLightSettings({ brightness, warmth, displayMessage } = {
     category: "Home",
     message: ROOM_LIGHT_SET_MESSAGE,
   });
-  if (isViewSessionActive()) {
-    closeViewSession({ reason: "ui", restoreWake: false });
-  }
   await submitMessage(ROOM_LIGHT_SET_MESSAGE, "command", commandHint, {
     displayMessage: resolvedDisplay,
     roomLightArguments: { brightness: nextBrightness, warmth: nextWarmth },

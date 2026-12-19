@@ -2,6 +2,15 @@
 
 Web front end for [Nano Core](https://github.com/JoniMustaniemi/nano-core). Open it in a browser to use Nano on the Raspberry Pi.
 
+This repository is part of the **Nano** project:
+
+| Project | What it is |
+|---------|------------|
+| [**Nano Core**](https://github.com/JoniMustaniemi/nano-core) | The assistant on your Raspberry Pi: chat, voice, timers, calendar, and the API other clients call. |
+| [**Nano UI**](https://github.com/JoniMustaniemi/nano-ui) | **This repo.** Browser front end for Nano Core. |
+| [**Nano Watch**](https://github.com/JoniMustaniemi/nano-watch-companion) | Windows tray app: watch displays, run screen rules, optionally forward matches to Core. |
+| [**Nano SailfishOS**](https://github.com/JoniMustaniemi/nano-sailfishOS) | Thin Android chat client for the Commodore Callback 8020 (text + quick commands, no browser). |
+
 ## How it works
 
 ```mermaid

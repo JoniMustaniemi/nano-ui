@@ -317,6 +317,7 @@ async function sendChatRequest(message, source, commandHint, options = {}) {
   return {
     answerText: data.content,
     shouldSpeak: data.speak !== false,
+    roomLight: data.room_light ?? null,
   };
 }
 
@@ -438,11 +439,13 @@ async function submitMessage(message, source, commandHint, options = {}) {
 
   let answerText = "";
   let shouldSpeak = true;
+  let roomLight = null;
   let requestFailed = false;
   try {
     const result = await sendChatRequest(message, source, commandHint, options);
     answerText = result.answerText;
     shouldSpeak = result.shouldSpeak;
+    roomLight = result.roomLight ?? null;
     if (shouldSkipTimerStartSpeech(context)) {
       shouldSpeak = false;
     }
@@ -479,6 +482,10 @@ async function submitMessage(message, source, commandHint, options = {}) {
     }
     void beginNanoReconnect(pendingReconnectKind);
     return;
+  }
+
+  if (typeof syncRoomLightFromChatPayload === "function") {
+    syncRoomLightFromChatPayload(roomLight, answerText);
   }
 
   if (await handleChatSystemCommand(answerText, shouldSpeak)) {

@@ -1252,6 +1252,11 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "Set the room light to" in room_light_js
     assert 'ROOM_LIGHT_SET_MESSAGE = "Set the room light"' in room_light_js
     assert "setRoomLightControlsDisabled" in tool_commands_js
+    assert "syncRoomLightFromChatPayload" in room_light_js
+    assert "applyRoomLightSliderState" in room_light_js
+    assert "closeViewSession" not in room_light_js.split("function applyRoomLightSettings", 1)[
+        1
+    ].split("function createRoomLightSliderRow", 1)[0]
     assert "syncToolCategoryPanelHostVisibility" in view_session_js
     assert "toolCategoryPanelNeedsRender" in render_js
     assert "console-app--home" in render_js
@@ -1277,8 +1282,15 @@ def test_room_light_chat_fast_path() -> None:
     assert "usedRoomLightCommandEnvelope" in chat_js
     assert "postAgentChatBody" in chat_js
     assert "options.displayMessage" in chat_js
+    assert "roomLight" in chat_js
+    assert "syncRoomLightFromChatPayload" in chat_js
     skip_ack_fn = chat_js.split("function shouldSkipRequestAck", 1)[1].split("function shouldSkipTimerStartSpeech", 1)[0]
     assert "isRoomLightToolCommand" in skip_ack_fn
+    run_tool_fn = tool_commands_js.split("async function runToolCommand", 1)[1].split(
+        "async function", 1
+    )[0]
+    assert "roomLightCommand" in run_tool_fn
+    assert "!roomLightCommand" in run_tool_fn
 
 
 def test_saved_timers_panel_uses_runtime_state() -> None:
