@@ -122,9 +122,6 @@ function syncVoiceModeToggleUi() {
   voiceModeToggle.setAttribute("aria-checked", voiceModeEnabled ? "true" : "false");
   voiceModeToggle.disabled = !supported;
   syncVoiceAppPresentation();
-  if (typeof syncAndroidTapToListenUi === "function") {
-    syncAndroidTapToListenUi();
-  }
 }
 
 function syncVoiceAppPresentation() {
@@ -151,7 +148,12 @@ function setVoiceSupportNotice(text) {
 }
 
 function resolveVoiceRecognitionErrorMessage(errorCode) {
-  switch (errorCode) {
+  const code = String(errorCode || "").trim();
+  const lowered = code.toLowerCase();
+  if (lowered === "no-speech" || lowered.includes("no speech detected")) {
+    return "";
+  }
+  switch (code) {
     case "not-allowed":
     case "service-not-allowed":
       return "Microphone access was not granted.";
@@ -162,12 +164,18 @@ function resolveVoiceRecognitionErrorMessage(errorCode) {
     case "language-not-supported":
       return "Speech recognition is not available for this language.";
     default:
-      return `Speech recognition failed: ${errorCode}`;
+      return `Speech recognition failed: ${code}`;
   }
 }
 
 function reportVoiceRecognitionError(errorCode) {
   const message = resolveVoiceRecognitionErrorMessage(errorCode);
+  if (!message) {
+    if (typeof clearDebugVoiceError === "function") {
+      clearDebugVoiceError();
+    }
+    return;
+  }
   if (
     errorCode === "not-allowed" ||
     errorCode === "service-not-allowed" ||

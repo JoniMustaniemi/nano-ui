@@ -214,7 +214,13 @@ function updateDebugVoiceSubmitted(_message) {
 
 function setDebugVoiceError(code) {
   const normalized = String(code || "").trim();
-  if (!normalized || normalized === "aborted" || normalized === "no-speech") {
+  const lowered = normalized.toLowerCase();
+  if (
+    !normalized ||
+    normalized === "aborted" ||
+    normalized === "no-speech" ||
+    lowered.includes("no speech detected")
+  ) {
     return;
   }
   debugVoiceLastError = normalized;
