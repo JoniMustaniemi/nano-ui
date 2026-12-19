@@ -116,6 +116,7 @@ aria-label="Menu"
 <section class="nano-debug-section nano-debug-section--voice" aria-label="Voice">
 <dl class="nano-debug-fields nano-debug-fields--transcripts">
 <div class="nano-debug-field nano-debug-field--compact"><dt>Voice mode</dt><dd data-debug-field="voice-mode">—</dd></div>
+<div class="nano-debug-field nano-debug-field--compact"><dt>Android mode</dt><dd data-debug-field="voice-android-mode">—</dd></div>
 <div class="nano-debug-field nano-debug-field--full"><dt>Listening</dt><dd data-debug-field="voice-listening">—</dd></div>
 <div class="nano-debug-field nano-debug-field--compact"><dt>Mic permission</dt><dd data-debug-field="voice-mic-permission">—</dd></div>
 <div class="nano-debug-field nano-debug-field--full"><dt>Hearing now</dt><dd class="nano-debug-value--live" data-debug-field="voice-live">—</dd></div>
@@ -725,6 +726,15 @@ aria-label="Voice volume"
 </span>
 </div>
 </div>
+
+<button
+id="voice-tap-listen"
+class="voice-tap-listen"
+type="button"
+hidden
+>
+Tap to listen
+</button>
 
 <label class="voice-app-mode" for="voice-mode-toggle">
 <span class="voice-app-mode__icon" aria-hidden="true">

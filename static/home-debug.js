@@ -425,6 +425,9 @@ function syncDebugConnectionFields() {
 
 function syncDebugVoiceFields() {
   setDebugField("voice-mode", voiceModeEnabled ? "On" : "Off");
+  const androidMode =
+    typeof formatDebugAndroidVoiceMode === "function" ? formatDebugAndroidVoiceMode() : "n/a";
+  setDebugField("voice-android-mode", androidMode);
   setDebugField("voice-listening", formatDebugVoiceListeningSummary());
   setDebugField("voice-error", formatDebugVoiceIssue());
   if (debugMicPermissionLabel !== DEBUG_EMPTY) {

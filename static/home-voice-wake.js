@@ -1,5 +1,8 @@
 function matchWakeWordPrefix(text) {
-  const trimmed = (text || "").trim();
+  const trimmed =
+    typeof normalizeWakeTranscriptText === "function"
+      ? normalizeWakeTranscriptText(text)
+      : String(text || "").trim();
   if (!trimmed) {
     return null;
   }
@@ -16,8 +19,11 @@ const PENDING_VOICE_DEBOUNCE_MS = 900;
 const MOBILE_RECOGNITION_RESTART_MIN_MS = 2500;
 const VAD_SPEECH_THRESHOLD = 0.045;
 const VAD_SPEECH_HOLD_MS = 280;
+const SPEECH_RECOGNITION_PRIME_MS = 60000;
+const ANDROID_WAKE_WINDOW_RESTART_MS = 120;
 
 let wakeWordRecognition = null;
+let speechRecognitionPrimedUntil = 0;
 let voiceInputStream = null;
 let recognitionPaused = false;
 let wakeWordRestartTimer = null;
@@ -92,6 +98,46 @@ function usesAndroidVadListening() {
   // do not loop recognition.start/stop (OS double-beep). Release getUserMedia
   // before each recognition session — Android cannot share the mic.
   return isAndroidVoiceDevice();
+}
+
+function isSpeechRecognitionPrimed() {
+  return speechRecognitionPrimedUntil > Date.now();
+}
+
+function markSpeechRecognitionPrimed() {
+  speechRecognitionPrimedUntil = Date.now() + SPEECH_RECOGNITION_PRIME_MS;
+}
+
+function shouldUseRecognitionContinuous() {
+  if (usesAndroidVadListening()) {
+    return false;
+  }
+  return !isMobileVoiceDevice();
+}
+
+function formatDebugAndroidVoiceMode() {
+  if (!usesAndroidVadListening() || !voiceModeEnabled) {
+    return "n/a";
+  }
+  if (wakeCommandArmed && typeof isWakeCommandListenActive === "function" && isWakeCommandListenActive()) {
+    return "wakeArmed";
+  }
+  if (wakeWordRecognition) {
+    return "recognizing";
+  }
+  if (shouldPauseWakeWordListening()) {
+    return "paused";
+  }
+  if (!isSpeechRecognitionPrimed()) {
+    return "needsTap";
+  }
+  if (voiceVadFrame !== null) {
+    return "watching";
+  }
+  if (typeof isVoiceInputStreamActive === "function" && isVoiceInputStreamActive()) {
+    return "watching";
+  }
+  return "needsTap";
 }
 
 function shouldKeepRecognitionAliveDuringSubmit() {
@@ -196,6 +242,17 @@ async function resumeAndroidMicAfterWakeAck() {
       }
     }
   }
+  if (
+    wakeCommandArmed &&
+    typeof isWakeCommandListenActive === "function" &&
+    isWakeCommandListenActive() &&
+    beginRecognitionSession({ source: "wakeWindow" })
+  ) {
+    if (typeof syncDebugNanoState === "function") {
+      syncDebugNanoState();
+    }
+    return;
+  }
   syncWakeListening();
 }
 
@@ -288,10 +345,13 @@ async function startWakeWordRecognitionFromVad() {
   if (!usesAndroidVadListening() || wakeWordRecognition || shouldPauseWakeWordListening()) {
     return;
   }
-  await resumeVoiceVadContext();
-  if (!startWakeWordRecognition()) {
+  if (!beginRecognitionSession({ source: "vad" })) {
     startVoiceVadMonitor();
   }
+}
+
+function startWakeWordRecognitionFromUserGesture() {
+  return beginRecognitionSession({ source: "gesture" });
 }
 
 function startVoiceVadMonitor() {
@@ -406,6 +466,11 @@ function primeVoiceRecognitionFromUserGesture() {
   if (shouldPauseWakeWordListening()) {
     return Boolean(wakeWordRecognition);
   }
+  if (usesAndroidVadListening() && !wakeWordRecognition) {
+    if (beginRecognitionSession({ source: "gesture" })) {
+      return true;
+    }
+  }
   syncWakeListening();
   return Boolean(wakeWordRecognition);
 }
@@ -486,7 +551,7 @@ function syncWakeListening() {
       wakeCommandArmed &&
       typeof isWakeCommandListenActive === "function" &&
       isWakeCommandListenActive() &&
-      startWakeWordRecognition()
+      beginRecognitionSession({ source: "wakeWindow" })
     ) {
       if (typeof syncDebugNanoState === "function") {
         syncDebugNanoState();
@@ -503,7 +568,7 @@ function syncWakeListening() {
     }
     return;
   }
-  if (startWakeWordRecognition()) {
+  if (beginRecognitionSession({ source: "desktop" })) {
     return;
   }
   const fallbackDelay =
@@ -550,10 +615,29 @@ function scheduleWakeWordRestart(delayMs = 300) {
   }, delayMs);
 }
 
-function startWakeWordRecognition() {
+function beginRecognitionSession(options = {}) {
+  const source = String(options.source || "desktop").trim() || "desktop";
   if (shouldPauseWakeWordListening() || wakeWordRecognition) {
     return false;
   }
+  if (source === "vad" && usesAndroidVadListening() && !isSpeechRecognitionPrimed()) {
+    return false;
+  }
+  return createAndStartRecognitionSession(source);
+}
+
+function startWakeWordRecognition(options = {}) {
+  if (options.fromUserGesture) {
+    return beginRecognitionSession({ source: "gesture" });
+  }
+  if (options.keepVadStream) {
+    return beginRecognitionSession({ source: "vad" });
+  }
+  const source = options.source || (usesAndroidVadListening() ? "wakeWindow" : "desktop");
+  return beginRecognitionSession({ source });
+}
+
+function createAndStartRecognitionSession(sessionSource) {
   const SpeechRecognition = getSpeechRecognitionConstructor();
   if (!SpeechRecognition) {
     return false;
@@ -566,7 +650,7 @@ function startWakeWordRecognition() {
   const recognition = new SpeechRecognition();
   wakeWordRecognition = recognition;
   const mobileRecognition = isMobileVoiceDevice();
-  recognition.continuous = usesAndroidVadListening() ? true : !mobileRecognition;
+  recognition.continuous = shouldUseRecognitionContinuous();
   recognition.interimResults = true;
   recognition.lang = VOICE_RECOGNITION_LANG;
 
@@ -574,11 +658,13 @@ function startWakeWordRecognition() {
     lastRecognitionStartAt = Date.now();
     recognitionSessionStartCount += 1;
     mobileRecognitionHadResults = false;
-    const streamLive =
-      typeof isVoiceInputStreamActive === "function" && isVoiceInputStreamActive();
-    if (!usesAndroidVadListening() || streamLive) {
-      microphoneReady = true;
+    if (
+      usesAndroidVadListening() &&
+      (sessionSource === "gesture" || sessionSource === "wakeWindow" || sessionSource === "desktop")
+    ) {
+      markSpeechRecognitionPrimed();
     }
+    microphoneReady = true;
     clearDebugVoiceCapture();
     if (typeof clearDebugVoiceError === "function") {
       clearDebugVoiceError();
@@ -650,6 +736,25 @@ function startWakeWordRecognition() {
       return;
     }
     if (usesAndroidVadListening()) {
+      if (
+        wakeCommandArmed &&
+        typeof isWakeCommandListenActive === "function" &&
+        isWakeCommandListenActive()
+      ) {
+        clearWakeWordRestartTimer();
+        wakeWordRestartScheduledDelayMs = ANDROID_WAKE_WINDOW_RESTART_MS;
+        wakeWordRestartScheduledAt = Date.now();
+        wakeWordRestartTimer = window.setTimeout(() => {
+          wakeWordRestartTimer = null;
+          wakeWordRestartScheduledDelayMs = 0;
+          wakeWordRestartScheduledAt = 0;
+          beginRecognitionSession({ source: "wakeWindow" });
+        }, ANDROID_WAKE_WINDOW_RESTART_MS);
+        if (typeof syncDebugNanoState === "function") {
+          syncDebugNanoState();
+        }
+        return;
+      }
       resumeAndroidVadListeningAfterRecognition();
       return;
     }
@@ -734,9 +839,13 @@ function tryWakeWordOnInterim(transcript) {
 
   for (const candidate of voiceTranscriptCandidates(text)) {
     const trimmedCandidate = candidate.trim();
+    const normalizedCandidate =
+      typeof normalizeWakeTranscriptText === "function"
+        ? normalizeWakeTranscriptText(candidate)
+        : trimmedCandidate;
     if (
       !matchWakeWordPrefix(candidate) &&
-      !WAKE_NAME_ONLY_PATTERN.test(trimmedCandidate)
+      !WAKE_NAME_ONLY_PATTERN.test(normalizedCandidate)
     ) {
       continue;
     }
@@ -793,3 +902,7 @@ function initWakeListeningLifecycle() {
 }
 
 initWakeListeningLifecycle();
+
+window.beginRecognitionSession = beginRecognitionSession;
+window.startWakeWordRecognitionFromUserGesture = startWakeWordRecognitionFromUserGesture;
+window.formatDebugAndroidVoiceMode = formatDebugAndroidVoiceMode;

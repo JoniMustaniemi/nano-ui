@@ -81,6 +81,18 @@ async function syncVoiceListeningState() {
   }
 }
 
+function syncAndroidTapToListenUi() {
+  const button = document.getElementById("voice-tap-listen");
+  if (!button) {
+    return;
+  }
+  const show =
+    voiceModeEnabled &&
+    typeof isAndroidVoiceDevice === "function" &&
+    isAndroidVoiceDevice();
+  button.hidden = !show;
+}
+
 function refreshVoiceModeUiAfterMicConnect() {
   if (!voiceModeEnabled) {
     return;
@@ -88,6 +100,7 @@ function refreshVoiceModeUiAfterMicConnect() {
   if (!isVoiceStatusOverridden() && typeof setVoiceStatus === "function") {
     setVoiceStatus(resolveVoiceModeStatusText());
   }
+  syncAndroidTapToListenUi();
   if (typeof renderState === "function") {
     renderState();
   }
@@ -101,11 +114,13 @@ async function maybeStartListeningAfterGesture() {
     typeof isVoiceInputStreamActive === "function" && isVoiceInputStreamActive();
   if (!microphoneReady || !streamLive) {
     await connectBrowserMicrophoneIfEnabled({ fromGesture: true });
+  }
+  if (typeof beginRecognitionSession === "function") {
+    beginRecognitionSession({ source: "gesture" });
+  } else if (typeof primeVoiceRecognitionFromUserGesture === "function") {
+    primeVoiceRecognitionFromUserGesture();
   } else if (!wakeWordRecognition && !shouldPauseWakeWordListening()) {
     syncWakeListening();
-  }
-  if (typeof primeVoiceRecognitionFromUserGesture === "function") {
-    primeVoiceRecognitionFromUserGesture();
   }
   refreshVoiceModeUiAfterMicConnect();
 }

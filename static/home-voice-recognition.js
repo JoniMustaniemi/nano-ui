@@ -32,9 +32,10 @@ function releaseMicrophone() {
   resetWakeCommandWindow();
   clearRecentVoiceSegments();
   microphoneReady = false;
+  speechRecognitionPrimedUntil = 0;
 }
 
-async function connectBrowserMicrophone() {
+async function connectBrowserMicrophone({ fromGesture = false } = {}) {
   if (!voiceModeEnabled) {
     releaseMicrophone();
     return false;
@@ -60,7 +61,9 @@ async function connectBrowserMicrophone() {
     }
     return true;
   }
-  syncWakeListening();
+  if (!fromGesture) {
+    syncWakeListening();
+  }
   if (typeof refreshVoiceModeUiAfterMicConnect === "function") {
     refreshVoiceModeUiAfterMicConnect();
   }
@@ -76,7 +79,7 @@ async function connectBrowserMicrophoneIfEnabled({ fromGesture = false } = {}) {
   if (!fromGesture && !microphoneReady && !streamLive) {
     return;
   }
-  await connectBrowserMicrophone();
+  await connectBrowserMicrophone({ fromGesture });
 }
 
 async function handleVoiceTranscript(transcript) {
@@ -158,6 +161,25 @@ function applyUnsupportedVoiceModeState() {
   setVoiceSupportNotice(message);
 }
 
+function initAndroidTapToListenControl() {
+  const button = document.getElementById("voice-tap-listen");
+  if (!button || button.dataset.bound === "true") {
+    return;
+  }
+  button.dataset.bound = "true";
+  button.addEventListener("click", () => {
+    void (async () => {
+      await connectBrowserMicrophoneIfEnabled({ fromGesture: true });
+      if (typeof beginRecognitionSession === "function") {
+        beginRecognitionSession({ source: "gesture" });
+      }
+      if (typeof refreshVoiceModeUiAfterMicConnect === "function") {
+        refreshVoiceModeUiAfterMicConnect();
+      }
+    })();
+  });
+}
+
 function initVoiceModeControl() {
   applyUnsupportedVoiceModeState();
   if (isVoiceRecognitionSupported()) {
@@ -166,6 +188,10 @@ function initVoiceModeControl() {
     voiceModeEnabled = false;
   }
   syncVoiceModeToggleUi();
+  initAndroidTapToListenControl();
+  if (typeof syncAndroidTapToListenUi === "function") {
+    syncAndroidTapToListenUi();
+  }
   if (voiceModeToggle && voiceModeToggle.dataset.bound !== "true") {
     voiceModeToggle.dataset.bound = "true";
     voiceModeToggle.addEventListener("change", () => {

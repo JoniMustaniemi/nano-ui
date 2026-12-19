@@ -97,7 +97,10 @@ function resolvePendingVoiceMessage(merged) {
 }
 
 function isWakeWordOnlyUtterance(text) {
-  const trimmed = (text || "").trim();
+  const trimmed =
+    typeof normalizeWakeTranscriptText === "function"
+      ? normalizeWakeTranscriptText(text)
+      : (text || "").trim();
   if (!trimmed) {
     return false;
   }
