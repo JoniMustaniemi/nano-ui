@@ -1,7 +1,8 @@
-const ANDROID_UTTERANCE_END_SILENCE_MS = 1100;
-const ANDROID_UTTERANCE_MAX_MS = 14000;
+const ANDROID_UTTERANCE_END_SILENCE_MS = 1000;
+const ANDROID_UTTERANCE_MAX_MS = 12000;
 const ANDROID_TRANSCRIBE_MIN_MS = 550;
-const ANDROID_SPEECH_HOLD_BEFORE_END_MS = 380;
+const ANDROID_VAD_START_HOLD_MS = 90;
+const ANDROID_MIN_RECORD_MS_BEFORE_SILENCE_END = 1200;
 
 let androidMediaRecorder = null;
 let androidRecordedChunks = [];
@@ -126,15 +127,50 @@ async function transcribeAndroidAudioBlob(blob) {
   return String(data?.transcript || "").trim();
 }
 
+function androidWakeTextFromPiTranscript(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) {
+    return "";
+  }
+  let merged = trimmed;
+  let prior = "";
+  if (typeof combinedRecentVoiceText === "function") {
+    prior = combinedRecentVoiceText().trim();
+    if (prior && !trimmed.toLowerCase().includes(prior.toLowerCase().slice(0, 8))) {
+      merged = `${prior} ${trimmed}`.trim();
+    }
+  }
+  if (
+    !prior &&
+    /^no$/i.test(trimmed) &&
+    !wakeCommandArmed &&
+    !waitingForVoiceAnswer &&
+    !waitingForFollowUp
+  ) {
+    merged = "hey no";
+  }
+  if (typeof normalizeWakeTranscriptText === "function") {
+    return (
+      normalizeWakeTranscriptText(merged) ||
+      normalizeWakeTranscriptText(trimmed) ||
+      trimmed
+    );
+  }
+  return merged;
+}
+
 async function deliverAndroidTranscript(transcript) {
-  const text = String(transcript || "").trim();
-  if (!text) {
+  const raw = String(transcript || "").trim();
+  if (!raw) {
     return;
   }
-  updateDebugVoiceRecognition({ finalChunk: text });
-  pushRecentVoiceSegment(text);
-  tryWakeWordOnInterim(text);
-  await handleVoiceTranscript(text);
+  pushRecentVoiceSegment(raw);
+  const wakeText = androidWakeTextFromPiTranscript(raw);
+  const debugLive =
+    wakeText && wakeText.toLowerCase() !== raw.toLowerCase() ? `${raw} → ${wakeText}` : raw;
+  updateDebugVoiceRecognition({ finalChunk: debugLive });
+  tryWakeWordOnInterim(wakeText);
+  await handleVoiceTranscript(wakeText);
 }
 
 async function finishAndroidRecording() {
@@ -143,9 +179,8 @@ async function finishAndroidRecording() {
     resetAndroidCaptureState();
     return;
   }
-  if (!androidRecordingHeardSpeech) {
-    abortAndroidCapture();
-    resumeAndroidVadAfterCapture();
+  const elapsed = Date.now() - androidCaptureStartedAt;
+  if (elapsed < ANDROID_TRANSCRIBE_MIN_MS) {
     return;
   }
   androidCaptureState = "transcribing";
@@ -164,7 +199,6 @@ function onAndroidRecorderStop() {
   androidRecordedChunks = [];
   androidMediaRecorder = null;
   const startedAt = androidCaptureStartedAt;
-  const heardSpeech = androidRecordingHeardSpeech;
   resetAndroidCaptureState();
   if (!chunks.length) {
     if (typeof syncDebugNanoState === "function") {
@@ -176,11 +210,14 @@ function onAndroidRecorderStop() {
   const mime = chunks[0]?.type || resolveAndroidRecorderMimeType() || "audio/webm";
   const blob = new Blob(chunks, { type: mime });
   const durationMs = startedAt > 0 ? Date.now() - startedAt : 0;
-  if (!heardSpeech || durationMs < ANDROID_TRANSCRIBE_MIN_MS || blob.size < 900) {
+  if (durationMs < ANDROID_TRANSCRIBE_MIN_MS || blob.size < 512) {
     resumeAndroidVadAfterCapture();
     return;
   }
   androidTranscribeInFlight = true;
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
   void (async () => {
     try {
       const transcript = await transcribeAndroidAudioBlob(blob);
@@ -224,8 +261,11 @@ function startAndroidMediaRecorder() {
   androidCaptureState = "recording";
   androidCaptureStartedAt = Date.now();
   androidSilenceAfterSpeechAt = 0;
-  androidRecordingHeardSpeech = false;
-  androidRecordingSpeechStartedAt = 0;
+  // VAD already detected speech before starting the recorder; don't rely on the
+  // analyser during MediaRecorder (often reads near-zero on Android Chrome).
+  androidRecordingHeardSpeech = true;
+  androidRecordingSpeechStartedAt = androidCaptureStartedAt;
+  void resumeVoiceVadContext();
   recorder.ondataavailable = (event) => {
     if (event.data && event.data.size > 0) {
       androidRecordedChunks.push(event.data);
@@ -279,26 +319,20 @@ function androidPiSttMonitorTick() {
   if (androidCaptureState === "recording") {
     const elapsed = now - androidCaptureStartedAt;
     if (level >= VAD_SPEECH_THRESHOLD) {
-      if (!androidRecordingHeardSpeech) {
-        androidRecordingHeardSpeech = true;
-        androidRecordingSpeechStartedAt = now;
-      }
+      androidRecordingHeardSpeech = true;
       androidSilenceAfterSpeechAt = 0;
-    } else if (androidRecordingHeardSpeech) {
-      const speechMs = androidRecordingSpeechStartedAt
-        ? now - androidRecordingSpeechStartedAt
-        : 0;
-      if (speechMs >= ANDROID_SPEECH_HOLD_BEFORE_END_MS) {
-        if (!androidSilenceAfterSpeechAt) {
-          androidSilenceAfterSpeechAt = now;
-        } else if (now - androidSilenceAfterSpeechAt >= ANDROID_UTTERANCE_END_SILENCE_MS) {
-          void finishAndroidRecording();
-          return;
-        }
+    } else if (elapsed >= ANDROID_MIN_RECORD_MS_BEFORE_SILENCE_END) {
+      if (!androidSilenceAfterSpeechAt) {
+        androidSilenceAfterSpeechAt = now;
+      } else if (now - androidSilenceAfterSpeechAt >= ANDROID_UTTERANCE_END_SILENCE_MS) {
+        void finishAndroidRecording();
+        voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
+        return;
       }
     }
     if (elapsed >= ANDROID_UTTERANCE_MAX_MS) {
       void finishAndroidRecording();
+      voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
       return;
     }
     voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
@@ -308,7 +342,7 @@ function androidPiSttMonitorTick() {
   if (level >= VAD_SPEECH_THRESHOLD) {
     if (!voiceVadSpeechHoldStart) {
       voiceVadSpeechHoldStart = now;
-    } else if (now - voiceVadSpeechHoldStart >= VAD_SPEECH_HOLD_MS) {
+    } else if (now - voiceVadSpeechHoldStart >= ANDROID_VAD_START_HOLD_MS) {
       if (!isSpeechRecognitionPrimed()) {
         voiceVadSpeechHoldStart = 0;
         voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
@@ -316,6 +350,7 @@ function androidPiSttMonitorTick() {
       }
       voiceVadSpeechHoldStart = 0;
       if (startAndroidMediaRecorder()) {
+        voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
         return;
       }
     }
