@@ -159,7 +159,12 @@ async function flushPendingVoiceSubmit() {
   if (shouldIgnoreDuplicateVoiceMessage(message)) {
     return;
   }
-  updateDebugVoiceSubmitted(message);
+  let debugSubmitted = message;
+  if (typeof normalizeLightChatTranscript === "function" && typeof resolveVisibleLightTranscript === "function") {
+    const normalized = normalizeLightChatTranscript(message);
+    debugSubmitted = resolveVisibleLightTranscript(message, normalized);
+  }
+  updateDebugVoiceSubmitted(debugSubmitted);
   clearPendingVoiceSubmit();
   clearPendingVoiceBuffer();
   if (wakeCommandArmed) {
@@ -271,9 +276,6 @@ function isWakeWordOnlyMessage(text) {
 }
 
 function acknowledgeWakeWordOnly() {
-  if (!isVoiceStatusOverridden()) {
-    setVoiceStatus('Heard "hey nano". What can I help with?');
-  }
   renderState();
 }
 

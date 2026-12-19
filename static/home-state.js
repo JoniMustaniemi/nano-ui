@@ -97,6 +97,7 @@ let pendingSystemCommandId = null;
 let currentPendingSnapshot = null;
 let currentInputKind = null;
 let localTimerDurationPromptActive = false;
+let localLightTargetPromptActive = false;
 let ignoreServerTimerPendingUntil = 0;
 let reconnectInProgress = false;
 let connectionOverlayMode = null;
@@ -112,18 +113,18 @@ const LEGACY_BOOT_ID_KEY = "nano_last_boot_id";
 const activityStates = ["standby", "working", "error"];
 let STANDBY_HEADLINE = "I'm in standby.";
 let STANDBY_DETAIL_DEFAULT = "Awaiting your input.";
-let LISTENING_ACTIVITY_HEADLINE = "Waiting for your input.";
+let LISTENING_ACTIVITY_HEADLINE = "Listening";
 let LISTENING_HEADLINE_DEFAULT = LISTENING_ACTIVITY_HEADLINE;
-let VOICE_READY_HEADLINE = 'Say "hey nano" to talk.';
-let VOICE_READY_DETAIL = "Listening on your device.";
-let VOICE_STARTING_DETAIL = "Tap anywhere once to enable the microphone.";
+let VOICE_READY_HEADLINE = "Listening";
+let VOICE_READY_DETAIL = "";
+let VOICE_STARTING_DETAIL = "Tap to enable the microphone.";
 const WAKE_COMMAND_WINDOW_MS = 10000;
 let COMMAND_LISTEN_HEADLINE = LISTENING_ACTIVITY_HEADLINE;
 let VIEW_SESSION_HEADLINE = "Tap close to dismiss.";
 let WAITING_FOR_ANSWER_HEADLINE = LISTENING_ACTIVITY_HEADLINE;
 let FOLLOW_UP_LISTEN_HEADLINE = WAITING_FOR_ANSWER_HEADLINE;
 let PRESENCE_LISTEN_HEADLINE = "Are you there?";
-let PRESENCE_LISTEN_DETAIL = 'Say yes or no after "hey nano".';
+let PRESENCE_LISTEN_DETAIL = "Yes or no?";
 let WORKING_DETAIL_DEFAULT = "Give me a moment.";
 let RECEIVED_TITLE = "On it.";
 let RECEIVED_DETAIL = "Give me a moment.";
@@ -163,10 +164,30 @@ function pickTaskAck() {
   return pick;
 }
 
+function sanitizeClientCopyFromServer(copy) {
+  if (!copy || typeof copy !== "object") {
+    return copy;
+  }
+  const next = { ...copy };
+  const wakeHead = String(next.wakeArmedHeadline || "").toLowerCase();
+  if (wakeHead.includes("hey nano") || wakeHead.includes("when ready")) {
+    next.wakeArmedHeadline = "Listening";
+    next.wakeArmedDetail = "";
+  }
+  if (String(next.wakeArmedDetail || "").toLowerCase().includes("microphone")) {
+    next.wakeArmedDetail = "";
+  }
+  if (next.listeningActivityHeadline === "Waiting for your input.") {
+    next.listeningActivityHeadline = "Listening";
+  }
+  return next;
+}
+
 function applyClientCopy(copy) {
   if (!copy || typeof copy !== "object") {
     return;
   }
+  copy = sanitizeClientCopyFromServer(copy);
   if (copy.standbyHeadline) {
     STANDBY_HEADLINE = copy.standbyHeadline;
   }
@@ -183,7 +204,7 @@ function applyClientCopy(copy) {
   if (copy.wakeArmedHeadline) {
     VOICE_READY_HEADLINE = copy.wakeArmedHeadline;
   }
-  if (copy.wakeArmedDetail) {
+  if (Object.prototype.hasOwnProperty.call(copy, "wakeArmedDetail")) {
     VOICE_READY_DETAIL = copy.wakeArmedDetail;
   }
   if (copy.viewSessionHeadline) {

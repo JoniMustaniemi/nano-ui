@@ -1,5 +1,5 @@
 function voiceIdleStatusMessage() {
-  return voiceModeEnabled ? resolveVoiceModeStatusText() : "Voice on standby.";
+  return voiceModeEnabled ? resolveVoiceModeStatusText() : "";
 }
 
 function isVoiceStatusOverridden() {
@@ -20,7 +20,7 @@ function resolveVoiceModeDetail() {
 
 function resolveVoiceModeStatusText() {
   if (!voiceModeEnabled) {
-    return "Voice on standby.";
+    return "";
   }
   const detail = resolveVoiceModeDetail();
   return detail ? `${VOICE_READY_HEADLINE} ${detail}` : VOICE_READY_HEADLINE;
@@ -32,8 +32,14 @@ function setVoiceStatus(text) {
     voiceStatus.textContent = message;
   }
   const appStatus = document.getElementById("voice-app-status");
-  if (appStatus && message) {
-    appStatus.textContent = message;
+  if (appStatus) {
+    if (message) {
+      appStatus.textContent = message;
+      appStatus.hidden = false;
+    } else {
+      appStatus.textContent = "";
+      appStatus.hidden = true;
+    }
   }
   if (typeof renderState === "function") {
     renderState();
@@ -258,6 +264,19 @@ function answerNeedsLightTargetDisambiguation(text) {
   return /\bwhich light\b/.test(lowered) || lowered.includes("which light did you mean");
 }
 
+function rearmVoiceFollowUpListeningIfNeeded() {
+  if (!isWaitingForUserAnswer()) {
+    return;
+  }
+  const kind = currentInputKind || currentAnswerPendingKind;
+  if (!kind || typeof pendingListenStatus !== "function") {
+    return;
+  }
+  if (kind === "timer_duration" || kind === "light_target" || kind.endsWith("_confirmation")) {
+    ensureDirectAnswerListening(pendingListenStatus(kind));
+  }
+}
+
 function answerNeedsVoiceFollowUp(text) {
   const lowered = text.toLowerCase();
   return (
@@ -270,18 +289,18 @@ function answerNeedsVoiceFollowUp(text) {
 
 function pendingListenStatus(kind) {
   const labels = {
-    timer_duration: 'Say a duration after "hey nano".',
-    light_target: 'Say which light after "hey nano".',
-    wipe_confirmation: 'Say yes or no after "hey nano".',
-    reboot_confirmation: 'Say yes or no after "hey nano".',
-    service_restart_confirmation: 'Say yes or no after "hey nano".',
+    timer_duration: "Listening — say a duration.",
+    light_target: "Listening — say which light.",
+    wipe_confirmation: "Listening — say yes or no.",
+    reboot_confirmation: "Listening — say yes or no.",
+    service_restart_confirmation: "Listening — say yes or no.",
   };
-  return labels[kind] || 'Say your answer after "hey nano".';
+  return labels[kind] || "Listening for your answer.";
 }
 
 function directAnswerListenStatus() {
   if (waitingForPresence) {
-    return 'Are you there? Say yes or no after "hey nano".';
+    return "Yes or no?";
   }
   return voiceAnswerPrompt;
 }
@@ -317,7 +336,7 @@ async function enterPresenceListenMode(prompt) {
     if (!waitingForPresence) {
       return;
     }
-    ensureDirectAnswerListening('Are you there? Say yes or no after "hey nano".');
+    ensureDirectAnswerListening("Yes or no?");
   }
 }
 
@@ -353,7 +372,7 @@ function armVoiceFollowUp(text, { yesNo = false, inputKind = null } = {}) {
     waitingForFollowUp = true;
     currentInputKind = inputKind;
   }
-  ensureDirectAnswerListening(text || 'Say your answer after "hey nano".');
+  ensureDirectAnswerListening(text || "Listening for your answer.");
   syncInputActions();
 }
 
@@ -371,6 +390,9 @@ function resetLocalActivityAfterVoiceResponse() {
 }
 
 function returnToWakeDetection({ skipRenderState = false } = {}) {
+  if (typeof clearLightTargetFollowUp === "function") {
+    clearLightTargetFollowUp();
+  }
   waitingForVoiceAnswer = false;
   waitingForFollowUp = false;
   waitingForPresence = false;

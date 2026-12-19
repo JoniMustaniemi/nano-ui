@@ -7,7 +7,10 @@ const ROOM_LIGHT_SET_MESSAGE = "Set the room light";
 const ROOM_LIGHT_DEFAULT_LIGHT_ID = "room";
 
 const LIGHT_CHAT_HOME_COMMAND_HINT =
-  /\b(?:brightness|warmth|dim|brighter|cooler|coolness|warmer|on|off|percent|light|lamp|room|ceiling|\d)\b/i;
+  /\b(?:brightness|warmth|dim|brighter|cooler|coolness|warmer|cool|warm|tone|worm|worth|on|off|percent|light|lamp|room|ceiling|\d)\b/i;
+const LIGHT_CHAT_WWARMTH = /\bwwarmth\b/gi;
+const LIGHT_CHAT_WORM_LEVEL = /\bworm\s+(\d{1,3})\b/gi;
+const LIGHT_CHAT_WORTH_LEVEL = /\bworth\s+(\d{1,3})\b/gi;
 const LIGHT_CHAT_SATELLITE_ROOM_LIGHT = /\bsatellite\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?light\b/gi;
 const LIGHT_CHAT_SATELLITE_ROOM_LAMP = /\bsatellite\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lamp\b/gi;
 const LIGHT_CHAT_SET_LITE = /\bset\s+lite\b/gi;
@@ -76,12 +79,42 @@ function normalizeLightChatTranscript(transcript) {
     return cleaned;
   }
   let normalized = cleaned.toLowerCase();
+  normalized = normalized.replace(LIGHT_CHAT_WWARMTH, "warmth");
+  normalized = normalized.replace(LIGHT_CHAT_WORM_LEVEL, "warmth $1");
+  normalized = normalized.replace(LIGHT_CHAT_WORTH_LEVEL, "warmth $1");
   normalized = normalized.replace(LIGHT_CHAT_SATELLITE_ROOM_LIGHT, "set the room light");
   normalized = normalized.replace(LIGHT_CHAT_SATELLITE_ROOM_LAMP, "set the room lamp");
   normalized = normalized.replace(LIGHT_CHAT_SET_LITE, "set light");
   normalized = normalized.replace(LIGHT_CHAT_SAT_LIGHT, "set light");
   normalized = normalized.replace(LIGHT_CHAT_SATELLITE, "set light");
   return normalized;
+}
+
+function collapseTranscriptForCompare(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function resolveVisibleLightTranscript(raw, normalized) {
+  const rawCmp = collapseTranscriptForCompare(raw);
+  const normCmp = collapseTranscriptForCompare(normalized);
+  if (!rawCmp) {
+    return String(normalized || "").trim();
+  }
+  if (normCmp && normCmp !== rawCmp) {
+    return String(normalized || "").trim();
+  }
+  return String(raw || "").trim();
+}
+
+function beginLightTargetFollowUp() {
+  localLightTargetPromptActive = true;
+}
+
+function clearLightTargetFollowUp() {
+  localLightTargetPromptActive = false;
 }
 
 function getStoredRoomLightBrightness() {

@@ -14,13 +14,10 @@ function resolveActivityHeadline() {
   } else if (waitingForFollowUp || waitingForVoiceAnswer) {
     headline = WAITING_FOR_ANSWER_HEADLINE;
     detail = "";
-  } else if (intent === "wake_command") {
-    headline = 'Heard "hey nano".';
-    detail = "What can I help with?";
   } else if (intent === "view_session") {
     headline = VIEW_SESSION_HEADLINE;
     detail = "";
-  } else if (intent === "voice_mode") {
+  } else if (intent === "voice_mode" || intent === "wake_command") {
     headline = VOICE_READY_HEADLINE;
     detail = microphoneReady ? VOICE_READY_DETAIL : VOICE_STARTING_DETAIL;
   } else if (displayState === "listening") {

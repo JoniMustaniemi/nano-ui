@@ -1294,6 +1294,9 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "hub-app-icon--home" in components_css
     assert 'ROOM_LIGHT_DEFAULT_LIGHT_ID = "room"' in room_light_js
     assert "normalizeLightChatTranscript" in room_light_js
+    assert "resolveVisibleLightTranscript" in room_light_js
+    assert "beginLightTargetFollowUp" in room_light_js
+    assert "LIGHT_CHAT_WORM_LEVEL" in room_light_js
     assert "light_id:" in room_light_js.split("function buildRoomLightCommandArguments", 1)[1].split(
         "function usesRoomLightCommandEnvelope", 1
     )[0]
@@ -1336,7 +1339,10 @@ def test_room_light_chat_fast_path() -> None:
     assert 'reason: "working"' in apply_fn
     assert "normalizeLightChatTranscript" in chat_js
     assert "chatMessage" in chat_js
+    assert "resolveVisibleLightTranscript" in chat_js
+    assert "visibleSpeech" in chat_js
     assert "sendChatRequest(chatMessage, source, commandHint, options)" in chat_js
+    assert "rearmVoiceFollowUpListeningIfNeeded" in chat_js
     submit_ctx_fn = chat_js.split("function buildSubmitMessageContext", 1)[1].split(
         "function prepareSubmitMessageState", 1
     )[0]
@@ -1359,7 +1365,13 @@ def test_room_light_voice_handoff() -> None:
         "function directAnswerListenStatus", 1
     )[0]
     assert "light_target:" in pending_fn
-    assert "Which light" in pending_fn or "which light" in pending_fn
+    assert "Listening" in pending_fn
+    assert "hey nano" not in pending_fn.split("light_target:", 1)[1].split(",", 1)[0].lower()
+    greeting_js = (STATIC_DIR / "home-greeting.js").read_text(encoding="utf-8")
+    assert "shouldPreserveLightTargetFollowUp" in greeting_js
+    assert "localLightTargetPromptActive" in greeting_js
+    pending_js = (STATIC_DIR / "home-voice-pending.js").read_text(encoding="utf-8")
+    assert "resolveVisibleLightTranscript" in pending_js
 
 
 def test_saved_timers_panel_uses_runtime_state() -> None:
