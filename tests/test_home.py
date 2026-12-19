@@ -29,6 +29,7 @@ def _load_index_html() -> str:
 
 VOICE_JS_MODULES = (
     "home-voice-controls.js",
+    "home-voice-android-stt.js",
     "home-voice-wake.js",
     "home-voice-pending.js",
     "home-voice-recognition.js",
@@ -222,7 +223,7 @@ def test_ui_does_not_run_legacy_wake_loop() -> None:
 
 
 def test_browser_voice_sends_text_to_pi() -> None:
-    """Android manual check: tap to enable, hey nano + command, idle watching without beep loop."""
+    """Android manual check: tap to enable, hey nano + command; Pi STT via /api/voice/transcribe."""
     voice_js = _load_voice_js()
     activity_js = (STATIC_DIR / "home-activity.js").read_text(encoding="utf-8")
     chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
@@ -242,7 +243,9 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "nanna" in voice_js
     assert "handleVoiceTranscript" in voice_js
     assert "connectBrowserMicrophone" in voice_js
-    assert 'nanoFetch("/api/voice/transcribe"' not in voice_js
+    assert 'nanoFetch("/api/voice/transcribe"' in voice_js
+    assert "usesAndroidPiStt" in voice_js
+    assert "beginAndroidTapListenSession" in voice_js
     assert 'nanoFetch("/api/voice/mode"' not in voice_js
     assert 'nanoFetch("/api/voice/command"' not in activity_js
     assert 'submitMessage(message, "voice")' in voice_js
@@ -317,23 +320,25 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "usesAndroidVadListening" in voice_js
     assert "startVoiceVadMonitor" in voice_js
     assert "stopVoiceVadMonitor" in voice_js
-    assert "releaseAndroidMicForRecognition" in voice_js
+    assert "stopAndroidVoiceCaptureIfNeeded" in voice_js
+    assert "releaseAndroidMicForRecognition" not in voice_js
     assert "resumeAndroidVadListeningAfterRecognition" in voice_js
     begin_session_fn = voice_js.split("function beginRecognitionSession", 1)[1].split(
         "function startWakeWordRecognition",
         1,
     )[0]
-    assert "isSpeechRecognitionPrimed" in begin_session_fn
+    assert "usesAndroidPiStt" in begin_session_fn
+    assert "startAndroidListeningFromSource" in begin_session_fn
     create_session_fn = voice_js.split("function createAndStartRecognitionSession", 1)[1].split(
         "function pauseWakeWordListening",
         1,
     )[0]
-    assert "releaseAndroidMicForRecognition" in create_session_fn
+    assert "releaseAndroidMicForRecognition" not in create_session_fn
     assert "shouldUseRecognitionContinuous" in create_session_fn
     assert "new SpeechRecognition()" in create_session_fn
     onend_fn = create_session_fn.split("recognition.onend", 1)[1].split("const tryStartRecognition", 1)[0]
     assert "wakeWordRecognition = null" in onend_fn
-    assert "beginRecognitionSession({ source: \"wakeWindow\" })" in onend_fn
+    assert "usesAndroidVadListening" not in onend_fn
     assert "scheduleWakeWordRestart" not in onend_fn
     resume_vad_fn = voice_js.split("function resumeAndroidVadListeningAfterRecognition", 1)[1].split(
         "async function resumeAndroidMicAfterWakeAck",
@@ -348,11 +353,9 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "isVoiceInputStreamActive" in sync_wake_fn
     assert "resumeAndroidVadListeningAfterRecognition" in sync_wake_fn
     assert "resumeAndroidMicAfterWakeAck" in voice_js
-    release_mic_fn = voice_js.split("function releaseAndroidMicForRecognition", 1)[1].split(
-        "function resumeAndroidVadListeningAfterRecognition",
-        1,
-    )[0]
-    assert "microphoneReady = false" in release_mic_fn
+    assert "vadMonitorTick" not in voice_js
+    assert "startWakeWordRecognitionFromVad" not in voice_js
+    assert "startAndroidPiSttMonitor" in voice_js
     try_interim_wake_fn = voice_js.split("function tryWakeWordOnInterim", 1)[1].split(
         "function shouldCaptureInterimVoice",
         1,
