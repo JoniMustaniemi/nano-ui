@@ -303,6 +303,10 @@ const WAKE_FRAGMENT_PATTERN = new RegExp(
 
 const WAKE_PHONETIC_EXACT_MAP = {
   "i dunno": "hey nano",
+  "i dun no": "hey nano",
+  "i donno": "hey nano",
+  "i done no": "hey nano",
+  "a dunno": "hey nano",
   "i don't know": "hey nano",
   "i dont know": "hey nano",
   "i know": "hey nano",
@@ -336,19 +340,7 @@ function looksLikeWakeCommandHint(text) {
   );
 }
 
-function normalizeWakeOnlyUtterance(text, { armed = false } = {}) {
-  if (armed) {
-    return String(text || "").trim();
-  }
-  let normalized = String(text || "").trim().toLowerCase();
-  if (!normalized) {
-    return "";
-  }
-  normalized = normalized.replace(/[,.!?;:]+/g, " ").replace(/\s+/g, " ").trim();
-  const words = normalized.split(/\s+/);
-  if (words.length > 5 || looksLikeWakeCommandHint(normalized)) {
-    return normalized;
-  }
+function applyWakePhoneticExactMap(normalized) {
   if (Object.prototype.hasOwnProperty.call(WAKE_PHONETIC_EXACT_MAP, normalized)) {
     return WAKE_PHONETIC_EXACT_MAP[normalized];
   }
@@ -358,7 +350,44 @@ function normalizeWakeOnlyUtterance(text, { armed = false } = {}) {
   if (/^(?:hey|hay|hi|he|eh|a|ate|eight)\s+nano$/i.test(normalized)) {
     return "hey nano";
   }
-  return normalized;
+  return null;
+}
+
+function mapWakePhoneticSuffixes(normalized) {
+  const words = normalized.split(/\s+/).filter(Boolean);
+  const maxSuffix = Math.min(5, words.length);
+  for (let size = maxSuffix; size >= 1; size -= 1) {
+    const suffix = words.slice(-size).join(" ");
+    if (suffix.split(/\s+/).length > 5 || looksLikeWakeCommandHint(suffix)) {
+      continue;
+    }
+    const mapped = applyWakePhoneticExactMap(suffix);
+    if (mapped) {
+      return mapped;
+    }
+  }
+  return null;
+}
+
+function normalizeWakeOnlyUtterance(text, { armed = false } = {}) {
+  if (armed) {
+    return String(text || "").trim();
+  }
+  let normalized = String(text || "").trim().toLowerCase();
+  if (!normalized) {
+    return "";
+  }
+  normalized = normalized.replace(/[,.!?;:]+/g, " ").replace(/\s+/g, " ").trim();
+  normalized = normalized.replace(/[\u2018\u2019]/g, "'");
+  const words = normalized.split(/\s+/);
+  if (words.length > 5 || looksLikeWakeCommandHint(normalized)) {
+    return mapWakePhoneticSuffixes(normalized) || normalized;
+  }
+  const mapped = applyWakePhoneticExactMap(normalized);
+  if (mapped) {
+    return mapped;
+  }
+  return mapWakePhoneticSuffixes(normalized) || normalized;
 }
 
 function normalizeWakeTranscriptText(text) {
