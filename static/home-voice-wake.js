@@ -297,10 +297,14 @@ function ensureWakeWordListeningActive() {
 }
 
 function resetWakeCommandWindow() {
+  const hadWakeCommand = waitingForWakeCommand;
   wakeCommandArmed = false;
   wakeCommandArmedUntil = 0;
   wakeCommandArmedAt = 0;
   waitingForWakeCommand = false;
+  if (hadWakeCommand && typeof renderState === "function") {
+    renderState();
+  }
 }
 
 function shouldPauseWakeWordListening() {
@@ -310,7 +314,10 @@ function shouldPauseWakeWordListening() {
   if (typeof getActiveViewSession === "function" && getActiveViewSession() === "drive") {
     return true;
   }
-  if (requestInFlight || speakingActive || countdownCreateInFlight || stopwatchCreateInFlight) {
+  if (requestInFlight || countdownCreateInFlight || stopwatchCreateInFlight) {
+    return true;
+  }
+  if (speakingActive && !isWakeCommandListenActive()) {
     return true;
   }
   return false;
@@ -543,7 +550,7 @@ function startWakeWordRecognition() {
   };
 
   recognition.onresult = (event) => {
-    if (speakingActive || requestInFlight) {
+    if (requestInFlight || shouldBlockVoiceCaptureForSpeech()) {
       return;
     }
     mobileRecognitionHadResults = true;

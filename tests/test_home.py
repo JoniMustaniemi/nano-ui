@@ -93,6 +93,10 @@ def test_homepage_shows_standby_ui() -> None:
 
     assert 'id="activity-status"' in response_text
     assert 'activity-status" aria-live="polite" hidden' in response_text
+    assert "activity-listening-indicator" in response_text
+    assert "home-listening-questions.js" in (
+        STATIC_DIR / "home-modules.json"
+    ).read_text(encoding="utf-8")
     assert 'id="user-speech"' in response_text
     assert 'class="user-speech-text"' in response_text
     assert 'class="user-speech-label"' in response_text
@@ -1295,8 +1299,15 @@ def test_room_light_tool_commands_wiring() -> None:
     assert 'ROOM_LIGHT_DEFAULT_LIGHT_ID = "room"' in room_light_js
     assert "normalizeLightChatTranscript" in room_light_js
     assert "resolveVisibleLightTranscript" in room_light_js
+    assert "resolveUserLightSpeechDisplay" in room_light_js
+    assert "buildUserSpeechCorrectionHtml" in room_light_js
+    assert "normalizeLightChatTranscriptDetailed" in room_light_js
+    assert "user-speech-fix" in (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
     assert "beginLightTargetFollowUp" in room_light_js
     assert "LIGHT_CHAT_WORM_LEVEL" in room_light_js
+    assert "LIGHT_CHAT_WALMART_WARMER" in room_light_js
+    assert "LIGHT_CHAT_WARNER" in room_light_js
+    assert "LIGHT_CHAT_WATERMEL" in room_light_js
     assert "light_id:" in room_light_js.split("function buildRoomLightCommandArguments", 1)[1].split(
         "function usesRoomLightCommandEnvelope", 1
     )[0]
@@ -1399,7 +1410,32 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     assert "connectBrowserMicrophone" in voice_js
     assert "microphoneReady" in state_js
     assert "VOICE_STARTING_DETAIL" in state_js
-    assert "microphoneReady ? VOICE_READY_DETAIL : VOICE_STARTING_DETAIL" in ui_js
+    assert "isIdleWakeListeningActivity()" in ui_js
+    assert "isAnimatedListeningIntent" in ui_js
+    assert "showAnimatedListeningIndicator" in ui_js
+    listening_q_js = (STATIC_DIR / "home-listening-questions.js").read_text(encoding="utf-8")
+    assert "measureListeningQuestionStage" in listening_q_js
+    assert "essence-canvas-wrap" in listening_q_js
+    assert "startListeningQuestionMarks" in listening_q_js
+    assert "stopListeningQuestionMarks" in listening_q_js
+    pending_js = (STATIC_DIR / "home-voice-pending.js").read_text(encoding="utf-8")
+    playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
+    assert "playWakeAcknowledgment" in playback_js
+    assert "/api/chat/wake" in playback_js
+    assert "suspendWakeListening: false" in playback_js
+    assert "playWakeAcknowledgment" in pending_js
+    intent_js = (STATIC_DIR / "home-ui-intent.js").read_text(encoding="utf-8")
+    assert "isWakeCommandListenActive" in intent_js
+    assert "shouldBlockVoiceCaptureForSpeech" in intent_js
+    assert "shouldBlockVoiceCaptureForSpeech" in voice_js.split("recognition.onresult", 1)[1].split(
+        "recognition.onerror", 1
+    )[0]
+    assert 'intent === "wake_command"' in ui_js
+    resolve_voice_fn = voice_js.split("function resolveVoiceModeStatusText()", 1)[1].split(
+        "function setVoiceStatus", 1
+    )[0]
+    assert "waitingForWakeCommand" in resolve_voice_fn
+    assert "VOICE_STARTING_DETAIL" in resolve_voice_fn
     assert "pauseWakeWordListening" in voice_js
     assert "resumeWakeWordListening" in voice_js
     assert "voice-push-toggle" not in html_text

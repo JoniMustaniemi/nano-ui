@@ -17,9 +17,12 @@ function resolveActivityHeadline() {
   } else if (intent === "view_session") {
     headline = VIEW_SESSION_HEADLINE;
     detail = "";
-  } else if (intent === "voice_mode" || intent === "wake_command") {
+  } else if (intent === "wake_command") {
     headline = VOICE_READY_HEADLINE;
-    detail = microphoneReady ? VOICE_READY_DETAIL : VOICE_STARTING_DETAIL;
+    detail = "";
+  } else if (intent === "voice_mode") {
+    headline = microphoneReady ? "" : VOICE_STARTING_DETAIL;
+    detail = "";
   } else if (displayState === "listening") {
     if (!headline || headline === STANDBY_HEADLINE) {
       headline = LISTENING_HEADLINE_DEFAULT;
@@ -158,7 +161,13 @@ function shouldShowActivityStatus() {
   if (getDisplayState() === "working") {
     return false;
   }
+  if (isIdleWakeListeningActivity()) {
+    return false;
+  }
   const headline = resolveActivityHeadline();
+  if (!headline) {
+    return false;
+  }
   if (activityStatusDuplicatesAnswer(headline)) {
     return false;
   }
@@ -166,6 +175,65 @@ function shouldShowActivityStatus() {
     return true;
   }
   return isListeningStateActive();
+}
+
+function isAnimatedListeningIntent(intent) {
+  return intent === "wake_command";
+}
+
+function animatedListeningStatusKey() {
+  return `animated:${VOICE_READY_HEADLINE}`;
+}
+
+function hideAnimatedListeningIndicator() {
+  if (typeof stopListeningQuestionMarks === "function") {
+    stopListeningQuestionMarks();
+  }
+  if (!activityListeningIndicator) {
+    activityStatus?.classList.remove("activity-status--animated-listening");
+    return;
+  }
+  activityListeningIndicator.hidden = true;
+  activityStatus.classList.remove("activity-status--animated-listening");
+  activityListeningIndicator.classList.remove("activity-listening-indicator--enter");
+  if (activityStatusText) {
+    activityStatusText.hidden = false;
+  }
+  if (activityCursor) {
+    activityCursor.hidden = false;
+  }
+}
+
+function showAnimatedListeningIndicator(_options = {}) {
+  if (activityListeningLabel) {
+    activityListeningLabel.textContent = VOICE_READY_HEADLINE;
+  }
+  if (activityCursor) {
+    activityCursor.hidden = true;
+  }
+  if (activityListeningIndicator) {
+    activityListeningIndicator.hidden = false;
+  }
+
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  if (reducedMotion) {
+    activityStatus.classList.remove("activity-status--animated-listening");
+    if (activityStatusText) {
+      activityStatusText.textContent = VOICE_READY_HEADLINE;
+      activityStatusText.hidden = false;
+    }
+    return;
+  }
+
+  if (activityStatusText) {
+    activityStatusText.textContent = "";
+    activityStatusText.hidden = true;
+    activityStatusText.classList.remove("activity-status-text--live");
+  }
+  activityStatus.classList.add("activity-status--animated-listening");
+  if (typeof startListeningQuestionMarks === "function") {
+    startListeningQuestionMarks();
+  }
 }
 
 function isBaseAnswerContent(content) {
@@ -205,6 +273,8 @@ function clearActivityStatusDisplay() {
   cancelStatusReveal();
   lastRenderedStatusText = "";
   activityStatusText.textContent = "";
+  activityStatusText.classList.remove("activity-status-text--live");
+  hideAnimatedListeningIndicator();
   activityStatus.hidden = true;
 }
 
@@ -216,6 +286,8 @@ function renderActivityStatus(options = {}) {
     clearActivityStatusDisplay();
     return;
   }
+  const intent = typeof resolveListeningIntent === "function" ? resolveListeningIntent() : null;
+
   if (!shouldShowActivityStatus()) {
     clearActivityStatusDisplay();
     clearStatusClearTimer();
@@ -224,9 +296,29 @@ function renderActivityStatus(options = {}) {
   }
 
   activityStatus.hidden = false;
+
+  if (isAnimatedListeningIntent(intent)) {
+    lastRenderedStatusText = animatedListeningStatusKey();
+    showAnimatedListeningIndicator(options);
+    if (shouldScheduleActivityClear()) {
+      scheduleStatusClear();
+      return;
+    }
+    clearStatusClearTimer();
+    statusClearPending = false;
+    return;
+  }
+
+  hideAnimatedListeningIndicator();
+
   const animate = options.animate !== false;
   const headline = resolveActivityHeadline();
   const displayState = getDisplayState();
+
+  if (activityStatusText) {
+    const liveText = intent === "follow_up";
+    activityStatusText.classList.toggle("activity-status-text--live", liveText);
+  }
 
   if (headline !== lastRenderedStatusText) {
     const shouldAnimate =

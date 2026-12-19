@@ -131,7 +131,10 @@ async function flushPendingVoiceSubmit() {
     clearPendingVoiceBuffer();
     return;
   }
-  if (requestInFlight || speakingActive || countdownCreateInFlight || stopwatchCreateInFlight) {
+  if (requestInFlight || countdownCreateInFlight || stopwatchCreateInFlight) {
+    return;
+  }
+  if (speakingActive && !isWakeCommandListenActive()) {
     return;
   }
   const merged = pendingVoiceBuffer.trim();
@@ -160,9 +163,17 @@ async function flushPendingVoiceSubmit() {
     return;
   }
   let debugSubmitted = message;
-  if (typeof normalizeLightChatTranscript === "function" && typeof resolveVisibleLightTranscript === "function") {
-    const normalized = normalizeLightChatTranscript(message);
-    debugSubmitted = resolveVisibleLightTranscript(message, normalized);
+  if (typeof normalizeLightChatTranscriptDetailed === "function") {
+    const detailed = normalizeLightChatTranscriptDetailed(message);
+    if (typeof resolveUserLightSpeechDisplay === "function") {
+      debugSubmitted = resolveUserLightSpeechDisplay(
+        message,
+        detailed.normalized,
+        detailed.corrections,
+      ).text;
+    } else if (typeof resolveVisibleLightTranscript === "function") {
+      debugSubmitted = resolveVisibleLightTranscript(message, detailed.normalized);
+    }
   }
   updateDebugVoiceSubmitted(debugSubmitted);
   clearPendingVoiceSubmit();
@@ -276,7 +287,15 @@ function isWakeWordOnlyMessage(text) {
 }
 
 function acknowledgeWakeWordOnly() {
-  renderState();
+  if (typeof setVoiceStatus === "function") {
+    setVoiceStatus(VOICE_READY_HEADLINE);
+  }
+  if (typeof renderState === "function") {
+    renderState();
+  }
+  if (typeof playWakeAcknowledgment === "function") {
+    void playWakeAcknowledgment();
+  }
 }
 
 function textAfterWakeWord(text, match) {

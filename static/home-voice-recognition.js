@@ -4,7 +4,7 @@ function handleVoiceInterim(transcript) {
     return;
   }
   tryWakeWordOnInterim(text);
-  if (requestInFlight || speakingActive) {
+  if (requestInFlight || shouldBlockVoiceCaptureForSpeech()) {
     return;
   }
   if (!shouldCaptureInterimVoice(text)) {
@@ -71,7 +71,7 @@ async function connectBrowserMicrophoneIfEnabled({ fromGesture = false } = {}) {
 }
 
 async function handleVoiceTranscript(transcript) {
-  if (requestInFlight || speakingActive) {
+  if (requestInFlight || shouldBlockVoiceCaptureForSpeech()) {
     return;
   }
   updatePendingVoiceBuffer(transcript);

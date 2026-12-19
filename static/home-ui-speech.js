@@ -18,6 +18,7 @@ function hideUserSpeechImmediate() {
   userSpeech.hidden = true;
   if (userSpeechText) {
     userSpeechText.textContent = "";
+    userSpeechText.innerHTML = "";
   }
 }
 
@@ -39,12 +40,13 @@ function scheduleUserSpeechFadeOut() {
       userSpeech.hidden = true;
       if (userSpeechText) {
         userSpeechText.textContent = "";
+        userSpeechText.innerHTML = "";
       }
     }, USER_SPEECH_FADE_MS);
   }, USER_SPEECH_DISPLAY_MS);
 }
 
-function showUserSpeech(text) {
+function showUserSpeech(text, options = {}) {
   const content = (text || "").trim();
   if (!content || !userSpeech || !userSpeechText) {
     hideUserSpeechImmediate();
@@ -52,7 +54,12 @@ function showUserSpeech(text) {
   }
 
   const wasVisible = userSpeech.classList.contains("visible") && !userSpeech.hidden;
-  userSpeechText.textContent = content;
+  const html = String(options.html || "").trim();
+  if (html) {
+    userSpeechText.innerHTML = html;
+  } else {
+    userSpeechText.textContent = content;
+  }
   userSpeech.hidden = false;
   userSpeech.classList.remove("fade-out");
 

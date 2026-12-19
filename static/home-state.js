@@ -77,6 +77,7 @@ let debugModeEnabled = false;
 let debugPanelVisible = true;
 let lowSpecModeEnabled = true;
 let waitingForWakeCommand = false;
+let wakeAckInFlight = false;
 let keyboardOpen = false;
 let viewSessionActive = false;
 let activeView = null;
