@@ -89,14 +89,107 @@ function ensureAndroidPiSttMonitorTick() {
   voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
 }
 
+function mixAudioBufferToMono(audioBuffer) {
+  if (audioBuffer.numberOfChannels === 1) {
+    return audioBuffer;
+  }
+  const { length, sampleRate, numberOfChannels } = audioBuffer;
+  const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const offline = new OfflineCtx(1, length, sampleRate);
+  const mono = offline.createBuffer(1, length, sampleRate);
+  const output = mono.getChannelData(0);
+  for (let channel = 0; channel < numberOfChannels; channel += 1) {
+    const input = audioBuffer.getChannelData(channel);
+    for (let index = 0; index < length; index += 1) {
+      output[index] += input[index] / numberOfChannels;
+    }
+  }
+  return mono;
+}
+
+async function resampleAudioBufferTo16kMono(audioBuffer) {
+  const mono = mixAudioBufferToMono(audioBuffer);
+  const targetRate = 16000;
+  const frameCount = Math.max(1, Math.ceil(mono.duration * targetRate));
+  const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const offline = new OfflineCtx(1, frameCount, targetRate);
+  const source = offline.createBufferSource();
+  source.buffer = mono;
+  source.connect(offline.destination);
+  source.start(0);
+  return offline.startRendering();
+}
+
+function encodeAudioBufferAsWav16(audioBuffer) {
+  const channel = audioBuffer.getChannelData(0);
+  const dataBytes = channel.length * 2;
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
+  const writeString = (offset, value) => {
+    for (let index = 0; index < value.length; index += 1) {
+      view.setUint8(offset + index, value.charCodeAt(index));
+    }
+  };
+  writeString(0, "RIFF");
+  view.setUint32(4, 36 + dataBytes, true);
+  writeString(8, "WAVE");
+  writeString(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, audioBuffer.sampleRate, true);
+  view.setUint32(28, audioBuffer.sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, "data");
+  view.setUint32(40, dataBytes, true);
+  const pcm = new Int16Array(channel.length);
+  for (let index = 0; index < channel.length; index += 1) {
+    const sample = Math.max(-1, Math.min(1, channel[index]));
+    pcm[index] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+  }
+  return new Blob([header, pcm], { type: "audio/wav" });
+}
+
+async function prepareAndroidTranscribeBlob(mediaBlob) {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx || !mediaBlob || mediaBlob.size < 1) {
+    return mediaBlob;
+  }
+  if ((mediaBlob.type || "").includes("wav")) {
+    return mediaBlob;
+  }
+  let context = null;
+  try {
+    const arrayBuffer = await mediaBlob.arrayBuffer();
+    context = new AudioCtx();
+    const decoded = await context.decodeAudioData(arrayBuffer.slice(0));
+    const resampled = await resampleAudioBufferTo16kMono(decoded);
+    return encodeAudioBufferAsWav16(resampled);
+  } catch (_error) {
+    return mediaBlob;
+  } finally {
+    if (context) {
+      void context.close().catch(() => undefined);
+    }
+  }
+}
+
 async function transcribeAndroidAudioBlob(blob) {
   if (!blob || blob.size < 1) {
     return "";
   }
+  const uploadBlob = await prepareAndroidTranscribeBlob(blob);
   const form = new FormData();
-  const mime = blob.type || resolveAndroidRecorderMimeType() || "audio/webm";
-  const extension = mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm";
-  form.append("audio", blob, `utterance.${extension}`);
+  const mime = uploadBlob.type || blob.type || resolveAndroidRecorderMimeType() || "audio/webm";
+  const extension = mime.includes("wav")
+    ? "wav"
+    : mime.includes("mp4")
+      ? "m4a"
+      : mime.includes("ogg")
+        ? "ogg"
+        : "webm";
+  form.append("audio", uploadBlob, `utterance.${extension}`);
   const response = await nanoFetch("/api/voice/transcribe", {
     method: "POST",
     body: form,
@@ -249,10 +342,12 @@ function startAndroidMediaRecorder() {
   }
   const mimeType = resolveAndroidRecorderMimeType();
   let recorder;
+  const recorderOptions = { audioBitsPerSecond: 128000 };
+  if (mimeType) {
+    recorderOptions.mimeType = mimeType;
+  }
   try {
-    recorder = mimeType
-      ? new MediaRecorder(voiceInputStream, { mimeType })
-      : new MediaRecorder(voiceInputStream);
+    recorder = new MediaRecorder(voiceInputStream, recorderOptions);
   } catch (_error) {
     return false;
   }
