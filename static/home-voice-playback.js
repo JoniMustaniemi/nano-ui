@@ -233,41 +233,59 @@ function scheduleWakeAckCacheRefresh() {
   }, 800);
 }
 
-function playCachedWakeEarcon() {
+function shouldPreferPiWakeAckAudio() {
+  if (typeof isAndroidVoiceDevice === "function" && isAndroidVoiceDevice()) {
+    return true;
+  }
+  return typeof isMobileVoiceDevice === "function" && isMobileVoiceDevice();
+}
+
+function finishWakeAckPlayback() {
+  wakeAckInFlight = false;
+  if (typeof syncWakeListening === "function") {
+    syncWakeListening();
+  }
+  if (typeof resumeAndroidMicAfterWakeAck === "function") {
+    void resumeAndroidMicAfterWakeAck();
+  }
+  scheduleWakeAckCacheRefresh();
+}
+
+async function playCachedWakeEarcon() {
   if (!cachedWakeAckAudioUrl) {
     return false;
   }
   try {
-    const earcon = new Audio(cachedWakeAckAudioUrl);
-    earcon.volume = typeof loadVoiceVolume === "function" ? loadVoiceVolume() : DEFAULT_VOICE_VOLUME;
     wakeAckInFlight = true;
-    earcon.addEventListener(
-      "ended",
-      () => {
-        wakeAckInFlight = false;
-        if (typeof syncWakeListening === "function") {
-          syncWakeListening();
-        }
-        if (typeof resumeAndroidMicAfterWakeAck === "function") {
-          void resumeAndroidMicAfterWakeAck();
-        }
-      },
-      { once: true },
-    );
-    earcon.addEventListener(
-      "error",
-      () => {
-        wakeAckInFlight = false;
-      },
-      { once: true },
-    );
-    void earcon.play().catch(() => {
-      wakeAckInFlight = false;
-    });
-    scheduleWakeAckCacheRefresh();
+    await resumeVoiceAudioContext();
+    clearVoiceSource();
+    voiceAudio.src = cachedWakeAckAudioUrl;
+    applyVoiceVolume();
+    await voiceAudio.play();
+    await waitForVoicePlayback();
     return true;
   } catch (_error) {
-    wakeAckInFlight = false;
+    return false;
+  } finally {
+    if (voiceAudio.getAttribute("src") === cachedWakeAckAudioUrl) {
+      voiceAudio.removeAttribute("src");
+      if (typeof voiceAudio.load === "function") {
+        voiceAudio.load();
+      }
+    }
+    finishWakeAckPlayback();
+  }
+}
+
+async function prefetchWakeAckAudioFromStatic() {
+  try {
+    const response = await fetch(WAKE_ACK_STATIC_URL, { cache: "force-cache" });
+    if (!response.ok) {
+      return false;
+    }
+    const blob = await response.blob();
+    return storeWakeAckAudioBlob(blob);
+  } catch (_error) {
     return false;
   }
 }
@@ -319,16 +337,15 @@ async function prefetchWakeAckAudio() {
   }
   wakeAckPrefetchInFlight = (async () => {
     try {
-      try {
-        const response = await fetch(WAKE_ACK_STATIC_URL, { cache: "force-cache" });
-        if (response.ok) {
-          const blob = await response.blob();
-          if (await storeWakeAckAudioBlob(blob)) {
-            return;
-          }
+      if (shouldPreferPiWakeAckAudio()) {
+        if (await prefetchWakeAckAudioFromPi()) {
+          return;
         }
-      } catch (_error) {
-        /* optional bundled clip in Nano voice */
+        await prefetchWakeAckAudioFromStatic();
+        return;
+      }
+      if (await prefetchWakeAckAudioFromStatic()) {
+        return;
       }
       await prefetchWakeAckAudioFromPi();
     } catch (_error) {
@@ -364,22 +381,19 @@ async function playWakeAckSpokenFallback() {
   } catch (_error) {
     return false;
   } finally {
-    wakeAckInFlight = false;
-    if (typeof syncWakeListening === "function") {
-      syncWakeListening();
-    }
-    if (typeof resumeAndroidMicAfterWakeAck === "function") {
-      void resumeAndroidMicAfterWakeAck();
-    }
+    finishWakeAckPlayback();
   }
 }
 
 async function playImmediateWakeAckAudio() {
-  if (playCachedWakeEarcon()) {
+  if (shouldPreferPiWakeAckAudio() && !cachedWakeAckAudioUrl) {
+    await prefetchWakeAckAudioFromPi();
+  }
+  if (await playCachedWakeEarcon()) {
     return;
   }
   await prefetchWakeAckAudio();
-  if (playCachedWakeEarcon()) {
+  if (await playCachedWakeEarcon()) {
     return;
   }
   await playWakeAckSpokenFallback();
@@ -403,7 +417,7 @@ async function playWakeAcknowledgment() {
     return;
   }
   lastWakeAckAudioAt = now;
-  void playImmediateWakeAckAudio();
+  await playImmediateWakeAckAudio();
   if (wakeCommandArmed) {
     wakeCommandArmedAt = Date.now();
   }
