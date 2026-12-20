@@ -157,6 +157,9 @@ function scheduleSpeechRecognitionPrimeExpiryRefresh() {
 function markSpeechRecognitionPrimed() {
   speechRecognitionPrimedUntil = Date.now() + SPEECH_RECOGNITION_PRIME_MS;
   scheduleSpeechRecognitionPrimeExpiryRefresh();
+  if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
+    androidVoiceTapUiRefreshPending = true;
+  }
 }
 
 window.clearSpeechRecognitionPrimeExpiryTimer = clearSpeechRecognitionPrimeExpiryTimer;

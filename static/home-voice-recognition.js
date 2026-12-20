@@ -59,8 +59,10 @@ async function connectBrowserMicrophone({ fromGesture = false } = {}) {
   if (!streamReady) {
     return false;
   }
+  const deferGestureUiRefresh =
+    fromGesture && typeof usesAndroidPiStt === "function" && usesAndroidPiStt();
   if (wakeWordRecognition) {
-    if (typeof refreshVoiceModeUiAfterMicConnect === "function") {
+    if (!deferGestureUiRefresh && typeof refreshVoiceModeUiAfterMicConnect === "function") {
       refreshVoiceModeUiAfterMicConnect();
     }
     return true;
@@ -68,7 +70,7 @@ async function connectBrowserMicrophone({ fromGesture = false } = {}) {
   if (!fromGesture) {
     syncWakeListening();
   }
-  if (typeof refreshVoiceModeUiAfterMicConnect === "function") {
+  if (!deferGestureUiRefresh && typeof refreshVoiceModeUiAfterMicConnect === "function") {
     refreshVoiceModeUiAfterMicConnect();
   }
   return true;

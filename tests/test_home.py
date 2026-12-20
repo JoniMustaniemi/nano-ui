@@ -421,7 +421,9 @@ def test_browser_voice_sends_text_to_pi() -> None:
         "async function connectBrowserMicrophoneIfEnabled",
         1,
     )[0]
+    assert "deferGestureUiRefresh" in connect_mic_fn
     assert "syncWakeListening()" in connect_mic_fn
+    assert "maybeStartListeningAfterGesturePromise" in playback_js
     playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
     play_voice_fn = playback_js.split("async function playVoiceNow", 1)[1].split(
         "function clearVoiceSource",
