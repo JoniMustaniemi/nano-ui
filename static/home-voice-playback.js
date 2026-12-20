@@ -105,7 +105,11 @@ async function maybeStartListeningAfterGesture() {
   if (!microphoneReady || !streamLive) {
     await connectBrowserMicrophoneIfEnabled({ fromGesture: true });
   }
-  if (typeof beginRecognitionSession === "function") {
+  if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
+    if (typeof primeAndroidVoiceCaptureFromGesture === "function") {
+      await primeAndroidVoiceCaptureFromGesture();
+    }
+  } else if (typeof beginRecognitionSession === "function") {
     beginRecognitionSession({ source: "gesture" });
   } else if (typeof primeVoiceRecognitionFromUserGesture === "function") {
     primeVoiceRecognitionFromUserGesture();
