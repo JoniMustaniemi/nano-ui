@@ -370,6 +370,14 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "vadMonitorTick" not in voice_js
     assert "startWakeWordRecognitionFromVad" not in voice_js
     assert "startAndroidPiSttMonitor" in voice_js
+    assert "isAndroidVoiceTranscribing" in voice_js
+    assert "syncAndroidVoiceTranscribeUi" in voice_js
+    tool_commands_js = _load_tool_commands_js()
+    get_display_fn = tool_commands_js.split("function getDisplayState()", 1)[1].split(
+        "function shouldSuppressControlsChrome",
+        1,
+    )[0]
+    assert "isAndroidVoiceTranscribing" in get_display_fn
     try_interim_wake_fn = voice_js.split("function tryWakeWordOnInterim", 1)[1].split(
         "function shouldCaptureInterimVoice",
         1,
@@ -1563,6 +1571,22 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     )[0]
     assert "waitingForWakeCommand" in resolve_voice_fn
     assert "VOICE_STARTING_DETAIL" in resolve_voice_fn
+    assert "isAndroidVoiceTranscribing" in resolve_voice_fn
+    assert "getAndroidTranscribeAckPhrase" in resolve_voice_fn
+    assert "WORKING_DETAIL_DEFAULT" in resolve_voice_fn
+    assert "pickVoiceTranscribeAck" in state_js
+    assert "VOICE_TRANSCRIBE_ACK_POOL" in state_js
+    assert "transcribeAckPool" in state_js
+    assert "resolveVoiceTranscribeAckText" in playback_js
+    assert "playVoiceTranscribeAck" in playback_js
+    assert 'nanoFetch("/api/chat/transcribe-ack"' in playback_js
+    transcribe_ack_fn = voice_js.split("async function announceAndroidVoiceTranscribe", 1)[1].split(
+        "function syncAndroidVoiceTranscribeUi",
+        1,
+    )[0]
+    assert "playVoiceTranscribeAck" in transcribe_ack_fn
+    transcribe_pool = state_js.split("const DEFAULT_VOICE_TRANSCRIBE_ACK_POOL = [", 1)[1].split("];", 1)[0]
+    assert transcribe_pool.count('"') >= 35 * 2
     assert "androidVoiceNeedsUserTap" in resolve_voice_fn
     assert "androidVoiceNeedsUserTap" in voice_js
     resolve_activity_fn = ui_js.split("function resolveActivityHeadline()", 1)[1].split(

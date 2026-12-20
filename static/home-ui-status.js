@@ -5,7 +5,17 @@ function resolveActivityHeadline() {
   let detail = (currentActivitySnapshot.detail || "").trim();
 
   if (displayState === "working") {
-    if (!headline || headline === STANDBY_HEADLINE) {
+    if (
+      typeof isAndroidVoiceTranscribing === "function" &&
+      isAndroidVoiceTranscribing()
+    ) {
+      const phrase =
+        typeof getAndroidTranscribeAckPhrase === "function"
+          ? getAndroidTranscribeAckPhrase()
+          : "";
+      headline = phrase || WORKING_DETAIL_DEFAULT;
+      detail = "";
+    } else if (!headline || headline === STANDBY_HEADLINE) {
       headline = detail || WORKING_DETAIL_DEFAULT;
     }
   } else if (intent === "presence") {

@@ -149,6 +149,61 @@ const DEFAULT_TASK_ACK_POOL = [
 ];
 let TASK_ACK_POOL = [...DEFAULT_TASK_ACK_POOL];
 let lastTaskAck = "";
+const DEFAULT_VOICE_TRANSCRIBE_ACK_POOL = [
+  "Give me a moment.",
+  "One moment.",
+  "Just a second.",
+  "Hang on.",
+  "Let me think.",
+  "I'm thinking.",
+  "Processing that.",
+  "Working on it.",
+  "Let me work that out.",
+  "Bear with me.",
+  "Hold on.",
+  "I'm on it.",
+  "Let me hear that again.",
+  "Turning that over.",
+  "Sorting that out.",
+  "Let me figure that out.",
+  "Give me a sec.",
+  "Almost there.",
+  "Let me process that.",
+  "One sec.",
+  "I'm listening back.",
+  "Let me catch that.",
+  "Thinking it through.",
+  "Piecing that together.",
+  "Let me make sense of that.",
+  "Working through it.",
+  "Just a moment.",
+  "Let me take that in.",
+  "Reviewing what you said.",
+  "Let me parse that.",
+  "I'm working on that.",
+  "Give me a beat.",
+  "Let me handle that.",
+  "Checking what you said.",
+  "Let me think that through.",
+];
+let VOICE_TRANSCRIBE_ACK_POOL = [...DEFAULT_VOICE_TRANSCRIBE_ACK_POOL];
+let lastVoiceTranscribeAck = "";
+
+function pickVoiceTranscribeAck() {
+  if (VOICE_TRANSCRIBE_ACK_POOL.length === 0) {
+    return WORKING_DETAIL_DEFAULT;
+  }
+  if (VOICE_TRANSCRIBE_ACK_POOL.length === 1) {
+    lastVoiceTranscribeAck = VOICE_TRANSCRIBE_ACK_POOL[0];
+    return lastVoiceTranscribeAck;
+  }
+  let pick = VOICE_TRANSCRIBE_ACK_POOL[0];
+  do {
+    pick = VOICE_TRANSCRIBE_ACK_POOL[Math.floor(Math.random() * VOICE_TRANSCRIBE_ACK_POOL.length)];
+  } while (pick === lastVoiceTranscribeAck);
+  lastVoiceTranscribeAck = pick;
+  return pick;
+}
 
 function pickTaskAck() {
   if (TASK_ACK_POOL.length === 0) {
@@ -223,6 +278,11 @@ function applyClientCopy(copy) {
   }
   if (Array.isArray(copy.receivedAckPool) && copy.receivedAckPool.length > 0) {
     TASK_ACK_POOL = copy.receivedAckPool
+      .filter((item) => typeof item === "string" && item.trim())
+      .map((item) => item.trim());
+  }
+  if (Array.isArray(copy.transcribeAckPool) && copy.transcribeAckPool.length > 0) {
+    VOICE_TRANSCRIBE_ACK_POOL = copy.transcribeAckPool
       .filter((item) => typeof item === "string" && item.trim())
       .map((item) => item.trim());
   }
