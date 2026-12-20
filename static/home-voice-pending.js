@@ -136,7 +136,8 @@ function isWakeWordOnlyUtterance(text) {
 }
 
 function detectWakeWordOnBuffer() {
-  if (acceptsVoiceWithoutWakeWord() || wakeCommandArmed) {
+  expireWakeCommandWindowIfNeeded();
+  if (acceptsVoiceWithoutWakeWord() || isWakeCommandListenActive()) {
     return;
   }
   const text = pendingVoiceBuffer.trim();
@@ -223,6 +224,17 @@ async function flushPendingVoiceSubmit() {
     resumeWakeListening("request");
     syncWakeListening();
   }
+}
+
+function expireWakeCommandWindowIfNeeded() {
+  if (!wakeCommandArmed || wakeCommandArmedUntil <= 0) {
+    return false;
+  }
+  if (Date.now() <= wakeCommandArmedUntil) {
+    return false;
+  }
+  resetWakeCommandWindow();
+  return true;
 }
 
 function armWakeCommandWindow(options = {}) {

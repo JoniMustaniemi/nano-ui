@@ -773,6 +773,9 @@ function tryWakeWordOnInterim(transcript) {
   if (!text || acceptsVoiceWithoutWakeWord() || requestInFlight || speakingActive) {
     return false;
   }
+  if (typeof expireWakeCommandWindowIfNeeded === "function") {
+    expireWakeCommandWindowIfNeeded();
+  }
   const now = Date.now();
   if (text === lastInterimWakeCheck.text && now - lastInterimWakeCheck.at < 1200) {
     return false;
@@ -792,27 +795,25 @@ function tryWakeWordOnInterim(transcript) {
     ) {
       continue;
     }
-    if (!wakeCommandArmed) {
-      armWakeCommandWindow({
-        source: shouldUseAndroidWebSpeechWake() && wakeWordRecognition ? "web" : "stt",
-      });
-      const match = matchWakeWordPrefix(candidate);
-      const afterWake = match ? textAfterWakeWord(candidate, match) : "";
-      const wakeOnly =
-        (typeof shouldPlayWakeAckForTranscript === "function" &&
-          shouldPlayWakeAckForTranscript(candidate)) ||
-        isWakeWordOnlyUtterance(candidate) ||
-        WAKE_NAME_ONLY_PATTERN.test(normalizedCandidate) ||
-        !afterWake;
-      if (wakeOnly) {
-        acknowledgeWakeWordOnly();
-      } else if (afterWake) {
-        updatePendingVoiceBuffer(candidate);
-        schedulePendingVoiceSubmit();
-        if (typeof renderState === "function") {
-          renderState();
-        }
-      }
+    if (isWakeCommandListenActive()) {
+      lastInterimWakeCheck = { text, at: now };
+      return true;
+    }
+    armWakeCommandWindow({
+      source: shouldUseAndroidWebSpeechWake() && wakeWordRecognition ? "web" : "stt",
+    });
+    acknowledgeWakeWordOnly();
+    const match = matchWakeWordPrefix(candidate);
+    const afterWake = match ? textAfterWakeWord(candidate, match) : "";
+    const wakeOnly =
+      (typeof shouldPlayWakeAckForTranscript === "function" &&
+        shouldPlayWakeAckForTranscript(candidate)) ||
+      isWakeWordOnlyUtterance(candidate) ||
+      WAKE_NAME_ONLY_PATTERN.test(normalizedCandidate) ||
+      !afterWake;
+    if (!wakeOnly && afterWake) {
+      updatePendingVoiceBuffer(candidate);
+      schedulePendingVoiceSubmit();
     }
     lastInterimWakeCheck = { text, at: now };
     return true;

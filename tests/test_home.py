@@ -375,7 +375,22 @@ def test_browser_voice_sends_text_to_pi() -> None:
         1,
     )[0]
     assert "shouldPlayWakeAckForTranscript" in try_interim_wake_fn
+    assert "expireWakeCommandWindowIfNeeded" in try_interim_wake_fn
+    assert "acknowledgeWakeWordOnly" in try_interim_wake_fn
     assert "clearPendingVoiceBuffer" not in try_interim_wake_fn
+    kws_js = (STATIC_DIR / "home-voice-kws.js").read_text(encoding="utf-8")
+    kws_detect_fn = kws_js.split("function handleAndroidKwsDetection", 1)[1].split(
+        "async function ensureAndroidKwsBridge",
+        1,
+    )[0]
+    assert "expireWakeCommandWindowIfNeeded" in kws_detect_fn
+    assert "isWakeCommandListenActive" in kws_detect_fn
+    playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
+    immediate_wake_fn = playback_js.split("async function playImmediateWakeAckAudio", 1)[1].split(
+        "async function playWakeAcknowledgment",
+        1,
+    )[0]
+    assert "playWakeAckSpokenFallback" in immediate_wake_fn
     assert "pushRecentVoiceSegment" in try_interim_fn
     bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
     startup_gesture_fn = bootstrap_js.split("async function handleStartupGesture", 1)[1].split(

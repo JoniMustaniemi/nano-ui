@@ -232,6 +232,9 @@ function playCachedWakeEarcon() {
         if (typeof syncWakeListening === "function") {
           syncWakeListening();
         }
+        if (typeof resumeAndroidMicAfterWakeAck === "function") {
+          void resumeAndroidMicAfterWakeAck();
+        }
       },
       { once: true },
     );
@@ -321,12 +324,49 @@ async function prefetchWakeAckAudio() {
   await wakeAckPrefetchInFlight;
 }
 
+async function playWakeAckSpokenFallback() {
+  if (typeof nanoFetch !== "function" || typeof playVoice !== "function") {
+    return false;
+  }
+  try {
+    const wakeResponse = await nanoFetch("/api/chat/wake");
+    if (!wakeResponse.ok) {
+      return false;
+    }
+    const wakeData = await wakeResponse.json();
+    const text = String(wakeData.content || "").trim();
+    if (!text) {
+      return false;
+    }
+    wakeAckInFlight = true;
+    await playVoice(text, {
+      skipAnswerUpdate: true,
+      forcePlayback: true,
+      suspendWakeListening: false,
+    });
+    return true;
+  } catch (_error) {
+    return false;
+  } finally {
+    wakeAckInFlight = false;
+    if (typeof syncWakeListening === "function") {
+      syncWakeListening();
+    }
+    if (typeof resumeAndroidMicAfterWakeAck === "function") {
+      void resumeAndroidMicAfterWakeAck();
+    }
+  }
+}
+
 async function playImmediateWakeAckAudio() {
   if (playCachedWakeEarcon()) {
     return;
   }
   await prefetchWakeAckAudio();
-  playCachedWakeEarcon();
+  if (playCachedWakeEarcon()) {
+    return;
+  }
+  await playWakeAckSpokenFallback();
 }
 
 async function playWakeAcknowledgment() {
