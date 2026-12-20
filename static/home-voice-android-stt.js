@@ -613,13 +613,25 @@ async function primeAndroidVoiceCaptureFromGesture() {
     void startAndroidKwsMonitor();
   }
   startAndroidPiSttMonitor();
+  if (typeof refreshVoiceModeUiAfterMicConnect === "function") {
+    refreshVoiceModeUiAfterMicConnect();
+  } else if (typeof renderState === "function") {
+    renderState();
+  }
   return true;
 }
 
 function startAndroidListeningFromSource(options = {}) {
   const source = String(options.source || "gesture").trim();
   if (source === "gesture") {
-    void primeAndroidVoiceCaptureFromGesture();
+    void primeAndroidVoiceCaptureFromGesture().then((primed) => {
+      if (!primed) {
+        return;
+      }
+      if (typeof refreshVoiceModeUiAfterMicConnect === "function") {
+        refreshVoiceModeUiAfterMicConnect();
+      }
+    });
     return;
   }
   startAndroidPiSttMonitor();

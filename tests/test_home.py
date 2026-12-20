@@ -435,6 +435,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
     )[0]
     assert "microphoneReady" in gesture_fn
     assert "isVoiceInputStreamActive" in gesture_fn
+    assert "await primeAndroidVoiceCaptureFromGesture" in gesture_fn
     assert "beginRecognitionSession" in gesture_fn
     assert "primeVoiceRecognitionFromUserGesture" in voice_js
     assert "getDebugMobileRecognitionBackoff" in voice_js
