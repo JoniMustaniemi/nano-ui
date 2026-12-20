@@ -391,6 +391,16 @@ def test_browser_voice_sends_text_to_pi() -> None:
         1,
     )[0]
     assert "playWakeAckSpokenFallback" in immediate_wake_fn
+    assert "shouldPreferPiWakeAckAudio" in playback_js
+    assert "voiceAudio.play" in playback_js.split("async function playCachedWakeEarcon", 1)[1].split(
+        "async function prefetchWakeAckAudioFromStatic",
+        1,
+    )[0]
+    prefetch_wake_fn = playback_js.split("async function prefetchWakeAckAudio", 1)[1].split(
+        "async function playWakeAckSpokenFallback",
+        1,
+    )[0]
+    assert "shouldPreferPiWakeAckAudio" in prefetch_wake_fn
     assert "pushRecentVoiceSegment" in try_interim_fn
     bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
     startup_gesture_fn = bootstrap_js.split("async function handleStartupGesture", 1)[1].split(
