@@ -23,17 +23,20 @@ function handleAndroidKwsDetection(event) {
   if (!event || !voiceModeEnabled) {
     return;
   }
+  if (typeof expireWakeCommandWindowIfNeeded === "function") {
+    expireWakeCommandWindowIfNeeded();
+  }
+  if (requestInFlight || wakeAckInFlight) {
+    return;
+  }
+  if (isWakeCommandListenActive()) {
+    return;
+  }
   androidKwsLastScore = Number(event.score) || 0;
   androidKwsLastLabel = String(event.label || "").trim();
   androidKwsLastDetectAt = Date.now();
   if (typeof syncDebugNanoState === "function") {
     syncDebugNanoState();
-  }
-  if (requestInFlight || wakeAckInFlight) {
-    return;
-  }
-  if (wakeCommandArmed) {
-    return;
   }
   armWakeCommandWindow({ source: "kws" });
   if (typeof acknowledgeWakeWordOnly === "function") {
