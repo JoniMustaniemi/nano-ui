@@ -270,6 +270,9 @@ async function resumeAndroidMicAfterWakeAck() {
     }
   }
   syncWakeListening();
+  if (typeof startAndroidArmedCommandListening === "function") {
+    startAndroidArmedCommandListening();
+  }
 }
 
 function measureMicInputLevel() {
