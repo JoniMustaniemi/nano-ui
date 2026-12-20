@@ -253,6 +253,9 @@ function armWakeCommandWindow(options = {}) {
   wakeCommandArmedAt = Date.now();
   wakeCommandArmedUntil = wakeCommandArmedAt + WAKE_COMMAND_WINDOW_MS;
   waitingForWakeCommand = true;
+  if (typeof scheduleAndroidArmedCommandCapture === "function") {
+    scheduleAndroidArmedCommandCapture();
+  }
   if (typeof renderState === "function") {
     renderState();
   }

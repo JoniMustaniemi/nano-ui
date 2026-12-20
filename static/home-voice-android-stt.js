@@ -26,6 +26,7 @@ let androidSilenceAfterSpeechAt = 0;
 let androidTranscribeInFlight = false;
 let androidRecordingHeardSpeech = false;
 let androidRecordingSpeechStartedAt = 0;
+let androidRecordingRequireSpeechBeforeEnd = false;
 let androidVoiceTapUiRefreshPending = false;
 
 function usesAndroidPiStt() {
@@ -67,6 +68,13 @@ function resolveAndroidUtteranceMaxMs() {
     return ANDROID_IDLE_UTTERANCE_MAX_MS;
   }
   return ANDROID_UTTERANCE_MAX_MS;
+}
+
+function resolveAndroidVadStartHoldMs() {
+  if (wakeCommandArmed && isWakeCommandListenActive()) {
+    return 0;
+  }
+  return ANDROID_VAD_START_HOLD_MS;
 }
 
 function isAndroidMediaCaptureAvailable() {
@@ -111,6 +119,7 @@ function resetAndroidCaptureState() {
   androidSilenceAfterSpeechAt = 0;
   androidRecordingHeardSpeech = false;
   androidRecordingSpeechStartedAt = 0;
+  androidRecordingRequireSpeechBeforeEnd = false;
   androidRecordedChunks = [];
 }
 
@@ -418,10 +427,16 @@ async function finishAndroidRecording() {
 
 function onAndroidRecorderStop() {
   const chunks = androidRecordedChunks;
+  const heardSpeech = androidRecordingHeardSpeech;
+  const requireSpeechBeforeEnd = androidRecordingRequireSpeechBeforeEnd;
   androidRecordedChunks = [];
   androidMediaRecorder = null;
   const startedAt = androidCaptureStartedAt;
   resetAndroidCaptureState();
+  if (requireSpeechBeforeEnd && !heardSpeech) {
+    resumeAndroidVadAfterCapture();
+    return;
+  }
   if (!chunks.length) {
     if (typeof syncDebugNanoState === "function") {
       syncDebugNanoState();
@@ -474,10 +489,37 @@ function resumeAndroidVadAfterCapture() {
   startVoiceVadMonitor();
 }
 
-function startAndroidMediaRecorder() {
+function startAndroidArmedCommandListening() {
+  if (!usesAndroidPiStt() || !isWakeCommandListenActive()) {
+    return false;
+  }
+  if (androidCaptureState === "recording" || androidTranscribeInFlight) {
+    return false;
+  }
+  if (wakeAckInFlight || speakingActive || shouldPauseWakeWordListening()) {
+    return false;
+  }
+  if (!isSpeechRecognitionPrimed()) {
+    return false;
+  }
+  return startAndroidMediaRecorder({ requireSpeechBeforeEnd: true });
+}
+
+function scheduleAndroidArmedCommandCapture() {
+  if (!usesAndroidPiStt() || !isWakeCommandListenActive()) {
+    return;
+  }
+  if (wakeAckInFlight || speakingActive) {
+    return;
+  }
+  startAndroidArmedCommandListening();
+}
+
+function startAndroidMediaRecorder(options = {}) {
   if (!voiceInputStream || !isVoiceInputStreamActive()) {
     return false;
   }
+  const requireSpeechBeforeEnd = options.requireSpeechBeforeEnd === true;
   const mimeType = resolveAndroidRecorderMimeType();
   let recorder;
   const recorderOptions = { audioBitsPerSecond: 128000 };
@@ -494,9 +536,10 @@ function startAndroidMediaRecorder() {
   androidCaptureState = "recording";
   androidCaptureStartedAt = Date.now();
   androidSilenceAfterSpeechAt = 0;
+  androidRecordingRequireSpeechBeforeEnd = requireSpeechBeforeEnd;
   // VAD already detected speech before starting the recorder; don't rely on the
   // analyser during MediaRecorder (often reads near-zero on Android Chrome).
-  androidRecordingHeardSpeech = true;
+  androidRecordingHeardSpeech = !requireSpeechBeforeEnd;
   androidRecordingSpeechStartedAt = androidCaptureStartedAt;
   void resumeVoiceVadContext();
   recorder.ondataavailable = (event) => {
@@ -554,7 +597,10 @@ function androidPiSttMonitorTick() {
     if (level >= VAD_SPEECH_THRESHOLD) {
       androidRecordingHeardSpeech = true;
       androidSilenceAfterSpeechAt = 0;
-    } else if (elapsed >= resolveAndroidMinRecordMsBeforeSilenceEnd()) {
+    } else if (
+      androidRecordingHeardSpeech &&
+      elapsed >= resolveAndroidMinRecordMsBeforeSilenceEnd()
+    ) {
       if (!androidSilenceAfterSpeechAt) {
         androidSilenceAfterSpeechAt = now;
       } else if (now - androidSilenceAfterSpeechAt >= resolveAndroidUtteranceEndSilenceMs()) {
@@ -579,7 +625,7 @@ function androidPiSttMonitorTick() {
     }
     if (!voiceVadSpeechHoldStart) {
       voiceVadSpeechHoldStart = now;
-    } else if (now - voiceVadSpeechHoldStart >= ANDROID_VAD_START_HOLD_MS) {
+    } else if (now - voiceVadSpeechHoldStart >= resolveAndroidVadStartHoldMs()) {
       if (!isSpeechRecognitionPrimed()) {
         voiceVadSpeechHoldStart = 0;
         voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
@@ -593,6 +639,10 @@ function androidPiSttMonitorTick() {
     }
   } else {
     voiceVadSpeechHoldStart = 0;
+  }
+
+  if (isWakeCommandListenActive() && !wakeAckInFlight && !speakingActive) {
+    startAndroidArmedCommandListening();
   }
 
   voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
@@ -725,3 +775,5 @@ function androidVoiceNeedsUserTap() {
 
 window.formatDebugAndroidPiSttMode = formatDebugAndroidPiSttMode;
 window.androidVoiceNeedsUserTap = androidVoiceNeedsUserTap;
+window.scheduleAndroidArmedCommandCapture = scheduleAndroidArmedCommandCapture;
+window.startAndroidArmedCommandListening = startAndroidArmedCommandListening;

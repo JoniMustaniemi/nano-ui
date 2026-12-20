@@ -42,13 +42,6 @@ function handleAndroidKwsDetection(event) {
   if (typeof acknowledgeWakeWordOnly === "function") {
     acknowledgeWakeWordOnly();
   }
-  if (
-    typeof startAndroidMediaRecorder === "function" &&
-    androidCaptureState !== "recording" &&
-    !androidTranscribeInFlight
-  ) {
-    startAndroidMediaRecorder();
-  }
 }
 
 async function ensureAndroidKwsBridge() {
