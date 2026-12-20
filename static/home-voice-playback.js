@@ -22,6 +22,15 @@ function resolveVoiceModeStatusText() {
   if (!voiceModeEnabled) {
     return "";
   }
+  if (typeof isAndroidVoiceTranscribing === "function" && isAndroidVoiceTranscribing()) {
+    if (typeof getAndroidTranscribeAckPhrase === "function") {
+      const phrase = getAndroidTranscribeAckPhrase();
+      if (phrase) {
+        return phrase;
+      }
+    }
+    return WORKING_DETAIL_DEFAULT;
+  }
   if (waitingForWakeCommand) {
     return VOICE_READY_HEADLINE;
   }
@@ -397,6 +406,42 @@ async function playImmediateWakeAckAudio() {
     return;
   }
   await playWakeAckSpokenFallback();
+}
+
+async function resolveVoiceTranscribeAckText() {
+  if (typeof nanoFetch === "function") {
+    try {
+      const response = await nanoFetch("/api/chat/transcribe-ack");
+      if (response.ok) {
+        const data = await response.json();
+        const text = String(data.content || "").trim();
+        if (text) {
+          return text;
+        }
+      }
+    } catch (_error) {
+      /* use local pool */
+    }
+  }
+  if (typeof pickVoiceTranscribeAck === "function") {
+    return pickVoiceTranscribeAck();
+  }
+  return WORKING_DETAIL_DEFAULT;
+}
+
+async function playVoiceTranscribeAck(text) {
+  const content = String(text || "").trim();
+  if (!content || !voiceModeEnabled) {
+    return;
+  }
+  if (typeof resumeVoiceAudioContext === "function") {
+    await resumeVoiceAudioContext();
+  }
+  await playVoice(content, {
+    skipAnswerUpdate: true,
+    forcePlayback: true,
+    suspendWakeListening: false,
+  });
 }
 
 async function playWakeAcknowledgment() {

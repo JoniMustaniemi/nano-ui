@@ -77,11 +77,17 @@ function isBusy() {
   if (requestInFlight) {
     return true;
   }
+  if (typeof isAndroidVoiceTranscribing === "function" && isAndroidVoiceTranscribing()) {
+    return true;
+  }
   return currentActivitySnapshot.state === "working";
 }
 
 function getDisplayState() {
   if (requestInFlight) {
+    return "working";
+  }
+  if (typeof isAndroidVoiceTranscribing === "function" && isAndroidVoiceTranscribing()) {
     return "working";
   }
   if (currentActivitySnapshot.state === "working") {
