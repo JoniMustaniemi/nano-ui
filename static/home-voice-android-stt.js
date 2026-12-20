@@ -664,4 +664,37 @@ function formatDebugAndroidPiSttMode() {
   return "needsTap";
 }
 
+function androidVoiceNeedsUserTap() {
+  if (!usesAndroidPiStt() || !voiceModeEnabled) {
+    return false;
+  }
+  if (androidTranscribeInFlight || androidCaptureState === "transcribing") {
+    return false;
+  }
+  if (androidCaptureState === "recording") {
+    return false;
+  }
+  if (wakeCommandArmed && isWakeCommandListenActive()) {
+    return false;
+  }
+  if (shouldPauseWakeWordListening()) {
+    return false;
+  }
+  if (
+    typeof isAndroidKwsPrimaryWake === "function" &&
+    isAndroidKwsPrimaryWake() &&
+    isVoiceInputStreamActive()
+  ) {
+    return false;
+  }
+  if (!isSpeechRecognitionPrimed()) {
+    return true;
+  }
+  if (voiceVadFrame !== null || isVoiceInputStreamActive()) {
+    return false;
+  }
+  return true;
+}
+
 window.formatDebugAndroidPiSttMode = formatDebugAndroidPiSttMode;
+window.androidVoiceNeedsUserTap = androidVoiceNeedsUserTap;

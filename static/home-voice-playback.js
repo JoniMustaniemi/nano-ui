@@ -25,6 +25,9 @@ function resolveVoiceModeStatusText() {
   if (waitingForWakeCommand) {
     return VOICE_READY_HEADLINE;
   }
+  if (typeof androidVoiceNeedsUserTap === "function" && androidVoiceNeedsUserTap()) {
+    return VOICE_STARTING_DETAIL;
+  }
   if (!microphoneReady) {
     return VOICE_STARTING_DETAIL;
   }

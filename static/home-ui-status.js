@@ -21,7 +21,9 @@ function resolveActivityHeadline() {
     headline = VOICE_READY_HEADLINE;
     detail = "";
   } else if (intent === "voice_mode") {
-    headline = microphoneReady ? "" : VOICE_STARTING_DETAIL;
+    const needsTap =
+      typeof androidVoiceNeedsUserTap === "function" && androidVoiceNeedsUserTap();
+    headline = needsTap || !microphoneReady ? VOICE_STARTING_DETAIL : "";
     detail = "";
   } else if (displayState === "listening") {
     if (!headline || headline === STANDBY_HEADLINE) {
