@@ -187,17 +187,6 @@ function shouldPauseRecognitionForWakeAck() {
 }
 
 const WAKE_ACK_STATIC_URL = "static/audio/wake-ack.webm";
-const LOCAL_WAKE_ACK_PHRASES = [
-  "Yeah?",
-  "I'm here.",
-  "What do you need?",
-  "I'm listening.",
-  "Go ahead.",
-  "Ready when you are.",
-  "What's on your mind?",
-  "You have the floor.",
-];
-const WAKE_ACK_SPEECH_LANG = "en-US";
 
 let cachedWakeAckAudioUrl = null;
 let wakeAckPrefetchInFlight = null;
@@ -212,21 +201,17 @@ function revokeCachedWakeAckAudio() {
   cachedWakeAckAudioUrl = null;
 }
 
-function chooseLocalWakeAckPhrase() {
-  if (!LOCAL_WAKE_ACK_PHRASES.length) {
-    return "I'm here.";
+function scheduleWakeAckCacheRefresh() {
+  if (!voiceModeEnabled) {
+    return;
   }
-  const index = Math.floor(Math.random() * LOCAL_WAKE_ACK_PHRASES.length);
-  return LOCAL_WAKE_ACK_PHRASES[index] || LOCAL_WAKE_ACK_PHRASES[0];
-}
-
-function clearWakeAckInFlightSoon(delayMs = 1200) {
   window.setTimeout(() => {
-    wakeAckInFlight = false;
-    if (typeof syncWakeListening === "function") {
-      syncWakeListening();
+    if (!voiceModeEnabled || wakeAckInFlight) {
+      return;
     }
-  }, delayMs);
+    revokeCachedWakeAckAudio();
+    void prefetchWakeAckAudio();
+  }, 800);
 }
 
 function playCachedWakeEarcon() {
@@ -257,6 +242,7 @@ function playCachedWakeEarcon() {
     void earcon.play().catch(() => {
       wakeAckInFlight = false;
     });
+    scheduleWakeAckCacheRefresh();
     return true;
   } catch (_error) {
     wakeAckInFlight = false;
@@ -264,64 +250,38 @@ function playCachedWakeEarcon() {
   }
 }
 
-function playLocalWakeAckSpeech() {
-  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== "function") {
+async function storeWakeAckAudioBlob(blob) {
+  if (!blob || !blob.size) {
     return false;
   }
-  try {
-    const phrase = chooseLocalWakeAckPhrase();
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(phrase);
-    utterance.lang = WAKE_ACK_SPEECH_LANG;
-    utterance.volume =
-      typeof loadVoiceVolume === "function" ? loadVoiceVolume() : DEFAULT_VOICE_VOLUME;
-    wakeAckInFlight = true;
-    utterance.onend = () => {
-      wakeAckInFlight = false;
-      if (typeof syncWakeListening === "function") {
-        syncWakeListening();
-      }
-    };
-    utterance.onerror = () => {
-      wakeAckInFlight = false;
-    };
-    window.speechSynthesis.speak(utterance);
-    return true;
-  } catch (_error) {
-    wakeAckInFlight = false;
+  revokeCachedWakeAckAudio();
+  cachedWakeAckAudioUrl = URL.createObjectURL(blob);
+  return true;
+}
+
+async function prefetchWakeAckAudioFromPi() {
+  if (typeof nanoFetch !== "function") {
     return false;
   }
-}
-
-function playImmediateWakeAckAudio() {
-  if (playCachedWakeEarcon()) {
-    return true;
+  const wakeResponse = await nanoFetch("/api/chat/wake");
+  if (!wakeResponse.ok) {
+    return false;
   }
-  if (playLocalWakeAckSpeech()) {
-    return true;
+  const wakeData = await wakeResponse.json();
+  const text = String(wakeData.content || "").trim();
+  if (!text) {
+    return false;
   }
-  wakeAckInFlight = true;
-  clearWakeAckInFlightSoon(400);
-  return false;
-}
-
-async function warmLocalWakeAckSpeechVoices() {
-  if (!window.speechSynthesis) {
-    return;
-  }
-  await new Promise((resolve) => {
-    const voices = window.speechSynthesis.getVoices();
-    if (voices.length) {
-      resolve();
-      return;
-    }
-    const onVoices = () => {
-      window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
-      resolve();
-    };
-    window.speechSynthesis.addEventListener("voiceschanged", onVoices);
-    window.setTimeout(resolve, 400);
+  const voiceResponse = await nanoFetch("/api/voice", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
   });
+  if (!voiceResponse.ok) {
+    return false;
+  }
+  const blob = await voiceResponse.blob();
+  return storeWakeAckAudioBlob(blob);
 }
 
 async function prefetchWakeAckAudio() {
@@ -337,24 +297,33 @@ async function prefetchWakeAckAudio() {
   }
   wakeAckPrefetchInFlight = (async () => {
     try {
-      await warmLocalWakeAckSpeechVoices();
-      const response = await fetch(WAKE_ACK_STATIC_URL, { cache: "force-cache" });
-      if (!response.ok) {
-        return;
+      try {
+        const response = await fetch(WAKE_ACK_STATIC_URL, { cache: "force-cache" });
+        if (response.ok) {
+          const blob = await response.blob();
+          if (await storeWakeAckAudioBlob(blob)) {
+            return;
+          }
+        }
+      } catch (_error) {
+        /* optional bundled clip in Nano voice */
       }
-      const blob = await response.blob();
-      if (!blob.size) {
-        return;
-      }
-      revokeCachedWakeAckAudio();
-      cachedWakeAckAudioUrl = URL.createObjectURL(blob);
+      await prefetchWakeAckAudioFromPi();
     } catch (_error) {
-      /* optional bundled clip */
+      /* warm cache when Pi is reachable */
     } finally {
       wakeAckPrefetchInFlight = null;
     }
   })();
   await wakeAckPrefetchInFlight;
+}
+
+async function playImmediateWakeAckAudio() {
+  if (playCachedWakeEarcon()) {
+    return;
+  }
+  await prefetchWakeAckAudio();
+  playCachedWakeEarcon();
 }
 
 async function playWakeAcknowledgment() {
@@ -375,8 +344,7 @@ async function playWakeAcknowledgment() {
     return;
   }
   lastWakeAckAudioAt = now;
-  playImmediateWakeAckAudio();
-  void prefetchWakeAckAudio();
+  void playImmediateWakeAckAudio();
   if (wakeCommandArmed) {
     wakeCommandArmedAt = Date.now();
   }

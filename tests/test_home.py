@@ -276,6 +276,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "isAndroidKwsPrimaryWake" in voice_js
     assert "startAndroidKwsMonitor" in voice_js
     assert "normalizeWakeOnlyUtterance" in voice_js
+    assert "normalizeWakeTranscriptForDetection" in voice_js
     assert "ANDROID_IDLE_UTTERANCE_END_SILENCE_MS" in (
         STATIC_DIR / "home-voice-android-stt.js"
     ).read_text(encoding="utf-8")
@@ -1479,16 +1480,21 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     debug_js = (STATIC_DIR / "home-debug.js").read_text(encoding="utf-8")
     assert "playWakeAcknowledgment" in playback_js
     assert "playCachedWakeEarcon" in playback_js
-    assert "playLocalWakeAckSpeech" in playback_js
     assert "playImmediateWakeAckAudio" in playback_js
-    assert "LOCAL_WAKE_ACK_PHRASES" in playback_js
+    assert "prefetchWakeAckAudioFromPi" in playback_js
+    assert "playLocalWakeAckSpeech" not in playback_js
+    assert "speechSynthesis" not in playback_js
     assert "playWakeAcknowledgmentFromPi" not in playback_js
     wake_ack_fn = playback_js.split("async function playWakeAcknowledgment", 1)[1].split(
         "async function playVoice",
         1,
     )[0]
     assert "/api/chat/wake" not in wake_ack_fn
-    assert "nanoFetch" not in wake_ack_fn
+    prefetch_wake_fn = playback_js.split("async function prefetchWakeAckAudioFromPi", 1)[1].split(
+        "async function prefetchWakeAckAudio",
+        1,
+    )[0]
+    assert "/api/chat/wake" in prefetch_wake_fn
     assert "shouldPauseRecognitionForWakeAck" in playback_js
     pause_wake_ack_fn = playback_js.split("function shouldPauseRecognitionForWakeAck", 1)[1].split(
         "const WAKE_ACK_STATIC_URL",

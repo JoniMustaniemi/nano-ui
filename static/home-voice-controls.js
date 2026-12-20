@@ -310,6 +310,11 @@ const WAKE_PHONETIC_EXACT_MAP = {
   "i don't know": "hey nano",
   "i dont know": "hey nano",
   "i know": "hey nano",
+  "i no": "hey nano",
+  "i now": "hey nano",
+  "a know": "hey nano",
+  "he know": "hey nano",
+  "hi know": "hey nano",
   "you know": "hey nano",
   "no no": "hey nano",
   "no know": "hey nano",
@@ -348,6 +353,9 @@ function applyWakePhoneticExactMap(normalized) {
     return "hey nano";
   }
   if (/^(?:hey|hay|hi|he|eh|a|ate|eight)\s+nano$/i.test(normalized)) {
+    return "hey nano";
+  }
+  if (/^(?:i|a|hi|he|eh)\s+(?:know|no|now|dunno|donno|dun\s+no)$/i.test(normalized)) {
     return "hey nano";
   }
   return null;
@@ -390,22 +398,37 @@ function normalizeWakeOnlyUtterance(text, { armed = false } = {}) {
   return mapWakePhoneticSuffixes(normalized) || normalized;
 }
 
-function normalizeWakeTranscriptText(text) {
-  let normalized = normalizeWakeOnlyUtterance(text, { armed: Boolean(wakeCommandArmed) });
+function applyWakeTranscriptCleanup(normalized) {
+  let text = String(normalized || "")
+    .replace(/[,.!?;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  text = text.replace(/\b(?:he|the)\s+(?:no|nano|nana|nanno|nanna)\b/g, "hey nano");
+  text = text.replace(/\b(?:hey|hay|hi|he|eh)\s+no\b/g, "hey nano");
+  text = text.replace(/\b(?:hey|hay|hi)\s+no\s+no\b/g, "hey nano");
+  text = text.replace(/\b(hey|hay|hi)\s*(nano|nanno|nana|nanna)\b/g, "hey nano");
+  text = text.replace(/\b(hey|hay|hi)(nano|nanno|nana|nanna)\b/g, "hey $2");
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function normalizeWakeTranscriptForDetection(text) {
+  const normalized = normalizeWakeOnlyUtterance(text, { armed: false });
   if (!normalized) {
     return "";
   }
-  normalized = normalized.replace(/[,.!?;:]+/g, " ").replace(/\s+/g, " ").trim();
-  normalized = normalized.replace(/\b(?:he|the)\s+(?:no|nano|nana|nanno|nanna)\b/g, "hey nano");
-  normalized = normalized.replace(/\b(?:hey|hay|hi|he|eh)\s+no\b/g, "hey nano");
-  normalized = normalized.replace(/\b(?:hey|hay|hi)\s+no\s+no\b/g, "hey nano");
-  normalized = normalized.replace(/\b(hey|hay|hi)\s*(nano|nanno|nana|nanna)\b/g, "hey nano");
-  normalized = normalized.replace(/\b(hey|hay|hi)(nano|nanno|nana|nanna)\b/g, "hey $2");
-  return normalized.replace(/\s+/g, " ").trim();
+  return applyWakeTranscriptCleanup(normalized);
+}
+
+function normalizeWakeTranscriptText(text) {
+  const normalized = normalizeWakeOnlyUtterance(text, { armed: Boolean(wakeCommandArmed) });
+  if (!normalized) {
+    return "";
+  }
+  return applyWakeTranscriptCleanup(normalized);
 }
 
 function transcriptLooksLikeWakePhrase(text) {
-  const normalized = normalizeWakeTranscriptText(text);
+  const normalized = normalizeWakeTranscriptForDetection(text);
   if (!normalized) {
     return false;
   }

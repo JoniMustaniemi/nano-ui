@@ -117,9 +117,11 @@ function resolvePendingVoiceMessage(merged) {
 
 function isWakeWordOnlyUtterance(text) {
   const trimmed =
-    typeof normalizeWakeTranscriptText === "function"
-      ? normalizeWakeTranscriptText(text)
-      : (text || "").trim();
+    typeof normalizeWakeTranscriptForDetection === "function"
+      ? normalizeWakeTranscriptForDetection(text)
+      : typeof normalizeWakeTranscriptText === "function"
+        ? normalizeWakeTranscriptText(text)
+        : (text || "").trim();
   if (!trimmed) {
     return false;
   }

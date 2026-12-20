@@ -1,8 +1,10 @@
 function matchWakeWordPrefix(text) {
   const trimmed =
-    typeof normalizeWakeTranscriptText === "function"
-      ? normalizeWakeTranscriptText(text)
-      : String(text || "").trim();
+    typeof normalizeWakeTranscriptForDetection === "function"
+      ? normalizeWakeTranscriptForDetection(text)
+      : typeof normalizeWakeTranscriptText === "function"
+        ? normalizeWakeTranscriptText(text)
+        : String(text || "").trim();
   if (!trimmed) {
     return null;
   }
@@ -727,13 +729,9 @@ function resumeWakeWordListening() {
 
 function tryWakeWordOnInterim(transcript) {
   let text = (transcript || "").trim();
-  if (
-    typeof normalizeWakeOnlyUtterance === "function" &&
-    !wakeCommandArmed
-  ) {
-    text = normalizeWakeOnlyUtterance(text, { armed: false });
-  }
-  if (typeof normalizeWakeTranscriptText === "function") {
+  if (typeof normalizeWakeTranscriptForDetection === "function") {
+    text = normalizeWakeTranscriptForDetection(text) || text;
+  } else if (typeof normalizeWakeTranscriptText === "function") {
     text = normalizeWakeTranscriptText(text) || text;
   }
   if (!text || acceptsVoiceWithoutWakeWord() || requestInFlight || speakingActive) {
@@ -743,14 +741,15 @@ function tryWakeWordOnInterim(transcript) {
   if (text === lastInterimWakeCheck.text && now - lastInterimWakeCheck.at < 1200) {
     return false;
   }
-  lastInterimWakeCheck = { text, at: now };
 
   for (const candidate of voiceTranscriptCandidates(text)) {
     const trimmedCandidate = candidate.trim();
     const normalizedCandidate =
-      typeof normalizeWakeTranscriptText === "function"
-        ? normalizeWakeTranscriptText(candidate)
-        : trimmedCandidate;
+      typeof normalizeWakeTranscriptForDetection === "function"
+        ? normalizeWakeTranscriptForDetection(candidate)
+        : typeof normalizeWakeTranscriptText === "function"
+          ? normalizeWakeTranscriptText(candidate)
+          : trimmedCandidate;
     if (
       !matchWakeWordPrefix(candidate) &&
       !WAKE_NAME_ONLY_PATTERN.test(normalizedCandidate)
@@ -779,6 +778,7 @@ function tryWakeWordOnInterim(transcript) {
         }
       }
     }
+    lastInterimWakeCheck = { text, at: now };
     return true;
   }
   return false;

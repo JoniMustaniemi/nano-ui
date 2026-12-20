@@ -311,13 +311,16 @@ function androidWakeTextFromPiTranscript(raw) {
   if (!trimmed) {
     return "";
   }
-  const normalizeWakeLine = (text) => {
+  const normalizeWakeLine = (text, { detect = false } = {}) => {
+    if (detect && typeof normalizeWakeTranscriptForDetection === "function") {
+      return normalizeWakeTranscriptForDetection(text) || String(text || "").trim();
+    }
     if (typeof normalizeWakeTranscriptText === "function") {
       return normalizeWakeTranscriptText(text) || String(text || "").trim();
     }
     return String(text || "").trim();
   };
-  const fromTrimmed = normalizeWakeLine(trimmed);
+  const fromTrimmed = normalizeWakeLine(trimmed, { detect: !wakeCommandArmed });
   if (
     !wakeCommandArmed &&
     typeof transcriptLooksLikeWakePhrase === "function" &&
@@ -342,7 +345,7 @@ function androidWakeTextFromPiTranscript(raw) {
   ) {
     merged = "hey no";
   }
-  const fromMerged = normalizeWakeLine(merged);
+  const fromMerged = normalizeWakeLine(merged, { detect: !wakeCommandArmed });
   if (
     !wakeCommandArmed &&
     typeof transcriptLooksLikeWakePhrase === "function" &&
