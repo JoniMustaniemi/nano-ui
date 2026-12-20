@@ -1535,6 +1535,26 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     )[0]
     assert "waitingForWakeCommand" in resolve_voice_fn
     assert "VOICE_STARTING_DETAIL" in resolve_voice_fn
+    assert "androidVoiceNeedsUserTap" in resolve_voice_fn
+    assert "androidVoiceNeedsUserTap" in voice_js
+    resolve_activity_fn = ui_js.split("function resolveActivityHeadline()", 1)[1].split(
+        "function isDefaultStandbyHeadline", 1
+    )[0]
+    assert "androidVoiceNeedsUserTap" in resolve_activity_fn
+    idle_wake_fn = ui_js.split("function isIdleWakeListeningActivity()", 1)[1].split(
+        "function isWakeCommandListenActive", 1
+    )[0]
+    assert "androidVoiceNeedsUserTap" in idle_wake_fn
+    mark_primed_fn = voice_js.split("function markSpeechRecognitionPrimed", 1)[1].split(
+        "function shouldUseRecognitionContinuous", 1
+    )[0]
+    assert "scheduleSpeechRecognitionPrimeExpiryRefresh" in mark_primed_fn
+    assert "SPEECH_RECOGNITION_PRIME_MS" in voice_js
+    recognition_js = (STATIC_DIR / "home-voice-recognition.js").read_text(encoding="utf-8")
+    release_mic_fn = recognition_js.split("function releaseMicrophone", 1)[1].split(
+        "async function connectBrowserMicrophone", 1
+    )[0]
+    assert "clearSpeechRecognitionPrimeExpiryTimer" in release_mic_fn
     assert "pauseWakeWordListening" in voice_js
     assert "resumeWakeWordListening" in voice_js
     assert "voice-push-toggle" not in html_text

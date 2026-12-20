@@ -29,7 +29,13 @@ function isListeningStateActive() {
 }
 
 function isIdleWakeListeningActivity() {
-  return resolveListeningIntent() === "voice_mode" && microphoneReady;
+  if (resolveListeningIntent() !== "voice_mode" || !microphoneReady) {
+    return false;
+  }
+  if (typeof androidVoiceNeedsUserTap === "function" && androidVoiceNeedsUserTap()) {
+    return false;
+  }
+  return true;
 }
 
 function isWakeCommandListenActive() {

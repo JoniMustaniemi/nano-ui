@@ -27,6 +27,7 @@ const VAD_SPEECH_HOLD_MS = 280;
 const SPEECH_RECOGNITION_PRIME_MS = 60000;
 let wakeWordRecognition = null;
 let speechRecognitionPrimedUntil = 0;
+let speechRecognitionPrimeExpiryTimer = null;
 let voiceInputStream = null;
 let recognitionPaused = false;
 let wakeWordRestartTimer = null;
@@ -121,9 +122,44 @@ function isSpeechRecognitionPrimed() {
   return speechRecognitionPrimedUntil > Date.now();
 }
 
+function clearSpeechRecognitionPrimeExpiryTimer() {
+  if (speechRecognitionPrimeExpiryTimer !== null) {
+    window.clearTimeout(speechRecognitionPrimeExpiryTimer);
+    speechRecognitionPrimeExpiryTimer = null;
+  }
+}
+
+function scheduleSpeechRecognitionPrimeExpiryRefresh() {
+  clearSpeechRecognitionPrimeExpiryTimer();
+  if (!voiceModeEnabled || speechRecognitionPrimedUntil <= Date.now()) {
+    return;
+  }
+  const delayMs = Math.max(0, speechRecognitionPrimedUntil - Date.now()) + 50;
+  speechRecognitionPrimeExpiryTimer = window.setTimeout(() => {
+    speechRecognitionPrimeExpiryTimer = null;
+    if (typeof androidVoiceNeedsUserTap !== "function" || !androidVoiceNeedsUserTap()) {
+      return;
+    }
+    if (
+      typeof isVoiceStatusOverridden === "function" &&
+      !isVoiceStatusOverridden() &&
+      typeof setVoiceStatus === "function" &&
+      typeof resolveVoiceModeStatusText === "function"
+    ) {
+      setVoiceStatus(resolveVoiceModeStatusText());
+    }
+    if (typeof renderState === "function") {
+      renderState();
+    }
+  }, delayMs);
+}
+
 function markSpeechRecognitionPrimed() {
   speechRecognitionPrimedUntil = Date.now() + SPEECH_RECOGNITION_PRIME_MS;
+  scheduleSpeechRecognitionPrimeExpiryRefresh();
 }
+
+window.clearSpeechRecognitionPrimeExpiryTimer = clearSpeechRecognitionPrimeExpiryTimer;
 
 function shouldUseRecognitionContinuous() {
   return !isMobileVoiceDevice();

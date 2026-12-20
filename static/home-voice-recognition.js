@@ -34,6 +34,9 @@ function releaseMicrophone() {
   clearRecentVoiceSegments();
   microphoneReady = false;
   speechRecognitionPrimedUntil = 0;
+  if (typeof clearSpeechRecognitionPrimeExpiryTimer === "function") {
+    clearSpeechRecognitionPrimeExpiryTimer();
+  }
 }
 
 async function connectBrowserMicrophone({ fromGesture = false } = {}) {
