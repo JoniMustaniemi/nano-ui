@@ -96,27 +96,39 @@ function refreshVoiceModeUiAfterMicConnect() {
   }
 }
 
+let maybeStartListeningAfterGesturePromise = null;
+
 async function maybeStartListeningAfterGesture() {
   if (!voiceModeEnabled) {
     return;
   }
-  const streamLive =
-    typeof isVoiceInputStreamActive === "function" && isVoiceInputStreamActive();
-  if (!microphoneReady || !streamLive) {
-    await connectBrowserMicrophoneIfEnabled({ fromGesture: true });
+  if (maybeStartListeningAfterGesturePromise) {
+    return maybeStartListeningAfterGesturePromise;
   }
-  if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
-    if (typeof primeAndroidVoiceCaptureFromGesture === "function") {
-      await primeAndroidVoiceCaptureFromGesture();
+  maybeStartListeningAfterGesturePromise = (async () => {
+    const streamLive =
+      typeof isVoiceInputStreamActive === "function" && isVoiceInputStreamActive();
+    if (!microphoneReady || !streamLive) {
+      await connectBrowserMicrophoneIfEnabled({ fromGesture: true });
     }
-  } else if (typeof beginRecognitionSession === "function") {
-    beginRecognitionSession({ source: "gesture" });
-  } else if (typeof primeVoiceRecognitionFromUserGesture === "function") {
-    primeVoiceRecognitionFromUserGesture();
-  } else if (!wakeWordRecognition && !shouldPauseWakeWordListening()) {
-    syncWakeListening();
+    if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
+      if (typeof primeAndroidVoiceCaptureFromGesture === "function") {
+        await primeAndroidVoiceCaptureFromGesture();
+      }
+    } else if (typeof beginRecognitionSession === "function") {
+      beginRecognitionSession({ source: "gesture" });
+    } else if (typeof primeVoiceRecognitionFromUserGesture === "function") {
+      primeVoiceRecognitionFromUserGesture();
+    } else if (!wakeWordRecognition && !shouldPauseWakeWordListening()) {
+      syncWakeListening();
+    }
+    refreshVoiceModeUiAfterMicConnect();
+  })();
+  try {
+    await maybeStartListeningAfterGesturePromise;
+  } finally {
+    maybeStartListeningAfterGesturePromise = null;
   }
-  refreshVoiceModeUiAfterMicConnect();
 }
 
 let voiceAudioContext = null;
