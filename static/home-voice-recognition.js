@@ -16,8 +16,9 @@ function handleVoiceInterim(transcript) {
   if (wakeCommandArmed && Date.now() > wakeCommandArmedUntil) {
     resetWakeCommandWindow();
     if (
-      typeof shouldPreserveVoiceBufferAfterWakeExpiry !== "function" ||
-      !shouldPreserveVoiceBufferAfterWakeExpiry()
+      (typeof androidAcceptsBareCommand !== "function" || !androidAcceptsBareCommand()) &&
+      (typeof shouldPreserveVoiceBufferAfterWakeExpiry !== "function" ||
+        !shouldPreserveVoiceBufferAfterWakeExpiry())
     ) {
       clearPendingVoiceBuffer();
       return;
@@ -38,6 +39,9 @@ function releaseMicrophone() {
   resetWakeCommandWindow();
   if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
     clearPostWakeVoiceSubmitEligibility();
+  }
+  if (typeof resetAndroidVoiceSessionPhase === "function") {
+    resetAndroidVoiceSessionPhase();
   }
   clearRecentVoiceSegments();
   microphoneReady = false;
@@ -106,8 +110,9 @@ async function handleVoiceTranscript(transcript) {
   if (wakeCommandArmed && Date.now() > wakeCommandArmedUntil) {
     resetWakeCommandWindow();
     if (
-      typeof shouldPreserveVoiceBufferAfterWakeExpiry !== "function" ||
-      !shouldPreserveVoiceBufferAfterWakeExpiry()
+      (typeof androidAcceptsBareCommand !== "function" || !androidAcceptsBareCommand()) &&
+      (typeof shouldPreserveVoiceBufferAfterWakeExpiry !== "function" ||
+        !shouldPreserveVoiceBufferAfterWakeExpiry())
     ) {
       clearPendingVoiceBuffer();
     }

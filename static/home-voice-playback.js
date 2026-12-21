@@ -261,6 +261,9 @@ function finishWakeAckPlayback() {
     void resumeAndroidMicAfterWakeAck();
   }
   scheduleWakeAckCacheRefresh();
+  if (typeof enterAndroidCommandPhase === "function") {
+    enterAndroidCommandPhase();
+  }
   if (typeof syncDebugNanoState === "function") {
     syncDebugNanoState();
   }
@@ -464,6 +467,9 @@ async function playWakeAcknowledgment() {
     }
     if (typeof syncWakeListening === "function") {
       syncWakeListening();
+    }
+    if (typeof enterAndroidCommandPhase === "function") {
+      enterAndroidCommandPhase();
     }
     return;
   }
@@ -740,6 +746,9 @@ function returnToWakeDetection({ skipRenderState = false } = {}) {
   resetWakeCommandWindow();
   if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
     clearPostWakeVoiceSubmitEligibility();
+  }
+  if (typeof resetAndroidVoiceSessionPhase === "function") {
+    resetAndroidVoiceSessionPhase();
   }
   clearRecentVoiceSegments();
   lastInterimWakeCheck = { text: "", at: 0 };

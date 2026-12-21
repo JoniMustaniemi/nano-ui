@@ -362,7 +362,11 @@ function resetWakeCommandWindow() {
 }
 
 function refreshPostWakeVoiceSubmitEligibility() {
-  if (typeof usesAndroidPiStt === "function" && !usesAndroidPiStt()) {
+  if (typeof refreshAndroidAwaitCommand === "function") {
+    refreshAndroidAwaitCommand();
+  }
+  if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
+    postWakeVoiceSubmitUntil = Date.now() + ANDROID_AWAIT_COMMAND_MS;
     return;
   }
   postWakeVoiceSubmitUntil =
@@ -370,6 +374,9 @@ function refreshPostWakeVoiceSubmitEligibility() {
 }
 
 function isPostWakeVoiceSubmitEligible() {
+  if (typeof androidAcceptsBareCommand === "function" && usesAndroidPiStt()) {
+    return androidAcceptsBareCommand();
+  }
   return (
     typeof usesAndroidPiStt === "function" &&
     usesAndroidPiStt() &&
@@ -393,6 +400,9 @@ function formatDebugPostWakeVoiceSubmitRemainingSec() {
 }
 
 function shouldPreserveVoiceBufferAfterWakeExpiry() {
+  if (typeof androidAcceptsBareCommand === "function" && usesAndroidPiStt()) {
+    return androidAcceptsBareCommand();
+  }
   return typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible();
 }
 

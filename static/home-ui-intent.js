@@ -43,13 +43,19 @@ function isWakeCommandListenActive() {
 }
 
 function shouldBlockVoiceCaptureForSpeech() {
-  if (
-    typeof usesAndroidPiStt === "function" &&
-    usesAndroidPiStt() &&
-    typeof isPostWakeVoiceSubmitEligible === "function" &&
-    isPostWakeVoiceSubmitEligible()
-  ) {
-    return false;
+  if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
+    if (typeof isAndroidVoicePhaseCommand === "function" && isAndroidVoicePhaseCommand()) {
+      return false;
+    }
+    if (typeof androidAcceptsBareCommand === "function" && androidAcceptsBareCommand()) {
+      return false;
+    }
+    if (
+      typeof isPostWakeVoiceSubmitEligible === "function" &&
+      isPostWakeVoiceSubmitEligible()
+    ) {
+      return false;
+    }
   }
   return Boolean(speakingActive && !isWakeCommandListenActive());
 }

@@ -349,6 +349,12 @@ function formatDebugVoiceListeningSummary() {
   if (waitingForWakeCommand) {
     return "Wake armed";
   }
+  if (typeof formatDebugAndroidVoicePhase === "function") {
+    const phase = formatDebugAndroidVoicePhase();
+    if (phase && phase !== "idle" && phase !== "n/a") {
+      return `Phase ${phase}`;
+    }
+  }
   if (
     typeof isPostWakeVoiceSubmitEligible === "function" &&
     isPostWakeVoiceSubmitEligible()
@@ -455,11 +461,23 @@ function syncDebugVoiceFields() {
     "voice-wake-source",
     typeof lastWakeSource === "string" && lastWakeSource ? lastWakeSource : DEBUG_EMPTY,
   );
-  const postWakeSubmitSec =
-    typeof formatDebugPostWakeVoiceSubmitRemainingSec === "function"
-      ? formatDebugPostWakeVoiceSubmitRemainingSec()
-      : "";
-  setDebugField("voice-wake-submit-sec", postWakeSubmitSec || DEBUG_EMPTY);
+  const awaitCommandSec =
+    typeof formatDebugAndroidAwaitCommandSec === "function"
+      ? formatDebugAndroidAwaitCommandSec()
+      : typeof formatDebugPostWakeVoiceSubmitRemainingSec === "function"
+        ? formatDebugPostWakeVoiceSubmitRemainingSec()
+        : "";
+  setDebugField("voice-wake-submit-sec", awaitCommandSec || DEBUG_EMPTY);
+  setDebugField(
+    "voice-android-phase",
+    typeof formatDebugAndroidVoicePhase === "function"
+      ? formatDebugAndroidVoicePhase() || DEBUG_EMPTY
+      : DEBUG_EMPTY,
+  );
+  setDebugField(
+    "voice-last-submit",
+    typeof getAndroidLastSubmitDebug === "function" ? getAndroidLastSubmitDebug() : DEBUG_EMPTY,
+  );
   setDebugField(
     "voice-transcribe-ms",
     typeof androidLastTranscribeMs === "number" && androidLastTranscribeMs > 0

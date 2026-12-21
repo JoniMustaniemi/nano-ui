@@ -111,6 +111,7 @@ function resolvePendingVoiceMessage(merged) {
   }
   if (
     wakeCommandArmed ||
+    (typeof androidAcceptsBareCommand === "function" && androidAcceptsBareCommand()) ||
     (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible())
   ) {
     return normalizeArmedVoiceCommand(text);
@@ -166,7 +167,8 @@ async function flushPendingVoiceSubmit() {
     speakingActive &&
     !isWakeCommandListenActive() &&
     !(
-      typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible()
+      (typeof androidAcceptsBareCommand === "function" && androidAcceptsBareCommand()) ||
+      (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible())
     )
   ) {
     return;
@@ -180,8 +182,9 @@ async function flushPendingVoiceSubmit() {
     if (now > wakeCommandArmedUntil) {
       resetWakeCommandWindow();
       if (
-        typeof shouldPreserveVoiceBufferAfterWakeExpiry !== "function" ||
-        !shouldPreserveVoiceBufferAfterWakeExpiry()
+        (typeof androidAcceptsBareCommand !== "function" || !androidAcceptsBareCommand()) &&
+        (typeof shouldPreserveVoiceBufferAfterWakeExpiry !== "function" ||
+          !shouldPreserveVoiceBufferAfterWakeExpiry())
       ) {
         clearPendingVoiceBuffer();
         return;
@@ -271,6 +274,9 @@ function armWakeCommandWindow(options = {}) {
   wakeCommandArmedAt = Date.now();
   wakeCommandArmedUntil = wakeCommandArmedAt + WAKE_COMMAND_WINDOW_MS;
   waitingForWakeCommand = true;
+  if (typeof enterAndroidWakeAckPhase === "function") {
+    enterAndroidWakeAckPhase();
+  }
   if (typeof refreshPostWakeVoiceSubmitEligibility === "function") {
     refreshPostWakeVoiceSubmitEligibility();
   }

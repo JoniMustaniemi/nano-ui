@@ -6,6 +6,7 @@ const ANDROID_ARMED_UTTERANCE_END_SILENCE_MS = 450;
 const ANDROID_UTTERANCE_MAX_MS = 12000;
 const ANDROID_TRANSCRIBE_MIN_MS = 550;
 const ANDROID_ARMED_MIN_RECORD_MS_BEFORE_SILENCE_END = 400;
+const ANDROID_COMMAND_MIN_MS = 2500;
 const ANDROID_USE_VOICE_COMMAND_API = true;
 let androidLastTranscribeMs = 0;
 
@@ -31,12 +32,155 @@ let androidVoiceTapUiRefreshPending = false;
 let androidTranscribeAckAnnounced = false;
 let androidTranscribeAckPhrase = "";
 let androidCaptureWakeArmed = false;
+let androidRecordingCommandPhase = false;
+let androidVoicePhase = "idle";
+let androidAwaitCommandUntil = 0;
+let androidLastSubmitDebug = "—";
+let androidCommandCaptureScheduled = false;
+let androidVoiceCommandUploadActive = false;
+
+function setAndroidLastSubmitDebug(status, reason) {
+  const label = String(status || "").trim();
+  const detail = String(reason || "").trim();
+  androidLastSubmitDebug = detail ? `${label}: ${detail}` : label || "—";
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
+}
+
+function refreshAndroidAwaitCommand() {
+  if (!usesAndroidPiStt()) {
+    return;
+  }
+  androidAwaitCommandUntil = Date.now() + ANDROID_AWAIT_COMMAND_MS;
+}
+
+function androidAcceptsBareCommand() {
+  return usesAndroidPiStt() && androidAwaitCommandUntil > Date.now();
+}
+
+function formatDebugAndroidAwaitCommandSec() {
+  if (!androidAcceptsBareCommand()) {
+    return "";
+  }
+  const remainingMs = androidAwaitCommandUntil - Date.now();
+  if (remainingMs <= 0) {
+    return "";
+  }
+  return (remainingMs / 1000).toFixed(1);
+}
+
+function formatDebugAndroidVoicePhase() {
+  return usesAndroidPiStt() ? androidVoicePhase : "n/a";
+}
+
+function isAndroidVoicePhaseIdle() {
+  return androidVoicePhase === "idle";
+}
+
+function isAndroidVoicePhaseCommand() {
+  return androidVoicePhase === "command";
+}
+
+function enterAndroidWakeAckPhase() {
+  if (!usesAndroidPiStt()) {
+    return;
+  }
+  androidVoicePhase = "wakeAck";
+  androidCommandCaptureScheduled = false;
+  refreshAndroidAwaitCommand();
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
+}
+
+function enterAndroidCommandPhase() {
+  if (!usesAndroidPiStt()) {
+    return;
+  }
+  if (androidVoicePhase === "command" || androidVoicePhase === "processing") {
+    return;
+  }
+  androidVoicePhase = "command";
+  androidCommandCaptureScheduled = false;
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
+  startAndroidCommandCapture();
+}
+
+function enterAndroidProcessingPhase() {
+  if (!usesAndroidPiStt()) {
+    return;
+  }
+  androidVoicePhase = "processing";
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
+}
+
+function resetAndroidVoiceSessionPhase() {
+  androidVoicePhase = "idle";
+  androidAwaitCommandUntil = 0;
+  androidCommandCaptureScheduled = false;
+  androidVoiceCommandUploadActive = false;
+  androidRecordingCommandPhase = false;
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
+}
+
+async function submitAndroidVoiceText(transcript) {
+  const raw = String(transcript || "").trim();
+  if (!raw) {
+    setAndroidLastSubmitDebug("skipped", "empty transcript");
+    return false;
+  }
+  if (!androidAcceptsBareCommand() && !wakeCommandArmed) {
+    setAndroidLastSubmitDebug("skipped", "not awaiting command");
+    return false;
+  }
+  let message = raw;
+  if (typeof normalizeArmedVoiceCommand === "function") {
+    message = normalizeArmedVoiceCommand(raw) || "";
+  }
+  if (!message) {
+    setAndroidLastSubmitDebug("skipped", "no command text");
+    return false;
+  }
+  if (typeof submitMessage !== "function") {
+    setAndroidLastSubmitDebug("error", "submit unavailable");
+    return false;
+  }
+  if (typeof suspendWakeListening === "function") {
+    suspendWakeListening("request");
+  }
+  try {
+    await submitMessage(message, "voice");
+    setAndroidLastSubmitDebug("ok", "text");
+    resetAndroidVoiceSessionPhase();
+    return true;
+  } catch (_error) {
+    setAndroidLastSubmitDebug("error", "text submit failed");
+    return false;
+  } finally {
+    if (typeof resumeWakeListening === "function") {
+      resumeWakeListening("request");
+    }
+    if (typeof syncWakeListening === "function") {
+      syncWakeListening();
+    }
+  }
+}
 
 function usesAndroidPiStt() {
   return typeof isAndroidVoiceDevice === "function" && isAndroidVoiceDevice();
 }
 
 function shouldAndroidIdlePiSttCapture() {
+  if (!isAndroidVoicePhaseIdle()) {
+    return false;
+  }
   if (typeof isAndroidKwsPrimaryWake === "function" && isAndroidKwsPrimaryWake()) {
     return false;
   }
@@ -44,7 +188,7 @@ function shouldAndroidIdlePiSttCapture() {
 }
 
 function resolveAndroidUtteranceEndSilenceMs() {
-  if (wakeCommandArmed) {
+  if (androidRecordingCommandPhase || wakeCommandArmed) {
     return ANDROID_ARMED_UTTERANCE_END_SILENCE_MS;
   }
   if (shouldAndroidIdlePiSttCapture()) {
@@ -54,6 +198,12 @@ function resolveAndroidUtteranceEndSilenceMs() {
 }
 
 function resolveAndroidMinRecordMsBeforeSilenceEnd() {
+  if (androidRecordingCommandPhase) {
+    if (!androidRecordingHeardSpeech) {
+      return ANDROID_COMMAND_MIN_MS;
+    }
+    return ANDROID_ARMED_MIN_RECORD_MS_BEFORE_SILENCE_END;
+  }
   if (wakeCommandArmed) {
     return ANDROID_ARMED_MIN_RECORD_MS_BEFORE_SILENCE_END;
   }
@@ -125,6 +275,7 @@ function resetAndroidCaptureState() {
   androidRecordingRequireSpeechBeforeEnd = false;
   androidRecordedChunks = [];
   androidCaptureWakeArmed = false;
+  androidRecordingCommandPhase = false;
 }
 
 function abortAndroidCapture() {
@@ -398,15 +549,21 @@ async function deliverAndroidTranscript(transcript) {
   const debugLive =
     wakeText && wakeText.toLowerCase() !== raw.toLowerCase() ? `${raw} → ${wakeText}` : wakeText;
   const wasArmed = wakeCommandArmed;
-  const postWakeEligible =
-    typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible();
+  const acceptsBare = androidAcceptsBareCommand();
   tryWakeWordOnInterim(wakeText);
-  if (!wasArmed && !wakeCommandArmed && !postWakeEligible) {
+  if (!wasArmed && !wakeCommandArmed && !acceptsBare) {
     updateDebugVoiceRecognition({ finalChunk: debugLive });
+    setAndroidLastSubmitDebug("skipped", "idle transcribe");
     return;
   }
   pushRecentVoiceSegment(raw);
   updateDebugVoiceRecognition({ finalChunk: debugLive });
+  if (acceptsBare || wakeCommandArmed) {
+    const submitted = await submitAndroidVoiceText(wakeText);
+    if (submitted) {
+      return;
+    }
+  }
   await handleVoiceTranscript(wakeText);
 }
 
@@ -460,31 +617,40 @@ function onAndroidRecorderStop() {
     return;
   }
   if (!hasTranscribableAudio) {
+    if (captureWakeArmed || androidAcceptsBareCommand()) {
+      setAndroidLastSubmitDebug("skipped", "audio too short");
+      resetAndroidVoiceSessionPhase();
+    }
     resumeAndroidVadAfterCapture();
     return;
   }
+  const useVoiceCommandApi =
+    ANDROID_USE_VOICE_COMMAND_API &&
+    (captureWakeArmed || androidVoicePhase === "command" || androidAcceptsBareCommand());
   androidTranscribeInFlight = true;
-  syncAndroidVoiceTranscribeUi();
+  androidVoiceCommandUploadActive = useVoiceCommandApi;
+  enterAndroidProcessingPhase();
+  syncAndroidVoiceTranscribeUi({ voiceCommandUpload: useVoiceCommandApi });
   void (async () => {
     try {
-      if (
-        ANDROID_USE_VOICE_COMMAND_API &&
-        (wakeCommandArmed || captureWakeArmed) &&
-        typeof completePiVoiceCommandResult === "function"
-      ) {
+      if (useVoiceCommandApi && typeof completePiVoiceCommandResult === "function") {
         const result = await postAndroidVoiceCommandBlob(blob);
         await completePiVoiceCommandResult(result);
+        setAndroidLastSubmitDebug("ok", "voice-command-api");
         return;
       }
       const transcript = await transcribeAndroidAudioBlob(blob);
       await deliverAndroidTranscript(transcript);
-    } catch (_error) {
+    } catch (error) {
+      setAndroidLastSubmitDebug("error", error?.message || "upload");
       if (typeof setDebugVoiceError === "function") {
         setDebugVoiceError("transcribe");
       }
     } finally {
       androidTranscribeInFlight = false;
+      androidVoiceCommandUploadActive = false;
       syncAndroidVoiceTranscribeUi();
+      resetAndroidVoiceSessionPhase();
       resumeAndroidVadAfterCapture();
     }
   })();
@@ -497,30 +663,45 @@ function resumeAndroidVadAfterCapture() {
   startVoiceVadMonitor();
 }
 
-function startAndroidArmedCommandListening() {
-  if (!usesAndroidPiStt() || !isWakeCommandListenActive()) {
+function startAndroidCommandCapture() {
+  if (!usesAndroidPiStt() || androidVoicePhase !== "command") {
     return false;
   }
-  if (androidCaptureState === "recording" || androidTranscribeInFlight) {
+  if (androidCommandCaptureScheduled || androidCaptureState === "recording" || androidTranscribeInFlight) {
     return false;
   }
-  if (wakeAckInFlight || speakingActive || shouldPauseWakeWordListening()) {
+  if (wakeAckInFlight || shouldPauseWakeWordListening()) {
     return false;
   }
   if (!isSpeechRecognitionPrimed()) {
     return false;
   }
-  return startAndroidMediaRecorder({ armedCommandCapture: true });
+  androidCommandCaptureScheduled = true;
+  const started = startAndroidMediaRecorder({ commandPhaseCapture: true });
+  if (!started) {
+    androidCommandCaptureScheduled = false;
+  }
+  return started;
+}
+
+function startAndroidArmedCommandListening() {
+  return startAndroidCommandCapture();
 }
 
 function scheduleAndroidArmedCommandCapture() {
-  if (!usesAndroidPiStt() || !isWakeCommandListenActive()) {
+  if (usesAndroidPiStt()) {
+    return;
+  }
+  if (!isWakeCommandListenActive()) {
     return;
   }
   if (wakeAckInFlight || speakingActive) {
     return;
   }
-  startAndroidArmedCommandListening();
+  if (!isSpeechRecognitionPrimed()) {
+    return;
+  }
+  startAndroidMediaRecorder({ armedCommandCapture: true });
 }
 
 function startAndroidMediaRecorder(options = {}) {
@@ -529,7 +710,9 @@ function startAndroidMediaRecorder(options = {}) {
   }
   const requireSpeechBeforeEnd = options.requireSpeechBeforeEnd === true;
   const armedCommandCapture = options.armedCommandCapture === true;
-  androidCaptureWakeArmed = armedCommandCapture;
+  const commandPhaseCapture = options.commandPhaseCapture === true;
+  androidCaptureWakeArmed = commandPhaseCapture || armedCommandCapture;
+  androidRecordingCommandPhase = commandPhaseCapture;
   const mimeType = resolveAndroidRecorderMimeType();
   let recorder;
   const recorderOptions = { audioBitsPerSecond: 128000 };
@@ -546,12 +729,16 @@ function startAndroidMediaRecorder(options = {}) {
   androidCaptureState = "recording";
   androidCaptureStartedAt = Date.now();
   androidSilenceAfterSpeechAt = 0;
-  androidRecordingRequireSpeechBeforeEnd = armedCommandCapture
+  androidRecordingRequireSpeechBeforeEnd = commandPhaseCapture
     ? false
-    : requireSpeechBeforeEnd;
+    : armedCommandCapture
+      ? false
+      : requireSpeechBeforeEnd;
   // VAD already detected speech before starting the recorder; don't rely on the
   // analyser during MediaRecorder (often reads near-zero on Android Chrome).
-  androidRecordingHeardSpeech = armedCommandCapture || !requireSpeechBeforeEnd;
+  androidRecordingHeardSpeech = commandPhaseCapture
+    ? false
+    : armedCommandCapture || !requireSpeechBeforeEnd;
   androidRecordingSpeechStartedAt = androidCaptureStartedAt;
   void resumeVoiceVadContext();
   recorder.ondataavailable = (event) => {
@@ -610,6 +797,24 @@ function androidPiSttMonitorTick() {
       androidRecordingHeardSpeech = true;
       androidSilenceAfterSpeechAt = 0;
     } else if (
+      androidRecordingCommandPhase &&
+      !androidRecordingHeardSpeech &&
+      elapsed < ANDROID_COMMAND_MIN_MS
+    ) {
+      /* command phase: hold open until min window or speech */
+    } else if (
+      androidRecordingCommandPhase &&
+      !androidRecordingHeardSpeech &&
+      elapsed >= ANDROID_COMMAND_MIN_MS
+    ) {
+      if (!androidSilenceAfterSpeechAt) {
+        androidSilenceAfterSpeechAt = now;
+      } else if (now - androidSilenceAfterSpeechAt >= resolveAndroidUtteranceEndSilenceMs()) {
+        void finishAndroidRecording();
+        voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
+        return;
+      }
+    } else if (
       androidRecordingHeardSpeech &&
       elapsed >= resolveAndroidMinRecordMsBeforeSilenceEnd()
     ) {
@@ -631,7 +836,7 @@ function androidPiSttMonitorTick() {
   }
 
   if (level >= VAD_SPEECH_THRESHOLD) {
-    if (!wakeCommandArmed && !shouldAndroidIdlePiSttCapture()) {
+    if (!isAndroidVoicePhaseIdle() || (!wakeCommandArmed && !shouldAndroidIdlePiSttCapture())) {
       voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
       return;
     }
@@ -651,10 +856,6 @@ function androidPiSttMonitorTick() {
     }
   } else {
     voiceVadSpeechHoldStart = 0;
-  }
-
-  if (isWakeCommandListenActive() && !wakeAckInFlight && !speakingActive) {
-    startAndroidArmedCommandListening();
   }
 
   voiceVadFrame = requestAnimationFrame(androidPiSttMonitorTick);
@@ -729,6 +930,7 @@ function startAndroidListeningFromSource(options = {}) {
 function stopAndroidPiSttCapture() {
   abortAndroidCapture();
   androidTranscribeInFlight = false;
+  resetAndroidVoiceSessionPhase();
 }
 
 function isAndroidVoiceTranscribing() {
@@ -758,13 +960,16 @@ async function announceAndroidVoiceTranscribe() {
       isTaskAck: true,
     });
   }
-  if (typeof playVoiceTranscribeAck === "function") {
+  if (!androidVoiceCommandUploadActive && typeof playVoiceTranscribeAck === "function") {
     void playVoiceTranscribeAck(phrase);
   }
   syncAndroidVoiceTranscribeUi();
 }
 
-function syncAndroidVoiceTranscribeUi() {
+function syncAndroidVoiceTranscribeUi(options = {}) {
+  if (options.voiceCommandUpload === true) {
+    androidVoiceCommandUploadActive = true;
+  }
   if (!isAndroidVoiceTranscribing()) {
     androidTranscribeAckAnnounced = false;
     androidTranscribeAckPhrase = "";
@@ -847,3 +1052,12 @@ window.getAndroidTranscribeAckPhrase = getAndroidTranscribeAckPhrase;
 window.androidVoiceNeedsUserTap = androidVoiceNeedsUserTap;
 window.scheduleAndroidArmedCommandCapture = scheduleAndroidArmedCommandCapture;
 window.startAndroidArmedCommandListening = startAndroidArmedCommandListening;
+window.enterAndroidWakeAckPhase = enterAndroidWakeAckPhase;
+window.enterAndroidCommandPhase = enterAndroidCommandPhase;
+window.resetAndroidVoiceSessionPhase = resetAndroidVoiceSessionPhase;
+window.androidAcceptsBareCommand = androidAcceptsBareCommand;
+window.isAndroidVoicePhaseIdle = isAndroidVoicePhaseIdle;
+window.isAndroidVoicePhaseCommand = isAndroidVoicePhaseCommand;
+window.formatDebugAndroidVoicePhase = formatDebugAndroidVoicePhase;
+window.formatDebugAndroidAwaitCommandSec = formatDebugAndroidAwaitCommandSec;
+window.getAndroidLastSubmitDebug = () => androidLastSubmitDebug;
