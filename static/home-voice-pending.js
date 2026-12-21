@@ -263,6 +263,12 @@ async function flushPendingVoiceSubmit() {
     if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
       clearPostWakeVoiceSubmitEligibility();
     }
+    if (typeof setAndroidLastSubmitDebug === "function") {
+      setAndroidLastSubmitDebug("ok", "pending");
+    }
+    if (typeof resetAndroidVoiceSessionPhase === "function") {
+      resetAndroidVoiceSessionPhase();
+    }
   } finally {
     resumeWakeListening("request");
     syncWakeListening();

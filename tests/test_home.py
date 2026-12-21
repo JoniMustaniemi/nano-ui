@@ -308,12 +308,18 @@ def test_browser_voice_sends_text_to_pi() -> None:
         "async function finishAndroidRecording",
         1,
     )[0]
-    assert "androidShouldDeliverIdleTranscript" in deliver_fn
+    assert "androidShouldUsePendingCommandPipeline" in deliver_fn
+    assert "handleVoiceTranscript(raw)" in deliver_fn
+    assert "submitAndroidVoiceText" not in deliver_fn
+    assert "ANDROID_USE_VOICE_COMMAND_API = false" in android_stt_js
+    assert "resumeAndroidCommandPhaseAfterTranscribe" in android_stt_js
+    assert "scheduleEnterAndroidCommandPhaseAfterWakeAck" in android_stt_js
     recorder_stop_fn = android_stt_js.split("function onAndroidRecorderStop", 1)[1].split(
         "function resumeAndroidVadAfterCapture",
         1,
     )[0]
     assert "captureWakeArmed" in recorder_stop_fn
+    assert "resumeAndroidCommandPhaseAfterTranscribe" in recorder_stop_fn
     assert "isPostWakeVoiceSubmitEligible" in voice_js
     assert "refreshPostWakeVoiceSubmitEligibility" in voice_js
     arm_wake_fn = voice_js.split("function armWakeCommandWindow", 1)[1].split(
@@ -331,7 +337,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
         "async function playCachedWakeEarcon",
         1,
     )[0]
-    assert "enterAndroidCommandPhase" in finish_wake_fn
+    assert "scheduleEnterAndroidCommandPhaseAfterWakeAck" in finish_wake_fn
     html_text = _load_index_html()
     assert "voice-wake-submit-sec" in html_text
     assert "voice-android-phase" in html_text
@@ -366,6 +372,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert 'submitMessage(message, "voice")' in flush_fn
     assert 'suspendWakeListening("request")' in flush_fn
     assert "syncWakeListening()" in flush_fn
+    assert "resetAndroidVoiceSessionPhase" in flush_fn
     assert "shouldKeepRecognitionAliveDuringSubmit" in voice_js
     keep_alive_fn = voice_js.split("function shouldKeepRecognitionAliveDuringSubmit", 1)[1].split(
         "function suspendWakeListening",
