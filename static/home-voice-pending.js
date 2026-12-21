@@ -109,7 +109,10 @@ function resolvePendingVoiceMessage(merged) {
     }
     return text;
   }
-  if (wakeCommandArmed) {
+  if (
+    wakeCommandArmed ||
+    (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible())
+  ) {
     return normalizeArmedVoiceCommand(text);
   }
   return extractVoiceCommandForSubmit(text);
@@ -159,7 +162,13 @@ async function flushPendingVoiceSubmit() {
   if (requestInFlight || countdownCreateInFlight || stopwatchCreateInFlight) {
     return;
   }
-  if (speakingActive && !isWakeCommandListenActive()) {
+  if (
+    speakingActive &&
+    !isWakeCommandListenActive() &&
+    !(
+      typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible()
+    )
+  ) {
     return;
   }
   const merged = pendingVoiceBuffer.trim();
@@ -170,18 +179,24 @@ async function flushPendingVoiceSubmit() {
     const now = Date.now();
     if (now > wakeCommandArmedUntil) {
       resetWakeCommandWindow();
-      clearPendingVoiceBuffer();
-      return;
-    }
-    const graceMs = resolveWakeCommandGraceMs();
-    if (now - wakeCommandArmedAt < graceMs) {
-      const retryMs = Math.max(50, graceMs - (now - wakeCommandArmedAt) + 40);
-      clearPendingVoiceSubmit();
-      pendingVoiceSubmitTimer = window.setTimeout(() => {
-        pendingVoiceSubmitTimer = null;
-        void flushPendingVoiceSubmit();
-      }, retryMs);
-      return;
+      if (
+        typeof shouldPreserveVoiceBufferAfterWakeExpiry !== "function" ||
+        !shouldPreserveVoiceBufferAfterWakeExpiry()
+      ) {
+        clearPendingVoiceBuffer();
+        return;
+      }
+    } else {
+      const graceMs = resolveWakeCommandGraceMs();
+      if (now - wakeCommandArmedAt < graceMs) {
+        const retryMs = Math.max(50, graceMs - (now - wakeCommandArmedAt) + 40);
+        clearPendingVoiceSubmit();
+        pendingVoiceSubmitTimer = window.setTimeout(() => {
+          pendingVoiceSubmitTimer = null;
+          void flushPendingVoiceSubmit();
+        }, retryMs);
+        return;
+      }
     }
   }
   const message = resolvePendingVoiceMessage(merged);
@@ -220,6 +235,9 @@ async function flushPendingVoiceSubmit() {
   suspendWakeListening("request");
   try {
     await submitMessage(message, "voice");
+    if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
+      clearPostWakeVoiceSubmitEligibility();
+    }
   } finally {
     resumeWakeListening("request");
     syncWakeListening();
@@ -253,11 +271,17 @@ function armWakeCommandWindow(options = {}) {
   wakeCommandArmedAt = Date.now();
   wakeCommandArmedUntil = wakeCommandArmedAt + WAKE_COMMAND_WINDOW_MS;
   waitingForWakeCommand = true;
+  if (typeof refreshPostWakeVoiceSubmitEligibility === "function") {
+    refreshPostWakeVoiceSubmitEligibility();
+  }
   if (typeof scheduleAndroidArmedCommandCapture === "function") {
     scheduleAndroidArmedCommandCapture();
   }
   if (typeof renderState === "function") {
     renderState();
+  }
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
   }
 }
 

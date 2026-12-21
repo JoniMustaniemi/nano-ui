@@ -15,8 +15,13 @@ function handleVoiceInterim(transcript) {
   detectWakeWordOnBuffer();
   if (wakeCommandArmed && Date.now() > wakeCommandArmedUntil) {
     resetWakeCommandWindow();
-    clearPendingVoiceBuffer();
-    return;
+    if (
+      typeof shouldPreserveVoiceBufferAfterWakeExpiry !== "function" ||
+      !shouldPreserveVoiceBufferAfterWakeExpiry()
+    ) {
+      clearPendingVoiceBuffer();
+      return;
+    }
   }
   schedulePendingVoiceSubmit();
 }
@@ -31,6 +36,9 @@ function releaseMicrophone() {
   clearPendingVoiceSubmit();
   clearPendingVoiceBuffer();
   resetWakeCommandWindow();
+  if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
+    clearPostWakeVoiceSubmitEligibility();
+  }
   clearRecentVoiceSegments();
   microphoneReady = false;
   speechRecognitionPrimedUntil = 0;
@@ -97,7 +105,12 @@ async function handleVoiceTranscript(transcript) {
   detectWakeWordOnBuffer();
   if (wakeCommandArmed && Date.now() > wakeCommandArmedUntil) {
     resetWakeCommandWindow();
-    clearPendingVoiceBuffer();
+    if (
+      typeof shouldPreserveVoiceBufferAfterWakeExpiry !== "function" ||
+      !shouldPreserveVoiceBufferAfterWakeExpiry()
+    ) {
+      clearPendingVoiceBuffer();
+    }
   }
   schedulePendingVoiceSubmit();
 }
