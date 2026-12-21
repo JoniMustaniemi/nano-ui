@@ -349,6 +349,12 @@ function formatDebugVoiceListeningSummary() {
   if (waitingForWakeCommand) {
     return "Wake armed";
   }
+  if (
+    typeof isPostWakeVoiceSubmitEligible === "function" &&
+    isPostWakeVoiceSubmitEligible()
+  ) {
+    return "Post-wake submit";
+  }
   if (waitingForPresence) {
     return "Waiting for presence";
   }
@@ -449,6 +455,11 @@ function syncDebugVoiceFields() {
     "voice-wake-source",
     typeof lastWakeSource === "string" && lastWakeSource ? lastWakeSource : DEBUG_EMPTY,
   );
+  const postWakeSubmitSec =
+    typeof formatDebugPostWakeVoiceSubmitRemainingSec === "function"
+      ? formatDebugPostWakeVoiceSubmitRemainingSec()
+      : "";
+  setDebugField("voice-wake-submit-sec", postWakeSubmitSec || DEBUG_EMPTY);
   setDebugField(
     "voice-transcribe-ms",
     typeof androidLastTranscribeMs === "number" && androidLastTranscribeMs > 0

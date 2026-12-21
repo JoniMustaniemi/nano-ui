@@ -436,8 +436,15 @@ async function completePiVoiceCommandResult(result) {
     return;
   }
   const rawTranscript = String(result?.transcript || "").trim();
+  if (typeof updateDebugVoiceSttRaw === "function") {
+    updateDebugVoiceSttRaw(rawTranscript);
+  }
   let message = rawTranscript;
-  if (wakeCommandArmed && typeof normalizeArmedVoiceCommand === "function") {
+  if (
+    (wakeCommandArmed ||
+      (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible())) &&
+    typeof normalizeArmedVoiceCommand === "function"
+  ) {
     message = normalizeArmedVoiceCommand(rawTranscript) || "";
   }
   if (!message) {
@@ -507,6 +514,9 @@ async function completePiVoiceCommandResult(result) {
   if (requestFailed || !answerText) {
     returnToWakeDetection();
     return;
+  }
+  if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
+    clearPostWakeVoiceSubmitEligibility();
   }
   if (await handleChatSystemCommand(answerText, shouldSpeak)) {
     return;

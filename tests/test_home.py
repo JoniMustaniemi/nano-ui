@@ -298,6 +298,38 @@ def test_browser_voice_sends_text_to_pi() -> None:
         1,
     )[0]
     assert "hasTranscribableAudio" in recorder_stop_fn
+    assert "androidCaptureWakeArmed" in android_stt_js
+    deliver_fn = android_stt_js.split("async function deliverAndroidTranscript", 1)[1].split(
+        "async function finishAndroidRecording",
+        1,
+    )[0]
+    assert "isPostWakeVoiceSubmitEligible" in deliver_fn
+    assert "postWakeEligible" in deliver_fn
+    recorder_stop_fn = android_stt_js.split("function onAndroidRecorderStop", 1)[1].split(
+        "function resumeAndroidVadAfterCapture",
+        1,
+    )[0]
+    assert "captureWakeArmed" in recorder_stop_fn
+    assert "isPostWakeVoiceSubmitEligible" in voice_js
+    assert "refreshPostWakeVoiceSubmitEligibility" in voice_js
+    arm_wake_fn = voice_js.split("function armWakeCommandWindow", 1)[1].split(
+        "function shouldPlayWakeAckForTranscript",
+        1,
+    )[0]
+    assert "refreshPostWakeVoiceSubmitEligibility" in arm_wake_fn
+    resolve_msg_fn = voice_js.split("function resolvePendingVoiceMessage", 1)[1].split(
+        "function isWakeWordOnlyUtterance",
+        1,
+    )[0]
+    assert "isPostWakeVoiceSubmitEligible" in resolve_msg_fn
+    html_text = _load_index_html()
+    assert "voice-wake-submit-sec" in html_text
+    kws_js = (STATIC_DIR / "home-voice-kws.js").read_text(encoding="utf-8")
+    kws_detect_fn = kws_js.split("function handleAndroidKwsDetection", 1)[1].split(
+        "async function ensureAndroidKwsBridge",
+        1,
+    )[0]
+    assert kws_detect_fn.index("armWakeCommandWindow") < kws_detect_fn.index("syncDebugNanoState")
     assert "VOICE_ANDROID_WEB_SPEECH_WAKE" in voice_js
     assert "voice-stt-raw" in _load_index_html()
     assert "mergeVoiceTranscript" in voice_js

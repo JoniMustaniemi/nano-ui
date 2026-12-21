@@ -37,6 +37,7 @@ let lastVoiceSubmission = { text: "", at: 0 };
 let wakeCommandArmed = false;
 let wakeCommandArmedUntil = 0;
 let wakeCommandArmedAt = 0;
+let postWakeVoiceSubmitUntil = 0;
 let recentVoiceSegments = [];
 let lastInterimWakeCheck = { text: "", at: 0 };
 let pendingVoiceBuffer = "";
@@ -359,6 +360,44 @@ function resetWakeCommandWindow() {
     renderState();
   }
 }
+
+function refreshPostWakeVoiceSubmitEligibility() {
+  if (typeof usesAndroidPiStt === "function" && !usesAndroidPiStt()) {
+    return;
+  }
+  postWakeVoiceSubmitUntil =
+    Date.now() + WAKE_COMMAND_WINDOW_MS + ANDROID_POST_WAKE_SUBMIT_SLACK_MS;
+}
+
+function isPostWakeVoiceSubmitEligible() {
+  return (
+    typeof usesAndroidPiStt === "function" &&
+    usesAndroidPiStt() &&
+    postWakeVoiceSubmitUntil > Date.now()
+  );
+}
+
+function clearPostWakeVoiceSubmitEligibility() {
+  postWakeVoiceSubmitUntil = 0;
+}
+
+function formatDebugPostWakeVoiceSubmitRemainingSec() {
+  if (!isPostWakeVoiceSubmitEligible()) {
+    return "";
+  }
+  const remainingMs = postWakeVoiceSubmitUntil - Date.now();
+  if (remainingMs <= 0) {
+    return "";
+  }
+  return (remainingMs / 1000).toFixed(1);
+}
+
+function shouldPreserveVoiceBufferAfterWakeExpiry() {
+  return typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible();
+}
+
+window.isPostWakeVoiceSubmitEligible = isPostWakeVoiceSubmitEligible;
+window.formatDebugPostWakeVoiceSubmitRemainingSec = formatDebugPostWakeVoiceSubmitRemainingSec;
 
 function shouldPauseWakeWordListening() {
   if (!voiceModeEnabled || isWakeListeningSuspended()) {

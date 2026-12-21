@@ -30,6 +30,7 @@ let androidRecordingRequireSpeechBeforeEnd = false;
 let androidVoiceTapUiRefreshPending = false;
 let androidTranscribeAckAnnounced = false;
 let androidTranscribeAckPhrase = "";
+let androidCaptureWakeArmed = false;
 
 function usesAndroidPiStt() {
   return typeof isAndroidVoiceDevice === "function" && isAndroidVoiceDevice();
@@ -123,6 +124,7 @@ function resetAndroidCaptureState() {
   androidRecordingSpeechStartedAt = 0;
   androidRecordingRequireSpeechBeforeEnd = false;
   androidRecordedChunks = [];
+  androidCaptureWakeArmed = false;
 }
 
 function abortAndroidCapture() {
@@ -396,8 +398,10 @@ async function deliverAndroidTranscript(transcript) {
   const debugLive =
     wakeText && wakeText.toLowerCase() !== raw.toLowerCase() ? `${raw} → ${wakeText}` : wakeText;
   const wasArmed = wakeCommandArmed;
+  const postWakeEligible =
+    typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible();
   tryWakeWordOnInterim(wakeText);
-  if (!wasArmed && !wakeCommandArmed) {
+  if (!wasArmed && !wakeCommandArmed && !postWakeEligible) {
     updateDebugVoiceRecognition({ finalChunk: debugLive });
     return;
   }
@@ -432,6 +436,7 @@ function onAndroidRecorderStop() {
   const chunks = androidRecordedChunks;
   const heardSpeech = androidRecordingHeardSpeech;
   const requireSpeechBeforeEnd = androidRecordingRequireSpeechBeforeEnd;
+  const captureWakeArmed = androidCaptureWakeArmed;
   androidRecordedChunks = [];
   androidMediaRecorder = null;
   const startedAt = androidCaptureStartedAt;
@@ -464,7 +469,7 @@ function onAndroidRecorderStop() {
     try {
       if (
         ANDROID_USE_VOICE_COMMAND_API &&
-        wakeCommandArmed &&
+        (wakeCommandArmed || captureWakeArmed) &&
         typeof completePiVoiceCommandResult === "function"
       ) {
         const result = await postAndroidVoiceCommandBlob(blob);
@@ -524,6 +529,7 @@ function startAndroidMediaRecorder(options = {}) {
   }
   const requireSpeechBeforeEnd = options.requireSpeechBeforeEnd === true;
   const armedCommandCapture = options.armedCommandCapture === true;
+  androidCaptureWakeArmed = armedCommandCapture;
   const mimeType = resolveAndroidRecorderMimeType();
   let recorder;
   const recorderOptions = { audioBitsPerSecond: 128000 };

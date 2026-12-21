@@ -35,12 +35,12 @@ function handleAndroidKwsDetection(event) {
   androidKwsLastScore = Number(event.score) || 0;
   androidKwsLastLabel = String(event.label || "").trim();
   androidKwsLastDetectAt = Date.now();
-  if (typeof syncDebugNanoState === "function") {
-    syncDebugNanoState();
-  }
   armWakeCommandWindow({ source: "kws" });
   if (typeof acknowledgeWakeWordOnly === "function") {
     acknowledgeWakeWordOnly();
+  }
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
   }
 }
 

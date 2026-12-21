@@ -251,6 +251,9 @@ function shouldPreferPiWakeAckAudio() {
 
 function finishWakeAckPlayback() {
   wakeAckInFlight = false;
+  if (typeof refreshPostWakeVoiceSubmitEligibility === "function") {
+    refreshPostWakeVoiceSubmitEligibility();
+  }
   if (typeof syncWakeListening === "function") {
     syncWakeListening();
   }
@@ -258,6 +261,9 @@ function finishWakeAckPlayback() {
     void resumeAndroidMicAfterWakeAck();
   }
   scheduleWakeAckCacheRefresh();
+  if (typeof syncDebugNanoState === "function") {
+    syncDebugNanoState();
+  }
 }
 
 async function playCachedWakeEarcon() {
@@ -465,6 +471,9 @@ async function playWakeAcknowledgment() {
   await playImmediateWakeAckAudio();
   if (wakeCommandArmed) {
     wakeCommandArmedAt = Date.now();
+    if (typeof refreshPostWakeVoiceSubmitEligibility === "function") {
+      refreshPostWakeVoiceSubmitEligibility();
+    }
   }
   if (typeof schedulePendingVoiceSubmit === "function") {
     schedulePendingVoiceSubmit();
@@ -729,6 +738,9 @@ function returnToWakeDetection({ skipRenderState = false } = {}) {
   clearPendingVoiceSubmit();
   clearPendingVoiceBuffer();
   resetWakeCommandWindow();
+  if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
+    clearPostWakeVoiceSubmitEligibility();
+  }
   clearRecentVoiceSegments();
   lastInterimWakeCheck = { text: "", at: 0 };
   syncInputActions();
