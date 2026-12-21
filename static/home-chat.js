@@ -433,6 +433,9 @@ async function completePiVoiceCommandResult(result) {
     return;
   }
   if (requestInFlight || countdownCreateInFlight || stopwatchCreateInFlight) {
+    if (typeof setAndroidLastSubmitDebug === "function") {
+      setAndroidLastSubmitDebug("skipped", "busy");
+    }
     return;
   }
   const rawTranscript = String(result?.transcript || "").trim();
@@ -451,6 +454,9 @@ async function completePiVoiceCommandResult(result) {
     message = String(result?.normalized_transcript || rawTranscript).trim();
   }
   if (!message) {
+    if (typeof setAndroidLastSubmitDebug === "function") {
+      setAndroidLastSubmitDebug("skipped", "empty message");
+    }
     return;
   }
   if (typeof resetWakeCommandWindow === "function") {
@@ -480,9 +486,6 @@ async function completePiVoiceCommandResult(result) {
   showUserSpeech(visibleSpeech);
 
   requestInFlight = true;
-  if (!shouldSkipRequestAck(message, "voice", null, context)) {
-    await acknowledgeRequest("voice", null);
-  }
 
   const answerText = String(result?.content || "").trim();
   const shouldSpeak = result?.speak !== false;

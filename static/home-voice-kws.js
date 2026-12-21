@@ -23,6 +23,9 @@ function handleAndroidKwsDetection(event) {
   if (!event || !voiceModeEnabled) {
     return;
   }
+  if (typeof isAndroidVoicePhaseIdle === "function" && !isAndroidVoicePhaseIdle()) {
+    return;
+  }
   if (typeof expireWakeCommandWindowIfNeeded === "function") {
     expireWakeCommandWindowIfNeeded();
   }

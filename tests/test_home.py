@@ -279,20 +279,25 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "normalizeWakeTranscriptForDetection" in voice_js
     android_stt_js = (STATIC_DIR / "home-voice-android-stt.js").read_text(encoding="utf-8")
     assert "ANDROID_IDLE_UTTERANCE_END_SILENCE_MS" in android_stt_js
-    # Android VAD reads near-zero during MediaRecorder; post-wake capture must not discard on !heardSpeech.
-    armed_listen_fn = android_stt_js.split("function startAndroidArmedCommandListening", 1)[
+    # Android command capture starts after wake ack (command phase), not at arm time.
+    command_capture_fn = android_stt_js.split("function startAndroidCommandCapture", 1)[1].split(
+        "function startAndroidArmedCommandListening",
+        1,
+    )[0]
+    assert "commandPhaseCapture: true" in command_capture_fn
+    schedule_armed_fn = android_stt_js.split("function scheduleAndroidArmedCommandCapture", 1)[
         1
-    ].split("function scheduleAndroidArmedCommandCapture", 1)[0]
-    assert "armedCommandCapture: true" in armed_listen_fn
-    assert "requireSpeechBeforeEnd: true" not in armed_listen_fn
+    ].split("function startAndroidMediaRecorder", 1)[0]
+    assert "usesAndroidPiStt()" in schedule_armed_fn
     media_recorder_fn = android_stt_js.split("function startAndroidMediaRecorder", 1)[1].split(
         "function shouldRunAndroidPiSttListening",
         1,
     )[0]
-    assert "armedCommandCapture" in media_recorder_fn
-    assert "androidRecordingHeardSpeech = armedCommandCapture || !requireSpeechBeforeEnd" in (
-        media_recorder_fn
-    )
+    assert "commandPhaseCapture" in media_recorder_fn
+    assert "androidRecordingHeardSpeech = commandPhaseCapture" in media_recorder_fn
+    assert "enterAndroidCommandPhase" in android_stt_js
+    assert "androidAcceptsBareCommand" in android_stt_js
+    assert "submitAndroidVoiceText" in android_stt_js
     recorder_stop_fn = android_stt_js.split("function onAndroidRecorderStop", 1)[1].split(
         "function resumeAndroidVadAfterCapture",
         1,
@@ -303,8 +308,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
         "async function finishAndroidRecording",
         1,
     )[0]
-    assert "isPostWakeVoiceSubmitEligible" in deliver_fn
-    assert "postWakeEligible" in deliver_fn
+    assert "androidAcceptsBareCommand" in deliver_fn
     recorder_stop_fn = android_stt_js.split("function onAndroidRecorderStop", 1)[1].split(
         "function resumeAndroidVadAfterCapture",
         1,
@@ -321,9 +325,17 @@ def test_browser_voice_sends_text_to_pi() -> None:
         "function isWakeWordOnlyUtterance",
         1,
     )[0]
-    assert "isPostWakeVoiceSubmitEligible" in resolve_msg_fn
+    assert "androidAcceptsBareCommand" in resolve_msg_fn
+    playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
+    finish_wake_fn = playback_js.split("function finishWakeAckPlayback", 1)[1].split(
+        "async function playCachedWakeEarcon",
+        1,
+    )[0]
+    assert "enterAndroidCommandPhase" in finish_wake_fn
     html_text = _load_index_html()
     assert "voice-wake-submit-sec" in html_text
+    assert "voice-android-phase" in html_text
+    assert "voice-last-submit" in html_text
     kws_js = (STATIC_DIR / "home-voice-kws.js").read_text(encoding="utf-8")
     kws_detect_fn = kws_js.split("function handleAndroidKwsDetection", 1)[1].split(
         "async function ensureAndroidKwsBridge",
