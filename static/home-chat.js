@@ -442,6 +442,20 @@ async function completePiVoiceCommandResult(result) {
   if (typeof updateDebugVoiceSttRaw === "function") {
     updateDebugVoiceSttRaw(rawTranscript);
   }
+  if (
+    typeof usesAndroidPiStt === "function" &&
+    usesAndroidPiStt() &&
+    typeof androidShouldDeliverIdleTranscript === "function" &&
+    !androidShouldDeliverIdleTranscript()
+  ) {
+    if (typeof tryWakeWordOnInterim === "function") {
+      tryWakeWordOnInterim(rawTranscript);
+    }
+    if (typeof setAndroidLastSubmitDebug === "function") {
+      setAndroidLastSubmitDebug("skipped", "awaiting wake");
+    }
+    return;
+  }
   let message = rawTranscript;
   const postWake =
     wakeCommandArmed ||
