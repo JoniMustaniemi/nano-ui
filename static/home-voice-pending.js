@@ -154,7 +154,20 @@ function detectWakeWordOnBuffer() {
     return;
   }
   const text = pendingVoiceBuffer.trim();
-  if (!text || !isWakeWordOnlyUtterance(text)) {
+  if (!text) {
+    return;
+  }
+  if (
+    typeof shouldUseStrictAndroidWakeDetection === "function" &&
+    shouldUseStrictAndroidWakeDetection()
+  ) {
+    if (
+      typeof matchesStrictAndroidWakePhrase !== "function" ||
+      !matchesStrictAndroidWakePhrase(text)
+    ) {
+      return;
+    }
+  } else if (!isWakeWordOnlyUtterance(text)) {
     return;
   }
   armWakeCommandWindow({ source: "stt" });
