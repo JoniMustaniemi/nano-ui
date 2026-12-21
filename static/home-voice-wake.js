@@ -844,6 +844,10 @@ function tryWakeWordOnInterim(transcript) {
     return false;
   }
 
+  const strictAndroidWake =
+    typeof shouldUseStrictAndroidWakeDetection === "function" &&
+    shouldUseStrictAndroidWakeDetection();
+
   for (const candidate of voiceTranscriptCandidates(text)) {
     const trimmedCandidate = candidate.trim();
     const normalizedCandidate =
@@ -852,7 +856,14 @@ function tryWakeWordOnInterim(transcript) {
         : typeof normalizeWakeTranscriptText === "function"
           ? normalizeWakeTranscriptText(candidate)
           : trimmedCandidate;
-    if (
+    if (strictAndroidWake) {
+      if (
+        typeof matchesStrictAndroidWakePhrase !== "function" ||
+        !matchesStrictAndroidWakePhrase(candidate)
+      ) {
+        continue;
+      }
+    } else if (
       !matchWakeWordPrefix(candidate) &&
       !WAKE_NAME_ONLY_PATTERN.test(normalizedCandidate)
     ) {
@@ -892,19 +903,13 @@ function shouldCaptureInterimVoice(text) {
     return true;
   }
   if (
-    typeof usesAndroidPiStt === "function" &&
-    usesAndroidPiStt() &&
-    typeof androidWakeSessionIsOpen === "function" &&
-    !androidWakeSessionIsOpen() &&
-    !wakeCommandArmed
+    typeof shouldUseStrictAndroidWakeDetection === "function" &&
+    shouldUseStrictAndroidWakeDetection()
   ) {
-    if (matchWakeWordPrefix(text)) {
-      return true;
-    }
-    if (WAKE_NAME_ONLY_PATTERN.test(text.trim())) {
-      return true;
-    }
-    return WAKE_FRAGMENT_PATTERN.test(text);
+    return (
+      typeof matchesStrictAndroidWakePhrase === "function" &&
+      matchesStrictAndroidWakePhrase(text)
+    );
   }
   if (wakeCommandArmed) {
     return true;

@@ -437,3 +437,28 @@ function transcriptLooksLikeWakePhrase(text) {
   }
   return WAKE_NAME_ONLY_PATTERN.test(normalized);
 }
+
+function shouldUseStrictAndroidWakeDetection() {
+  return (
+    typeof usesAndroidPiStt === "function" &&
+    usesAndroidPiStt() &&
+    !wakeCommandArmed &&
+    (typeof androidWakeSessionIsOpen !== "function" || !androidWakeSessionIsOpen())
+  );
+}
+
+function matchesStrictAndroidWakePhrase(text) {
+  const cleaned = applyWakeTranscriptCleanup(
+    String(text || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[,.!?;:]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
+  if (!cleaned) {
+    return false;
+  }
+  return WAKE_WORD_PATTERN.test(cleaned);
+}

@@ -556,9 +556,16 @@ function androidWakeTextFromPiTranscript(raw) {
     }
     return String(text || "").trim();
   };
-  const fromTrimmed = normalizeWakeLine(trimmed, { detect: !wakeCommandArmed });
+  const strictWake =
+    !wakeCommandArmed &&
+    typeof shouldUseStrictAndroidWakeDetection === "function" &&
+    shouldUseStrictAndroidWakeDetection();
+  const fromTrimmed = strictWake
+    ? trimmed
+    : normalizeWakeLine(trimmed, { detect: !wakeCommandArmed });
   if (
     !wakeCommandArmed &&
+    !strictWake &&
     typeof transcriptLooksLikeWakePhrase === "function" &&
     transcriptLooksLikeWakePhrase(fromTrimmed)
   ) {
@@ -573,6 +580,7 @@ function androidWakeTextFromPiTranscript(raw) {
     }
   }
   if (
+    !strictWake &&
     !prior &&
     /^no$/i.test(trimmed) &&
     !wakeCommandArmed &&
@@ -581,9 +589,12 @@ function androidWakeTextFromPiTranscript(raw) {
   ) {
     merged = "hey no";
   }
-  const fromMerged = normalizeWakeLine(merged, { detect: !wakeCommandArmed });
+  const fromMerged = strictWake
+    ? merged
+    : normalizeWakeLine(merged, { detect: !wakeCommandArmed });
   if (
     !wakeCommandArmed &&
+    !strictWake &&
     typeof transcriptLooksLikeWakePhrase === "function" &&
     transcriptLooksLikeWakePhrase(fromMerged)
   ) {
@@ -1006,6 +1017,13 @@ function getAndroidTranscribeAckPhrase() {
 
 async function announceAndroidVoiceTranscribe() {
   if (!isAndroidVoiceTranscribing() || androidTranscribeAckAnnounced) {
+    return;
+  }
+  if (
+    !androidVoiceCommandUploadActive &&
+    typeof shouldUseStrictAndroidWakeDetection === "function" &&
+    shouldUseStrictAndroidWakeDetection()
+  ) {
     return;
   }
   androidTranscribeAckAnnounced = true;
