@@ -277,9 +277,27 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "startAndroidKwsMonitor" in voice_js
     assert "normalizeWakeOnlyUtterance" in voice_js
     assert "normalizeWakeTranscriptForDetection" in voice_js
-    assert "ANDROID_IDLE_UTTERANCE_END_SILENCE_MS" in (
-        STATIC_DIR / "home-voice-android-stt.js"
-    ).read_text(encoding="utf-8")
+    android_stt_js = (STATIC_DIR / "home-voice-android-stt.js").read_text(encoding="utf-8")
+    assert "ANDROID_IDLE_UTTERANCE_END_SILENCE_MS" in android_stt_js
+    # Android VAD reads near-zero during MediaRecorder; post-wake capture must not discard on !heardSpeech.
+    armed_listen_fn = android_stt_js.split("function startAndroidArmedCommandListening", 1)[
+        1
+    ].split("function scheduleAndroidArmedCommandCapture", 1)[0]
+    assert "armedCommandCapture: true" in armed_listen_fn
+    assert "requireSpeechBeforeEnd: true" not in armed_listen_fn
+    media_recorder_fn = android_stt_js.split("function startAndroidMediaRecorder", 1)[1].split(
+        "function shouldRunAndroidPiSttListening",
+        1,
+    )[0]
+    assert "armedCommandCapture" in media_recorder_fn
+    assert "androidRecordingHeardSpeech = armedCommandCapture || !requireSpeechBeforeEnd" in (
+        media_recorder_fn
+    )
+    recorder_stop_fn = android_stt_js.split("function onAndroidRecorderStop", 1)[1].split(
+        "function resumeAndroidVadAfterCapture",
+        1,
+    )[0]
+    assert "hasTranscribableAudio" in recorder_stop_fn
     assert "VOICE_ANDROID_WEB_SPEECH_WAKE" in voice_js
     assert "voice-stt-raw" in _load_index_html()
     assert "mergeVoiceTranscript" in voice_js
