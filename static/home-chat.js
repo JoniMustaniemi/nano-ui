@@ -443,15 +443,27 @@ async function completePiVoiceCommandResult(result) {
     updateDebugVoiceSttRaw(rawTranscript);
   }
   let message = rawTranscript;
-  if (
-    (wakeCommandArmed ||
-      (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible())) &&
-    typeof normalizeArmedVoiceCommand === "function"
-  ) {
+  const postWake =
+    wakeCommandArmed ||
+    (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible());
+  if (postWake && typeof normalizeArmedVoiceCommand === "function") {
     message = normalizeArmedVoiceCommand(rawTranscript) || "";
   }
   if (!message) {
     message = String(result?.normalized_transcript || rawTranscript).trim();
+  }
+  if (
+    !message &&
+    typeof isWakeWordOnlyUtterance === "function" &&
+    isWakeWordOnlyUtterance(rawTranscript)
+  ) {
+    if (typeof setAndroidLastSubmitDebug === "function") {
+      setAndroidLastSubmitDebug("skipped", "wake only");
+    }
+    if (typeof tryWakeWordOnInterim === "function") {
+      tryWakeWordOnInterim(rawTranscript);
+    }
+    return;
   }
   if (!message) {
     if (typeof setAndroidLastSubmitDebug === "function") {

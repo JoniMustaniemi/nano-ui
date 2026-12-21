@@ -134,6 +134,23 @@ function resetAndroidVoiceSessionPhase() {
   }
 }
 
+function androidIdleUtteranceLooksLikeCommand(text) {
+  const trimmed = String(text || "").trim().toLowerCase();
+  if (trimmed.length < 6) {
+    return false;
+  }
+  if (/\b(?:turn|switch)\b[\s\S]*\b(?:on|off)\b/.test(trimmed)) {
+    return true;
+  }
+  if (/\blights?\b[\s\S]*\b(?:on|off)\b/.test(trimmed)) {
+    return true;
+  }
+  if (/\b(?:timer|stopwatch|remind|brightness|warmth|warmer|cooler)\b/.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
 function androidShouldDeliverIdleTranscript() {
   if (wakeCommandArmed) {
     return true;
@@ -150,13 +167,17 @@ function androidShouldDeliverIdleTranscript() {
   return false;
 }
 
-async function submitAndroidVoiceText(transcript) {
+async function submitAndroidVoiceText(transcript, options = {}) {
   const raw = String(transcript || "").trim();
   if (!raw) {
     setAndroidLastSubmitDebug("skipped", "empty transcript");
     return false;
   }
-  if (!androidShouldDeliverIdleTranscript()) {
+  const allowIdleCommand = options.allowIdleCommand === true;
+  if (!allowIdleCommand && !androidShouldDeliverIdleTranscript()) {
+    if (androidIdleUtteranceLooksLikeCommand(raw)) {
+      return submitAndroidVoiceText(raw, { allowIdleCommand: true });
+    }
     setAndroidLastSubmitDebug("skipped", "not awaiting command");
     return false;
   }
@@ -572,6 +593,13 @@ async function deliverAndroidTranscript(transcript) {
   tryWakeWordOnInterim(wakeText);
   if (!wasPostWakeEligible && !androidShouldDeliverIdleTranscript()) {
     updateDebugVoiceRecognition({ finalChunk: debugLive });
+    if (androidIdleUtteranceLooksLikeCommand(wakeText)) {
+      pushRecentVoiceSegment(raw);
+      const submitted = await submitAndroidVoiceText(wakeText);
+      if (submitted) {
+        return;
+      }
+    }
     setAndroidLastSubmitDebug("skipped", "idle transcribe");
     return;
   }
@@ -643,15 +671,9 @@ function onAndroidRecorderStop() {
     resumeAndroidVadAfterCapture();
     return;
   }
-  const postWakeEligible =
-    typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible();
-  const useVoiceCommandApi =
-    ANDROID_USE_VOICE_COMMAND_API &&
-    (captureWakeArmed ||
-      androidVoicePhase === "command" ||
-      androidAcceptsBareCommand() ||
-      wakeCommandArmed ||
-      postWakeEligible);
+  // Route all Android Pi clips through /api/voice/command so idle utterances like
+  // "turn on the light" (no detected wake word) still reach the assistant.
+  const useVoiceCommandApi = ANDROID_USE_VOICE_COMMAND_API;
   androidTranscribeInFlight = true;
   androidVoiceCommandUploadActive = useVoiceCommandApi;
   enterAndroidProcessingPhase();
