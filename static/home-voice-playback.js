@@ -261,8 +261,12 @@ function finishWakeAckPlayback() {
     void resumeAndroidMicAfterWakeAck();
   }
   scheduleWakeAckCacheRefresh();
-  if (wakeCommandArmed && typeof enterAndroidCommandPhase === "function") {
-    enterAndroidCommandPhase();
+  if (wakeCommandArmed) {
+    if (typeof scheduleEnterAndroidCommandPhaseAfterWakeAck === "function") {
+      scheduleEnterAndroidCommandPhaseAfterWakeAck();
+    } else if (typeof enterAndroidCommandPhase === "function") {
+      enterAndroidCommandPhase();
+    }
   }
   if (typeof syncDebugNanoState === "function") {
     syncDebugNanoState();
@@ -468,8 +472,12 @@ async function playWakeAcknowledgment() {
     if (typeof syncWakeListening === "function") {
       syncWakeListening();
     }
-    if (wakeCommandArmed && typeof enterAndroidCommandPhase === "function") {
-      enterAndroidCommandPhase();
+    if (wakeCommandArmed) {
+      if (typeof scheduleEnterAndroidCommandPhaseAfterWakeAck === "function") {
+        scheduleEnterAndroidCommandPhaseAfterWakeAck();
+      } else if (typeof enterAndroidCommandPhase === "function") {
+        enterAndroidCommandPhase();
+      }
     }
     return;
   }
