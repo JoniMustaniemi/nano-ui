@@ -121,7 +121,11 @@ function enterAndroidProcessingPhase() {
 
 function resetAndroidVoiceSessionPhase() {
   androidVoicePhase = "idle";
-  androidAwaitCommandUntil = 0;
+  if (wakeCommandArmed) {
+    refreshAndroidAwaitCommand();
+  } else {
+    androidAwaitCommandUntil = 0;
+  }
   androidCommandCaptureScheduled = false;
   androidVoiceCommandUploadActive = false;
   androidRecordingCommandPhase = false;
@@ -130,13 +134,29 @@ function resetAndroidVoiceSessionPhase() {
   }
 }
 
+function androidShouldDeliverIdleTranscript() {
+  if (wakeCommandArmed) {
+    return true;
+  }
+  if (androidAcceptsBareCommand()) {
+    return true;
+  }
+  if (!isAndroidVoicePhaseIdle()) {
+    return true;
+  }
+  if (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible()) {
+    return true;
+  }
+  return false;
+}
+
 async function submitAndroidVoiceText(transcript) {
   const raw = String(transcript || "").trim();
   if (!raw) {
     setAndroidLastSubmitDebug("skipped", "empty transcript");
     return false;
   }
-  if (!androidAcceptsBareCommand() && !wakeCommandArmed) {
+  if (!androidShouldDeliverIdleTranscript()) {
     setAndroidLastSubmitDebug("skipped", "not awaiting command");
     return false;
   }
@@ -548,17 +568,16 @@ async function deliverAndroidTranscript(transcript) {
   const wakeText = androidWakeTextFromPiTranscript(raw);
   const debugLive =
     wakeText && wakeText.toLowerCase() !== raw.toLowerCase() ? `${raw} → ${wakeText}` : wakeText;
-  const wasArmed = wakeCommandArmed;
-  const acceptsBare = androidAcceptsBareCommand();
+  const wasPostWakeEligible = androidShouldDeliverIdleTranscript();
   tryWakeWordOnInterim(wakeText);
-  if (!wasArmed && !wakeCommandArmed && !acceptsBare) {
+  if (!wasPostWakeEligible && !androidShouldDeliverIdleTranscript()) {
     updateDebugVoiceRecognition({ finalChunk: debugLive });
     setAndroidLastSubmitDebug("skipped", "idle transcribe");
     return;
   }
   pushRecentVoiceSegment(raw);
   updateDebugVoiceRecognition({ finalChunk: debugLive });
-  if (acceptsBare || wakeCommandArmed) {
+  if (androidShouldDeliverIdleTranscript()) {
     const submitted = await submitAndroidVoiceText(wakeText);
     if (submitted) {
       return;
@@ -624,9 +643,15 @@ function onAndroidRecorderStop() {
     resumeAndroidVadAfterCapture();
     return;
   }
+  const postWakeEligible =
+    typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible();
   const useVoiceCommandApi =
     ANDROID_USE_VOICE_COMMAND_API &&
-    (captureWakeArmed || androidVoicePhase === "command" || androidAcceptsBareCommand());
+    (captureWakeArmed ||
+      androidVoicePhase === "command" ||
+      androidAcceptsBareCommand() ||
+      wakeCommandArmed ||
+      postWakeEligible);
   androidTranscribeInFlight = true;
   androidVoiceCommandUploadActive = useVoiceCommandApi;
   enterAndroidProcessingPhase();
@@ -874,6 +899,14 @@ function startAndroidPiSttMonitor() {
   if (androidCaptureState !== "recording") {
     stopVoiceVadMonitor();
     voiceVadSpeechHoldStart = 0;
+  }
+  if (
+    androidVoicePhase === "command" &&
+    androidCaptureState !== "recording" &&
+    !androidTranscribeInFlight &&
+    !wakeAckInFlight
+  ) {
+    startAndroidCommandCapture();
   }
   ensureAndroidPiSttMonitorTick();
 }

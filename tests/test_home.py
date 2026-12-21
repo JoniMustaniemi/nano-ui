@@ -308,7 +308,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
         "async function finishAndroidRecording",
         1,
     )[0]
-    assert "androidAcceptsBareCommand" in deliver_fn
+    assert "androidShouldDeliverIdleTranscript" in deliver_fn
     recorder_stop_fn = android_stt_js.split("function onAndroidRecorderStop", 1)[1].split(
         "function resumeAndroidVadAfterCapture",
         1,
