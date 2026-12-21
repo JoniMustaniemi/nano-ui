@@ -40,6 +40,9 @@ function releaseMicrophone() {
   if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
     clearPostWakeVoiceSubmitEligibility();
   }
+  if (typeof closeAndroidWakeSession === "function") {
+    closeAndroidWakeSession();
+  }
   if (typeof resetAndroidVoiceSessionPhase === "function") {
     resetAndroidVoiceSessionPhase();
   }

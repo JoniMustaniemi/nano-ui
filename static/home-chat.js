@@ -430,13 +430,13 @@ async function completePiVoiceCommandResult(result) {
     typeof getActiveViewSession === "function" &&
     getActiveViewSession() === "drive"
   ) {
-    return;
+    return false;
   }
   if (requestInFlight || countdownCreateInFlight || stopwatchCreateInFlight) {
     if (typeof setAndroidLastSubmitDebug === "function") {
       setAndroidLastSubmitDebug("skipped", "busy");
     }
-    return;
+    return false;
   }
   const rawTranscript = String(result?.transcript || "").trim();
   if (typeof updateDebugVoiceSttRaw === "function") {
@@ -445,8 +445,8 @@ async function completePiVoiceCommandResult(result) {
   if (
     typeof usesAndroidPiStt === "function" &&
     usesAndroidPiStt() &&
-    typeof androidShouldDeliverIdleTranscript === "function" &&
-    !androidShouldDeliverIdleTranscript()
+    typeof androidIsPostWakeVoiceCapture === "function" &&
+    !androidIsPostWakeVoiceCapture(false)
   ) {
     if (typeof tryWakeWordOnInterim === "function") {
       tryWakeWordOnInterim(rawTranscript);
@@ -454,7 +454,7 @@ async function completePiVoiceCommandResult(result) {
     if (typeof setAndroidLastSubmitDebug === "function") {
       setAndroidLastSubmitDebug("skipped", "awaiting wake");
     }
-    return;
+    return false;
   }
   let message = rawTranscript;
   const postWake =
@@ -477,13 +477,13 @@ async function completePiVoiceCommandResult(result) {
     if (typeof tryWakeWordOnInterim === "function") {
       tryWakeWordOnInterim(rawTranscript);
     }
-    return;
+    return false;
   }
   if (!message) {
     if (typeof setAndroidLastSubmitDebug === "function") {
       setAndroidLastSubmitDebug("skipped", "empty message");
     }
-    return;
+    return false;
   }
   if (typeof resetWakeCommandWindow === "function") {
     resetWakeCommandWindow();
@@ -542,15 +542,16 @@ async function completePiVoiceCommandResult(result) {
 
   if (requestFailed || !answerText) {
     returnToWakeDetection();
-    return;
+    return false;
   }
   if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
     clearPostWakeVoiceSubmitEligibility();
   }
   if (await handleChatSystemCommand(answerText, shouldSpeak)) {
-    return;
+    return true;
   }
   await handleChatVoiceFollowUp(answerText, shouldSpeak, message);
+  return true;
 }
 
 async function submitMessage(message, source, commandHint, options = {}) {

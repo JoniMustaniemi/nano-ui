@@ -102,6 +102,15 @@ function resolvePendingVoiceMessage(merged) {
   if (!text) {
     return null;
   }
+  if (
+    typeof usesAndroidPiStt === "function" &&
+    usesAndroidPiStt() &&
+    !acceptsVoiceWithoutWakeWord() &&
+    typeof androidIsPostWakeVoiceCapture === "function" &&
+    !androidIsPostWakeVoiceCapture(false)
+  ) {
+    return extractVoiceCommandForSubmit(text);
+  }
   if (acceptsVoiceWithoutWakeWord()) {
     const wakeMatch = matchWakeWordPrefix(text);
     if (wakeMatch) {

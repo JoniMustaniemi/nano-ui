@@ -378,6 +378,12 @@ function isPostWakeVoiceSubmitEligible() {
     return true;
   }
   if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
+    if (
+      typeof androidWakeSessionIsOpen === "function" &&
+      !androidWakeSessionIsOpen()
+    ) {
+      return false;
+    }
     if (typeof androidAcceptsBareCommand === "function" && androidAcceptsBareCommand()) {
       return true;
     }
@@ -884,6 +890,21 @@ function shouldCaptureInterimVoice(text) {
   }
   if (acceptsVoiceWithoutWakeWord()) {
     return true;
+  }
+  if (
+    typeof usesAndroidPiStt === "function" &&
+    usesAndroidPiStt() &&
+    typeof androidWakeSessionIsOpen === "function" &&
+    !androidWakeSessionIsOpen() &&
+    !wakeCommandArmed
+  ) {
+    if (matchWakeWordPrefix(text)) {
+      return true;
+    }
+    if (WAKE_NAME_ONLY_PATTERN.test(text.trim())) {
+      return true;
+    }
+    return WAKE_FRAGMENT_PATTERN.test(text);
   }
   if (wakeCommandArmed) {
     return true;

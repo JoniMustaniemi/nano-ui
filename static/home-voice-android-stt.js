@@ -38,6 +38,7 @@ let androidAwaitCommandUntil = 0;
 let androidLastSubmitDebug = "—";
 let androidCommandCaptureScheduled = false;
 let androidVoiceCommandUploadActive = false;
+let androidWakeSessionOpen = false;
 
 function setAndroidLastSubmitDebug(status, reason) {
   const label = String(status || "").trim();
@@ -82,10 +83,48 @@ function isAndroidVoicePhaseCommand() {
   return androidVoicePhase === "command";
 }
 
+function markAndroidWakeSessionOpen() {
+  androidWakeSessionOpen = true;
+}
+
+function closeAndroidWakeSession() {
+  androidWakeSessionOpen = false;
+}
+
+function maybeCloseAndroidWakeSession() {
+  if (wakeCommandArmed) {
+    return;
+  }
+  if (androidAcceptsBareCommand()) {
+    return;
+  }
+  if (typeof postWakeVoiceSubmitUntil !== "undefined" && postWakeVoiceSubmitUntil > Date.now()) {
+    return;
+  }
+  androidWakeSessionOpen = false;
+}
+
+function androidWakeSessionIsOpen() {
+  return androidWakeSessionOpen;
+}
+
+function androidIsPostWakeVoiceCapture(captureWakeArmed = false) {
+  if (!androidWakeSessionOpen) {
+    return false;
+  }
+  return (
+    captureWakeArmed ||
+    wakeCommandArmed ||
+    androidAcceptsBareCommand() ||
+    (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible())
+  );
+}
+
 function enterAndroidWakeAckPhase() {
   if (!usesAndroidPiStt()) {
     return;
   }
+  markAndroidWakeSessionOpen();
   androidVoicePhase = "wakeAck";
   androidCommandCaptureScheduled = false;
   refreshAndroidAwaitCommand();
@@ -96,6 +135,9 @@ function enterAndroidWakeAckPhase() {
 
 function enterAndroidCommandPhase() {
   if (!usesAndroidPiStt()) {
+    return;
+  }
+  if (!androidIsPostWakeVoiceCapture(false)) {
     return;
   }
   if (androidVoicePhase === "command" || androidVoicePhase === "processing") {
@@ -129,38 +171,18 @@ function resetAndroidVoiceSessionPhase() {
   androidCommandCaptureScheduled = false;
   androidVoiceCommandUploadActive = false;
   androidRecordingCommandPhase = false;
+  maybeCloseAndroidWakeSession();
   if (typeof syncDebugNanoState === "function") {
     syncDebugNanoState();
   }
 }
 
 function androidShouldDeliverIdleTranscript() {
-  if (wakeCommandArmed) {
-    return true;
-  }
-  if (androidAcceptsBareCommand()) {
-    return true;
-  }
-  if (!isAndroidVoicePhaseIdle()) {
-    return true;
-  }
-  if (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible()) {
-    return true;
-  }
-  return false;
+  return androidIsPostWakeVoiceCapture(false);
 }
 
 function androidShouldUseVoiceCommandApi(captureWakeArmed = false) {
-  if (!ANDROID_USE_VOICE_COMMAND_API) {
-    return false;
-  }
-  if (captureWakeArmed) {
-    return true;
-  }
-  if (androidVoicePhase === "command" || androidVoicePhase === "processing") {
-    return true;
-  }
-  return androidShouldDeliverIdleTranscript();
+  return ANDROID_USE_VOICE_COMMAND_API && androidIsPostWakeVoiceCapture(captureWakeArmed);
 }
 
 async function submitAndroidVoiceText(transcript) {
@@ -665,8 +687,10 @@ function onAndroidRecorderStop() {
     try {
       if (useVoiceCommandApi && typeof completePiVoiceCommandResult === "function") {
         const result = await postAndroidVoiceCommandBlob(blob);
-        await completePiVoiceCommandResult(result);
-        setAndroidLastSubmitDebug("ok", "voice-command-api");
+        const handled = await completePiVoiceCommandResult(result);
+        if (handled) {
+          setAndroidLastSubmitDebug("ok", "voice-command-api");
+        }
         return;
       }
       const transcript = await transcribeAndroidAudioBlob(blob);
@@ -968,6 +992,7 @@ function startAndroidListeningFromSource(options = {}) {
 function stopAndroidPiSttCapture() {
   abortAndroidCapture();
   androidTranscribeInFlight = false;
+  closeAndroidWakeSession();
   resetAndroidVoiceSessionPhase();
 }
 
@@ -1096,6 +1121,9 @@ window.resetAndroidVoiceSessionPhase = resetAndroidVoiceSessionPhase;
 window.androidAcceptsBareCommand = androidAcceptsBareCommand;
 window.androidShouldDeliverIdleTranscript = androidShouldDeliverIdleTranscript;
 window.androidShouldUseVoiceCommandApi = androidShouldUseVoiceCommandApi;
+window.androidIsPostWakeVoiceCapture = androidIsPostWakeVoiceCapture;
+window.androidWakeSessionIsOpen = androidWakeSessionIsOpen;
+window.closeAndroidWakeSession = closeAndroidWakeSession;
 window.isAndroidVoicePhaseIdle = isAndroidVoicePhaseIdle;
 window.isAndroidVoicePhaseCommand = isAndroidVoicePhaseCommand;
 window.formatDebugAndroidVoicePhase = formatDebugAndroidVoicePhase;
