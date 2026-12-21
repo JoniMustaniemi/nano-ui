@@ -88,6 +88,9 @@ function getDisplayState() {
     return "working";
   }
   if (typeof isAndroidVoiceTranscribing === "function" && isAndroidVoiceTranscribing()) {
+    if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
+      return isListeningStateActive() ? "listening" : "standby";
+    }
     return "working";
   }
   if (currentActivitySnapshot.state === "working") {

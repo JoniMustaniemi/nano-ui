@@ -7,7 +7,8 @@ function resolveActivityHeadline() {
   if (displayState === "working") {
     if (
       typeof isAndroidVoiceTranscribing === "function" &&
-      isAndroidVoiceTranscribing()
+      isAndroidVoiceTranscribing() &&
+      (typeof usesAndroidPiStt !== "function" || !usesAndroidPiStt())
     ) {
       const phrase =
         typeof getAndroidTranscribeAckPhrase === "function"

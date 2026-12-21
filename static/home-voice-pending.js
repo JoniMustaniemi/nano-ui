@@ -420,6 +420,9 @@ function isWakeWordOnlyMessage(text) {
 }
 
 function acknowledgeWakeWordOnly() {
+  if (typeof wakeAckInFlight !== "undefined" && wakeAckInFlight) {
+    return;
+  }
   if (typeof setVoiceStatus === "function") {
     setVoiceStatus(VOICE_READY_HEADLINE);
   }

@@ -23,6 +23,9 @@ function resolveVoiceModeStatusText() {
     return "";
   }
   if (typeof isAndroidVoiceTranscribing === "function" && isAndroidVoiceTranscribing()) {
+    if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
+      return waitingForWakeCommand ? VOICE_READY_HEADLINE : "";
+    }
     if (typeof getAndroidTranscribeAckPhrase === "function") {
       const phrase = getAndroidTranscribeAckPhrase();
       if (phrase) {
