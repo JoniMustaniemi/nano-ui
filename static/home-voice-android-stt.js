@@ -436,7 +436,14 @@ function onAndroidRecorderStop() {
   androidMediaRecorder = null;
   const startedAt = androidCaptureStartedAt;
   resetAndroidCaptureState();
-  if (requireSpeechBeforeEnd && !heardSpeech) {
+  const mime = chunks[0]?.type || resolveAndroidRecorderMimeType() || "audio/webm";
+  const blob = chunks.length ? new Blob(chunks, { type: mime }) : null;
+  const durationMs = startedAt > 0 ? Date.now() - startedAt : 0;
+  const hasTranscribableAudio =
+    Boolean(blob) &&
+    durationMs >= ANDROID_TRANSCRIBE_MIN_MS &&
+    blob.size >= 512;
+  if (requireSpeechBeforeEnd && !heardSpeech && !hasTranscribableAudio) {
     resumeAndroidVadAfterCapture();
     return;
   }
@@ -447,10 +454,7 @@ function onAndroidRecorderStop() {
     resumeAndroidVadAfterCapture();
     return;
   }
-  const mime = chunks[0]?.type || resolveAndroidRecorderMimeType() || "audio/webm";
-  const blob = new Blob(chunks, { type: mime });
-  const durationMs = startedAt > 0 ? Date.now() - startedAt : 0;
-  if (durationMs < ANDROID_TRANSCRIBE_MIN_MS || blob.size < 512) {
+  if (!hasTranscribableAudio) {
     resumeAndroidVadAfterCapture();
     return;
   }
@@ -501,7 +505,7 @@ function startAndroidArmedCommandListening() {
   if (!isSpeechRecognitionPrimed()) {
     return false;
   }
-  return startAndroidMediaRecorder({ requireSpeechBeforeEnd: true });
+  return startAndroidMediaRecorder({ armedCommandCapture: true });
 }
 
 function scheduleAndroidArmedCommandCapture() {
@@ -519,6 +523,7 @@ function startAndroidMediaRecorder(options = {}) {
     return false;
   }
   const requireSpeechBeforeEnd = options.requireSpeechBeforeEnd === true;
+  const armedCommandCapture = options.armedCommandCapture === true;
   const mimeType = resolveAndroidRecorderMimeType();
   let recorder;
   const recorderOptions = { audioBitsPerSecond: 128000 };
@@ -535,10 +540,12 @@ function startAndroidMediaRecorder(options = {}) {
   androidCaptureState = "recording";
   androidCaptureStartedAt = Date.now();
   androidSilenceAfterSpeechAt = 0;
-  androidRecordingRequireSpeechBeforeEnd = requireSpeechBeforeEnd;
+  androidRecordingRequireSpeechBeforeEnd = armedCommandCapture
+    ? false
+    : requireSpeechBeforeEnd;
   // VAD already detected speech before starting the recorder; don't rely on the
   // analyser during MediaRecorder (often reads near-zero on Android Chrome).
-  androidRecordingHeardSpeech = !requireSpeechBeforeEnd;
+  androidRecordingHeardSpeech = armedCommandCapture || !requireSpeechBeforeEnd;
   androidRecordingSpeechStartedAt = androidCaptureStartedAt;
   void resumeVoiceVadContext();
   recorder.ondataavailable = (event) => {
