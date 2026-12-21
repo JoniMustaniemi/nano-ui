@@ -1653,6 +1653,7 @@ def test_voice_mode_is_ui_toggle_only() -> None:
         "function syncAndroidVoiceTranscribeUi",
         1,
     )[0]
+    assert "usesAndroidPiStt()" in transcribe_ack_fn
     assert "playVoiceTranscribeAck" in transcribe_ack_fn
     transcribe_pool = state_js.split("const DEFAULT_VOICE_TRANSCRIBE_ACK_POOL = [", 1)[1].split("];", 1)[0]
     assert transcribe_pool.count('"') >= 35 * 2

@@ -1098,6 +1098,9 @@ function getAndroidTranscribeAckPhrase() {
 }
 
 async function announceAndroidVoiceTranscribe() {
+  if (usesAndroidPiStt()) {
+    return;
+  }
   if (!isAndroidVoiceTranscribing() || androidTranscribeAckAnnounced) {
     return;
   }
