@@ -374,14 +374,16 @@ function refreshPostWakeVoiceSubmitEligibility() {
 }
 
 function isPostWakeVoiceSubmitEligible() {
-  if (typeof androidAcceptsBareCommand === "function" && usesAndroidPiStt()) {
-    return androidAcceptsBareCommand();
+  if (wakeCommandArmed) {
+    return true;
   }
-  return (
-    typeof usesAndroidPiStt === "function" &&
-    usesAndroidPiStt() &&
-    postWakeVoiceSubmitUntil > Date.now()
-  );
+  if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
+    if (typeof androidAcceptsBareCommand === "function" && androidAcceptsBareCommand()) {
+      return true;
+    }
+    return postWakeVoiceSubmitUntil > Date.now();
+  }
+  return postWakeVoiceSubmitUntil > Date.now();
 }
 
 function clearPostWakeVoiceSubmitEligibility() {
