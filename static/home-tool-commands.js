@@ -16,7 +16,11 @@ function getInputActionsForCurrentState() {
   if (roomLightFallbackButtonsActive && (currentAnswerPendingKind === "light_level" || currentInputKind === "light_level")) {
     return LIGHT_LEVEL_FALLBACK_ACTIONS;
   }
-  if (isWaitingForUserAnswer()) {
+  if (
+    isWaitingForUserAnswer() &&
+    currentAnswerPendingKind !== "light_level" &&
+    currentInputKind !== "light_level"
+  ) {
     return GENERIC_INPUT_ACTIONS;
   }
   return [];

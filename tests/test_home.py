@@ -877,6 +877,11 @@ def test_pending_input_actions() -> None:
     assert 'id="input-actions"' in html_text
     assert "TIMER_DURATION_INPUT_ACTIONS" in ui_js
     assert "GENERIC_INPUT_ACTIONS" in ui_js
+    tool_data = (STATIC_DIR / "home-tool-commands-data.js").read_text(encoding="utf-8")
+    assert "const GENERIC_INPUT_ACTIONS = [];" in tool_data
+    assert "Type answer" not in tool_data
+    assert 'currentAnswerPendingKind !== "light_level"' in ui_js
+    assert "skipRoomLightFollowUpGate" in (STATIC_DIR / "home-room-light.js").read_text(encoding="utf-8")
     assert "getInputActionsForCurrentState" in ui_js
     assert "syncInputActions" in ui_js
     assert "data-input-action" in bootstrap_js
@@ -1476,7 +1481,7 @@ def test_room_light_tool_commands_wiring() -> None:
     tool_data = (STATIC_DIR / "home-tool-commands-data.js").read_text(encoding="utf-8")
     assert "LIGHT_LEVEL_FALLBACK_ACTIONS" in tool_data
     assert "LIGHT_LEVEL_THIRD_ATTEMPT_SNARK" in tool_data
-    assert "Take three" in tool_data
+    assert "This is take three" in tool_data
     assert "executeRoomLightFallbackButton" in room_light_js
     assert "stashLightFollowUpFromChat" in room_light_js
     assert "revealPendingLightFollowUpButtons" in room_light_js

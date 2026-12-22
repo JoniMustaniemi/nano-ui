@@ -268,11 +268,14 @@ function resolveUserLightSpeechDisplay(raw, normalized, corrections = []) {
 const ROOM_LIGHT_LEVEL_REPROMPT =
   "Tell me how to adjust the light: brightness, warmth, warmer, cooler, or say turn the light off.";
 
-function beginRoomLightFollowUp(kind, promptText = "") {
+function beginRoomLightFollowUp(kind, promptText = "", options = {}) {
   const normalizedKind = kind === "light_target" ? "light_target" : "light_level";
+  const preserveInvalidCount = Boolean(options.preserveInvalidCount);
   roomLightFollowUpKind = normalizedKind;
   roomLightFollowUpPrompt = String(promptText || "").trim();
-  roomLightFollowUpInvalidCount = 0;
+  if (!preserveInvalidCount) {
+    roomLightFollowUpInvalidCount = 0;
+  }
   localLightTargetPromptActive = normalizedKind === "light_target";
   localLightLevelPromptActive = normalizedKind === "light_level";
   if (typeof refreshPostWakeVoiceSubmitEligibility === "function") {
@@ -318,7 +321,7 @@ function showRoomLightLevelFallbackButtons(promptText) {
   roomLightFallbackButtonsActive = true;
   currentAnswerPendingKind = "light_level";
   currentInputKind = "light_level";
-  beginRoomLightFollowUp("light_level", prompt);
+  beginRoomLightFollowUp("light_level", prompt, { preserveInvalidCount: true });
   if (typeof syncInputActions === "function") {
     syncInputActions();
   }
@@ -740,7 +743,7 @@ async function retryRoomLightFollowUp(source) {
   }
   currentAnswerPendingKind = kind;
   currentInputKind = kind;
-  beginRoomLightFollowUp(kind, basePrompt);
+  beginRoomLightFollowUp(kind, basePrompt, { preserveInvalidCount: true });
   await rearmRoomLightFollowUpListening(kind);
   if (typeof renderState === "function") {
     renderState();
@@ -799,6 +802,10 @@ async function handleRoomLightPendingFollowUp(message, source) {
   const kind = getRoomLightFollowUpKind() || "light_level";
   const command = parseRoomLightFollowUpCommand(message, kind);
   if (!command) {
+    if (kind === "light_level" && typeof submitMessage === "function") {
+      await submitMessage(message, source, { inputAnswer: true }, { skipRoomLightFollowUpGate: true });
+      return { handled: true };
+    }
     const retried = await retryRoomLightFollowUp(source);
     return { handled: retried };
   }

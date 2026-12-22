@@ -140,7 +140,7 @@ const LIGHT_LEVEL_FALLBACK_ACTIONS = [
 
 const ROOM_LIGHT_FALLBACK_BUTTONS_AT = 3;
 const LIGHT_LEVEL_THIRD_ATTEMPT_SNARK =
-  "Take three — I'll show you the buttons, since we're clearly not vibing on words.";
+  "This is take three, so I'll show you the buttons since we're clearly not vibing on words.";
 const LIGHT_LEVEL_FALLBACK_PROMPT =
   "Pick a command below, or say brightness, warmth, warmer, cooler, or turn the light off.";
 

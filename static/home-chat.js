@@ -97,13 +97,19 @@ async function submitDefaultNoAnswer() {
   }
   clearAnswerTimeoutTimer();
   answerTimeoutPending = false;
-  if (
-    typeof isRoomLightFollowUpActive === "function" &&
-    isRoomLightFollowUpActive() &&
-    typeof retryRoomLightFollowUp === "function"
-  ) {
-    await retryRoomLightFollowUp("voice");
-    return;
+  if (typeof isRoomLightFollowUpActive === "function" && isRoomLightFollowUpActive()) {
+    const kind =
+      typeof getRoomLightFollowUpKind === "function" ? getRoomLightFollowUpKind() : "light_level";
+    if (kind === "light_level") {
+      await submitMessage(DEFAULT_NO_ANSWER, "voice", { inputAnswer: true }, {
+        skipRoomLightFollowUpGate: true,
+      });
+      return;
+    }
+    if (typeof retryRoomLightFollowUp === "function") {
+      await retryRoomLightFollowUp("voice");
+      return;
+    }
   }
   await submitMessage(DEFAULT_NO_ANSWER, "voice");
 }
