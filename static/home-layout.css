@@ -427,6 +427,8 @@ body.view-hub-releasing.view-hub-active.view-modal-open .shell::after {
 /* ── Top zone ── */
 
 .top-zone {
+  position: relative;
+  z-index: 8;
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
@@ -545,65 +547,75 @@ body[data-display-state="standby"] .response-headline:not(.empty) {
 .input-actions--light-level {
   justify-content: center;
   align-items: stretch;
-  gap: 8px;
-  margin-top: 10px;
-  margin-bottom: 6px;
-  padding: 0 10px;
-  max-width: min(100%, 42rem);
+  gap: 10px;
+  margin-top: clamp(16px, 2.4vh, 22px);
+  margin-bottom: clamp(12px, 1.8vh, 18px);
+  padding: 4px 12px 8px;
+  max-width: min(100%, 44rem);
   margin-left: auto;
   margin-right: auto;
+  position: relative;
+  z-index: 10;
+  pointer-events: auto;
 }
 
 .input-actions--light-level .input-action-btn {
-  flex: 1 1 calc(33.333% - 8px);
-  min-width: 5.5rem;
+  flex: 1 1 calc(33.333% - 10px);
+  min-width: 5.75rem;
   max-width: 100%;
+}
+
+.response-zone:has(.input-actions--light-level:not([hidden])) {
+  padding-bottom: 6px;
 }
 
 @media (max-width: 639px) {
   .input-actions--light-level {
-    gap: 10px;
-    margin-top: 12px;
-    margin-bottom: 10px;
-    padding: 0 12px 4px;
+    gap: 12px;
+    margin-top: clamp(18px, 2.8vh, 24px);
+    margin-bottom: 14px;
+    padding: 6px 14px 10px;
   }
 
   .input-actions--light-level .input-action-btn {
-    flex: 1 1 calc(50% - 10px);
-    min-height: 48px;
-    padding: 12px 10px;
-    font-size: 0.9rem;
+    flex: 1 1 calc(50% - 12px);
+    min-height: 52px;
+    padding: 14px 12px;
+    font-size: 0.94rem;
+    letter-spacing: 0.025em;
   }
 }
 
 @media (min-width: 640px) and (max-width: 1024px) {
   .input-actions--light-level {
-    gap: 10px;
-    margin-top: 11px;
-    padding: 0 14px 6px;
+    gap: 12px;
+    margin-top: clamp(16px, 2.2vh, 20px);
+    margin-bottom: 12px;
+    padding: 4px 16px 10px;
   }
 
   .input-actions--light-level .input-action-btn {
-    flex: 1 1 calc(33.333% - 10px);
-    min-height: 44px;
-    padding: 10px 12px;
-    font-size: 0.86rem;
+    flex: 1 1 calc(33.333% - 12px);
+    min-height: 48px;
+    padding: 12px 14px;
+    font-size: 0.88rem;
   }
 }
 
 @media (min-width: 1025px) {
   .input-actions--light-level {
-    gap: 8px;
-    margin-top: 8px;
-    margin-bottom: 4px;
+    gap: 10px;
+    margin-top: 18px;
+    margin-bottom: 12px;
+    padding: 2px 12px 6px;
   }
 
   .input-actions--light-level .input-action-btn {
     flex: 0 1 auto;
-    min-height: 38px;
-    min-width: 5rem;
-    padding: 8px 14px;
-    font-size: 0.8rem;
+    min-height: 44px;
+    min-width: 5.75rem;
+    padding: 11px 18px;
+    font-size: 0.84rem;
   }
 }
 
@@ -1270,6 +1282,7 @@ body.has-active-stopwatches .essence-zone {
   justify-content: center;
   min-height: 0;
   position: relative;
+  z-index: 1;
   overflow: visible;
   background: transparent;
   gap: clamp(6px, 1vh, 12px);
@@ -1402,7 +1415,15 @@ body.nano-essence-arriving .essence-zone::before {
 body.nano-essence-arrived .essence-canvas-wrap,
 body.nano-essence-arrived #essence-canvas {
   visibility: visible;
-  pointer-events: auto;
+}
+
+/* Decorative essence orb must not steal taps from the response / fallback buttons above. */
+body.nano-essence-arrived .essence-canvas-wrap {
+  pointer-events: none;
+}
+
+body.nano-essence-arrived #essence-canvas {
+  pointer-events: none;
 }
 
 body.nano-essence-arrived .essence-zone::before {
