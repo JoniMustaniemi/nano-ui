@@ -1527,6 +1527,50 @@ def test_room_light_chat_fast_path() -> None:
     assert '"light_target"' in follow_up_fn
 
 
+def test_wake_ack_echo_suppression() -> None:
+    intent_js = (STATIC_DIR / "home-ui-intent.js").read_text(encoding="utf-8")
+    playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
+    pending_js = (STATIC_DIR / "home-voice-pending.js").read_text(encoding="utf-8")
+    recognition_js = (STATIC_DIR / "home-voice-recognition.js").read_text(encoding="utf-8")
+    wake_js = (STATIC_DIR / "home-voice-wake.js").read_text(encoding="utf-8")
+
+    block_fn = intent_js.split("function shouldBlockVoiceCaptureForSpeech()", 1)[1].split(
+        "function isWaitingForUserAnswer", 1
+    )[0]
+    assert "wakeAckInFlight" in block_fn
+    assert "if (wakeAckInFlight)" in block_fn
+
+    wake_ack_fn = playback_js.split("async function playWakeAcknowledgment", 1)[1].split(
+        "async function playVoice", 1
+    )[0]
+    assert "clearPendingVoiceBuffer" in wake_ack_fn
+
+    finish_fn = playback_js.split("function finishWakeAckPlayback", 1)[1].split(
+        "async function playCachedWakeEarcon", 1
+    )[0]
+    assert "clearPendingVoiceBuffer" in finish_fn
+
+    earcon_fn = playback_js.split("async function playCachedWakeEarcon", 1)[1].split(
+        "async function prefetchWakeAckAudioFromStatic", 1
+    )[0]
+    assert "speakingActive = true" in earcon_fn
+
+    flush_fn = pending_js.split("async function flushPendingVoiceSubmit", 1)[1].split(
+        "function expireWakeCommandWindowIfNeeded", 1
+    )[0]
+    assert "wakeAckInFlight" in flush_fn
+
+    transcript_fn = recognition_js.split("async function handleVoiceTranscript", 1)[1].split(
+        "async function setVoiceModeEnabled", 1
+    )[0]
+    assert "wakeAckInFlight" in transcript_fn
+
+    pause_fn = wake_js.split("function shouldPauseWakeWordListening()", 1)[1].split(
+        "function getRecognitionPauseReason", 1
+    )[0]
+    assert "wakeAckInFlight" in pause_fn
+
+
 def test_room_light_follow_up_voice_and_display() -> None:
     room_light_js = (STATIC_DIR / "home-room-light.js").read_text(encoding="utf-8")
     chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")

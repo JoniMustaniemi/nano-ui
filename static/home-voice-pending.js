@@ -198,14 +198,12 @@ async function flushPendingVoiceSubmit() {
   if (requestInFlight || countdownCreateInFlight || stopwatchCreateInFlight) {
     return;
   }
+  if (typeof wakeAckInFlight !== "undefined" && wakeAckInFlight) {
+    return;
+  }
   if (
     speakingActive &&
-    !isWakeCommandListenActive() &&
-  !(typeof isWaitingForUserAnswer === "function" && isWaitingForUserAnswer()) &&
-    !(
-      (typeof androidAcceptsBareCommand === "function" && androidAcceptsBareCommand()) ||
-      (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible())
-    )
+    !(typeof isWaitingForUserAnswer === "function" && isWaitingForUserAnswer())
   ) {
     return;
   }

@@ -427,6 +427,9 @@ function shouldPauseWakeWordListening() {
   if (requestInFlight || countdownCreateInFlight || stopwatchCreateInFlight) {
     return true;
   }
+  if (wakeAckInFlight) {
+    return true;
+  }
   if (speakingActive && !isWakeCommandListenActive()) {
     return true;
   }

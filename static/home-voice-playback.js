@@ -254,6 +254,15 @@ function shouldPreferPiWakeAckAudio() {
 
 function finishWakeAckPlayback() {
   wakeAckInFlight = false;
+  if (typeof clearPendingVoiceSubmit === "function") {
+    clearPendingVoiceSubmit();
+  }
+  if (typeof clearPendingVoiceBuffer === "function") {
+    clearPendingVoiceBuffer();
+  }
+  if (typeof clearRecentVoiceSegments === "function") {
+    clearRecentVoiceSegments();
+  }
   if (typeof refreshPostWakeVoiceSubmitEligibility === "function") {
     refreshPostWakeVoiceSubmitEligibility();
   }
@@ -282,6 +291,8 @@ async function playCachedWakeEarcon() {
   }
   try {
     wakeAckInFlight = true;
+    speakingActive = true;
+    updateEssenceState();
     await resumeVoiceAudioContext();
     clearVoiceSource();
     voiceAudio.src = cachedWakeAckAudioUrl;
@@ -292,6 +303,8 @@ async function playCachedWakeEarcon() {
   } catch (_error) {
     return false;
   } finally {
+    speakingActive = false;
+    updateEssenceState();
     if (voiceAudio.getAttribute("src") === cachedWakeAckAudioUrl) {
       voiceAudio.removeAttribute("src");
       if (typeof voiceAudio.load === "function") {
@@ -400,7 +413,7 @@ async function playWakeAckSpokenFallback() {
     await playVoice(text, {
       skipAnswerUpdate: true,
       forcePlayback: true,
-      suspendWakeListening: false,
+      suspendWakeListening: true,
     });
     return true;
   } catch (_error) {
@@ -464,13 +477,19 @@ async function playWakeAcknowledgment() {
   if (!voiceModeEnabled) {
     return;
   }
+  if (typeof clearPendingVoiceSubmit === "function") {
+    clearPendingVoiceSubmit();
+  }
+  if (typeof clearPendingVoiceBuffer === "function") {
+    clearPendingVoiceBuffer();
+  }
+  if (typeof clearRecentVoiceSegments === "function") {
+    clearRecentVoiceSegments();
+  }
   const now = Date.now();
   if (now - lastWakeAckAudioAt < WAKE_ACK_AUDIO_DEBOUNCE_MS) {
     if (wakeCommandArmed) {
       wakeCommandArmedAt = now;
-    }
-    if (typeof schedulePendingVoiceSubmit === "function") {
-      schedulePendingVoiceSubmit();
     }
     if (typeof syncWakeListening === "function") {
       syncWakeListening();

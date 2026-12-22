@@ -43,6 +43,15 @@ function isWakeCommandListenActive() {
 }
 
 function shouldBlockVoiceCaptureForSpeech() {
+  if (wakeAckInFlight) {
+    return true;
+  }
+  if (speakingActive) {
+    if (typeof isWaitingForUserAnswer === "function" && isWaitingForUserAnswer()) {
+      return false;
+    }
+    return true;
+  }
   if (typeof usesAndroidPiStt === "function" && usesAndroidPiStt()) {
     if (typeof isAndroidVoicePhaseCommand === "function" && isAndroidVoicePhaseCommand()) {
       return false;
@@ -57,7 +66,7 @@ function shouldBlockVoiceCaptureForSpeech() {
       return false;
     }
   }
-  return Boolean(speakingActive && !isWakeCommandListenActive());
+  return false;
 }
 
 function isWaitingForUserAnswer() {
