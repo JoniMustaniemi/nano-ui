@@ -5,19 +5,19 @@ if (inputActions) {
     if (!button || button.disabled) {
       return;
     }
-    const action = button.dataset.inputAction;
-    if (action === "light_fallback") {
-      if (typeof executeRoomLightFallbackButton === "function") {
-        void executeRoomLightFallbackButton(button);
+    const value = button.dataset.inputValue;
+    if (value && roomLightFallbackButtonsActive) {
+      if (typeof submitLightLevelFallbackChip === "function") {
+        void submitLightLevelFallbackChip(value);
       }
       return;
     }
+    const action = button.dataset.inputAction;
     if (action === "open_keyboard") {
       openKeyboardPanel();
       messageBox.focus();
       return;
     }
-    const value = button.dataset.inputValue;
     if (value) {
       void submitInputAnswer(value);
     }

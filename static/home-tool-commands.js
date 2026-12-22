@@ -57,6 +57,9 @@ function syncInputActions() {
   }
   const actions = getInputActionsForCurrentState();
   const disabled = requestInFlight || reconnectInProgress;
+  const isLightLevelFallbackRow =
+    roomLightFallbackButtonsActive &&
+    (currentAnswerPendingKind === "light_level" || currentInputKind === "light_level");
   inputActions.hidden = !actions.length;
   inputActions.classList.toggle(
     "input-actions--light-level",
@@ -68,7 +71,7 @@ function syncInputActions() {
   }
   const fragment = document.createDocumentFragment();
   for (const action of actions) {
-    fragment.appendChild(renderInputActionButton(action, disabled));
+    fragment.appendChild(renderInputActionButton(action, isLightLevelFallbackRow ? false : disabled));
   }
   inputActions.appendChild(fragment);
 }

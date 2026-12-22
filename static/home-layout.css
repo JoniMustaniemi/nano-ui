@@ -426,6 +426,16 @@ body.view-hub-releasing.view-hub-active.view-modal-open .shell::after {
 
 /* ── Top zone ── */
 
+.top-zone:has(.input-actions--light-level:not([hidden])) {
+  z-index: 64;
+}
+
+.top-zone:has(.input-actions--light-level:not([hidden])) .response-zone {
+  pointer-events: auto;
+  visibility: visible;
+  opacity: 1;
+}
+
 .top-zone {
   position: relative;
   z-index: 8;
@@ -563,6 +573,8 @@ body[data-display-state="standby"] .response-headline:not(.empty) {
   flex: 1 1 calc(33.333% - 10px);
   min-width: 5.75rem;
   max-width: 100%;
+  pointer-events: auto;
+  touch-action: manipulation;
 }
 
 .response-zone:has(.input-actions--light-level:not([hidden])) {

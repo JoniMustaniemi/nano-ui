@@ -304,11 +304,33 @@ function clearRoomLightFollowUp() {
   }
 }
 
-function buildRoomLightThirdAttemptPrompt() {
-  const snark =
+function buildRoomLightThirdAttemptSpeechLine(sourceText) {
+  const raw = String(sourceText || "").trim();
+  const fallbackSnark =
     typeof LIGHT_LEVEL_THIRD_ATTEMPT_SNARK === "string"
       ? LIGHT_LEVEL_THIRD_ATTEMPT_SNARK
-      : "Take three — I'll show you the buttons, since we're clearly not vibing on words.";
+      : "This is take three, so I'll show you the buttons since we're clearly not vibing on words.";
+  if (!raw) {
+    return fallbackSnark;
+  }
+  const prompt =
+    typeof LIGHT_LEVEL_FALLBACK_PROMPT === "string"
+      ? LIGHT_LEVEL_FALLBACK_PROMPT
+      : "Pick a command below, or say brightness, warmth, warmer, cooler, or turn the light off.";
+  if (raw.includes(prompt)) {
+    const stripped = raw.replace(prompt, "").trim();
+    return stripped || fallbackSnark;
+  }
+  const pickIdx = raw.toLowerCase().indexOf("pick a command below");
+  if (pickIdx >= 0) {
+    const stripped = raw.slice(0, pickIdx).trim();
+    return stripped || fallbackSnark;
+  }
+  return raw;
+}
+
+function buildRoomLightThirdAttemptPrompt() {
+  const snark = buildRoomLightThirdAttemptSpeechLine();
   const tail =
     typeof LIGHT_LEVEL_FALLBACK_PROMPT === "string"
       ? LIGHT_LEVEL_FALLBACK_PROMPT
@@ -318,6 +340,9 @@ function buildRoomLightThirdAttemptPrompt() {
 
 function showRoomLightLevelFallbackButtons(promptText) {
   const prompt = String(promptText || "").trim() || buildRoomLightThirdAttemptPrompt();
+  if (typeof clearAnswerOutput === "function") {
+    clearAnswerOutput();
+  }
   roomLightFallbackButtonsActive = true;
   currentAnswerPendingKind = "light_level";
   currentInputKind = "light_level";
@@ -700,18 +725,11 @@ async function retryRoomLightFollowUp(source) {
     kind === "light_level" &&
     roomLightFollowUpInvalidCount >= ROOM_LIGHT_FALLBACK_BUTTONS_AT
   ) {
-    const prompt = buildRoomLightThirdAttemptPrompt();
-    if (typeof setAnswer === "function") {
-      setAnswer(prompt, {
-        animate: false,
-        deferClearUntilSpeech: Boolean(voiceAvailable),
-        bypassSpeechGuard: true,
-      });
+    const snarkLine = buildRoomLightThirdAttemptSpeechLine();
+    if (voiceAvailable && typeof playVoice === "function" && snarkLine) {
+      await playVoice(snarkLine);
     }
-    if (voiceAvailable && typeof playVoice === "function") {
-      await playVoice(prompt);
-    }
-    showRoomLightLevelFallbackButtons(prompt);
+    showRoomLightLevelFallbackButtons();
     await rearmRoomLightFollowUpListening(kind);
     return true;
   }

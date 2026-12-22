@@ -114,6 +114,33 @@ async function submitDefaultNoAnswer() {
   await submitMessage(DEFAULT_NO_ANSWER, "voice");
 }
 
+async function submitLightLevelFallbackChip(message) {
+  const text = String(message || "").trim();
+  if (!text || reconnectInProgress) {
+    return;
+  }
+  if (!roomLightFallbackButtonsActive) {
+    return;
+  }
+  if (isBusy()) {
+    replyStatus.textContent = "I'm still working. Wait for the current task to finish.";
+    return;
+  }
+  if (requestInFlight) {
+    return;
+  }
+  if (messageBox) {
+    messageBox.value = text;
+  }
+  await submitMessage(text, "text");
+  if (messageBox) {
+    messageBox.value = "";
+  }
+  if (typeof closeKeyboardPanel === "function") {
+    closeKeyboardPanel();
+  }
+}
+
 async function submitInputAnswer(answer) {
   if (reconnectInProgress) {
     return;
@@ -441,6 +468,25 @@ async function revealLightFollowUpButtonsAfterSpeech() {
 }
 
 async function handleChatVoiceFollowUp(answerText, shouldSpeak, message) {
+  if (pendingLightFollowUpFromChat) {
+    const introSource = String(
+      pendingLightFollowUpFromChat.content || answerText || "",
+    ).trim();
+    const snarkLine =
+      typeof buildRoomLightThirdAttemptSpeechLine === "function"
+        ? buildRoomLightThirdAttemptSpeechLine(introSource)
+        : introSource;
+    if (typeof clearAnswerOutput === "function") {
+      clearAnswerOutput();
+    }
+    if (shouldSpeak && snarkLine && typeof playVoice === "function") {
+      await playVoice(snarkLine);
+    }
+    await revealLightFollowUpButtonsAfterSpeech();
+    suppressPendingRearm = false;
+    return;
+  }
+
   if (isWaitingForUserAnswer()) {
     if (shouldSpeak) {
       await playVoice(answerText);
@@ -734,11 +780,12 @@ async function submitMessage(message, source, commandHint, options = {}) {
     answerText = result.answerText;
     shouldSpeak = result.shouldSpeak;
     roomLight = result.roomLight ?? null;
+    let stashedLightFallbackButtons = false;
     if (
       result.lightFollowUpActions?.length &&
       typeof stashLightFollowUpFromChat === "function"
     ) {
-      stashLightFollowUpFromChat({
+      stashedLightFallbackButtons = stashLightFollowUpFromChat({
         content: answerText,
         light_follow_up_actions: result.lightFollowUpActions,
       });
@@ -747,7 +794,11 @@ async function submitMessage(message, source, commandHint, options = {}) {
       shouldSpeak = false;
     }
     if (!pendingReconnectKind) {
-      setAnswer(answerText, { deferClearUntilSpeech: shouldSpeak, allowDuringWorking: true });
+      if (stashedLightFallbackButtons && typeof clearAnswerOutput === "function") {
+        clearAnswerOutput();
+      } else {
+        setAnswer(answerText, { deferClearUntilSpeech: shouldSpeak, allowDuringWorking: true });
+      }
     }
     replyStatus.textContent = "";
     await refreshStorage();
@@ -762,7 +813,14 @@ async function submitMessage(message, source, commandHint, options = {}) {
     await finalizeChatRequest(context);
   }
 
-  if (requestFailed || !answerText) {
+  if (requestFailed) {
+    if (source === "voice") {
+      returnToWakeDetection();
+    }
+    return;
+  }
+
+  if (!answerText && !pendingLightFollowUpFromChat) {
     if (source === "voice") {
       returnToWakeDetection();
     }
