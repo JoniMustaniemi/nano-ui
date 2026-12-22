@@ -7,7 +7,7 @@ const ROOM_LIGHT_SET_MESSAGE = "Set the room light";
 const ROOM_LIGHT_DEFAULT_LIGHT_ID = "room";
 
 const LIGHT_CHAT_HOME_COMMAND_HINT =
-  /\b(?:brightness|warmth|dim|brighter|cooler|coolness|warmer|cool|warm|tone|worm|worth|walmarts?|warmmer|wormer|warners?|watermels?|farmers?|formers?|burma|baltimore|larimer|coalers?|coulers?|on|off|percent|light|lamp|room|ceiling|\d{1,3})\b/i;
+  /\b(?:brightness|warmth|dim|dimmer|brighter|brighten|increase|raise|adjust|cooler|coolness|warmer|cool|warm|tone|worm|worth|walmarts?|warmmer|wormer|warners?|watermels?|farmers?|formers?|burma|baltimore|larimer|coalers?|coulers?|on|off|percent|light|lamp|room|ceiling|\d{1,3})\b/i;
 const LIGHT_CHAT_WWARMTH = /\bwwarmth\b/gi;
 const LIGHT_CHAT_WORM_LEVEL = /\bworm\s+(\d{1,3})\b/gi;
 const LIGHT_CHAT_WORTH_LEVEL = /\bworth\s+(\d{1,3})\b/gi;
@@ -221,12 +221,359 @@ function resolveUserLightSpeechDisplay(raw, normalized, corrections = []) {
   return { text, html: null };
 }
 
-function beginLightTargetFollowUp() {
-  localLightTargetPromptActive = true;
+const ROOM_LIGHT_LEVEL_REPROMPT =
+  "Tell me how to adjust the light: brightness, warmth, warmer, cooler, or say turn the light off.";
+
+function beginRoomLightFollowUp(kind, promptText = "") {
+  const normalizedKind = kind === "light_target" ? "light_target" : "light_level";
+  roomLightFollowUpKind = normalizedKind;
+  roomLightFollowUpPrompt = String(promptText || "").trim();
+  roomLightFollowUpInvalidCount = 0;
+  localLightTargetPromptActive = normalizedKind === "light_target";
+  localLightLevelPromptActive = normalizedKind === "light_level";
+}
+
+function beginLightTargetFollowUp(promptText = "") {
+  beginRoomLightFollowUp("light_target", promptText);
+}
+
+function beginLightLevelFollowUp(promptText = "") {
+  beginRoomLightFollowUp("light_level", promptText);
+}
+
+function clearRoomLightFollowUp() {
+  roomLightFollowUpKind = null;
+  roomLightFollowUpPrompt = "";
+  roomLightFollowUpInvalidCount = 0;
+  localLightTargetPromptActive = false;
+  localLightLevelPromptActive = false;
 }
 
 function clearLightTargetFollowUp() {
-  localLightTargetPromptActive = false;
+  clearRoomLightFollowUp();
+}
+
+function isRoomLightFollowUpActive() {
+  const pendingLightKind =
+    currentAnswerPendingKind === "light_target" ||
+    currentAnswerPendingKind === "light_level" ||
+    currentInputKind === "light_target" ||
+    currentInputKind === "light_level";
+  const waitingForLightAnswer =
+    (waitingForFollowUp || waitingForVoiceAnswer) && pendingLightKind;
+  return Boolean(
+    roomLightFollowUpKind ||
+      localLightTargetPromptActive ||
+      localLightLevelPromptActive ||
+      pendingLightKind ||
+      waitingForLightAnswer,
+  );
+}
+
+function getRoomLightFollowUpKind() {
+  if (roomLightFollowUpKind) {
+    return roomLightFollowUpKind;
+  }
+  if (localLightTargetPromptActive || currentInputKind === "light_target") {
+    return "light_target";
+  }
+  if (localLightLevelPromptActive || currentInputKind === "light_level") {
+    return "light_level";
+  }
+  return currentAnswerPendingKind === "light_target"
+    ? "light_target"
+    : currentAnswerPendingKind === "light_level"
+      ? "light_level"
+      : null;
+}
+
+function roomLightFollowUpRepromptText(kind) {
+  const stored = String(roomLightFollowUpPrompt || "").trim();
+  if (stored) {
+    return stored;
+  }
+  if (kind === "light_target") {
+    return "Which light did you mean?";
+  }
+  return ROOM_LIGHT_LEVEL_REPROMPT;
+}
+
+function isTurnRoomLightOffUtterance(text) {
+  const lowered = String(text || "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+  return (
+    /\bturn\s+off\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lights?\b/.test(lowered) ||
+    /\blights?\s+off\b/.test(lowered)
+  );
+}
+
+function isTurnRoomLightOnUtterance(text) {
+  const lowered = String(text || "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+  return (
+    /\bturn\s+on\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lights?\b/.test(lowered) ||
+    /\blights?\s+on\b/.test(lowered)
+  );
+}
+
+function parseRoomLightLevelTranscript(transcript, { followUp = false } = {}) {
+  const cleaned = String(transcript || "").replace(/\s+/g, " ").trim();
+  if (!cleaned) {
+    return "";
+  }
+  if (followUp) {
+    return applyLightChatFixRules(cleaned.toLowerCase()).normalized;
+  }
+  if (typeof normalizeLightChatTranscript === "function") {
+    return normalizeLightChatTranscript(transcript);
+  }
+  return cleaned.toLowerCase();
+}
+
+function parseRoomLightLevelArgs(transcript, options = {}) {
+  const normalized = parseRoomLightLevelTranscript(transcript, options);
+  const lowered = String(normalized || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!lowered) {
+    return null;
+  }
+  const args = {};
+
+  const directional = lowered.match(/\b(?:warm(?:er)?|cool(?:er)?)\s*(?:,|to|at|by)?\s*(\d{1,3})\s*%?/);
+  if (directional) {
+    args.warmth = clampRoomLightPercent(Number(directional[1]), ROOM_LIGHT_WARMTH_DEFAULT);
+  }
+
+  if (args.warmth === undefined) {
+    const warmthPatterns = [
+      /\bwarmth\s+(?:to\s+)?(\d{1,3})\s*%?/,
+      /\b(?:the\s+)?warm(?:th)?\s+to\s+(\d{1,3})\s*%?/,
+      /\b(\d{1,3})\s*%\s*warmth\b/,
+      /\bwarm(?:er)?\s+(?:to\s+)?(\d{1,3})\s*%?/,
+      /\bcool(?:er)?\s+(?:to\s+)?(\d{1,3})\s*%?/,
+      /\b(?:warm|cool)\s+(\d{1,3})\s*%?/,
+      /\b(\d{1,3})\s*%\s*(?:warm|cool)\b/,
+    ];
+    for (const pattern of warmthPatterns) {
+      const match = lowered.match(pattern);
+      if (match) {
+        args.warmth = clampRoomLightPercent(Number(match[1]), ROOM_LIGHT_WARMTH_DEFAULT);
+        break;
+      }
+    }
+  }
+
+  const brightnessPatterns = [
+    /\b(\d{1,3})\s*%\s*brightness\b/,
+    /\bbrightness\s+(?:to\s+)?(\d{1,3})\s*%?/,
+    /\bset\s+(?:the\s+)?brightness\s+to\s+(\d{1,3})\s*%?/,
+    /\bset\s+brightness\s+to\s+(\d{1,3})\s*%?/,
+    /\b(?:light|lamp)s?\s+to\s+(\d{1,3})\s*%/,
+    /\blights?\s+to\s+(\d{1,3})\s*%/,
+    /\bset\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lights?\s+to\s+(\d{1,3})\s*%/,
+  ];
+  for (const pattern of brightnessPatterns) {
+    const match = lowered.match(pattern);
+    if (match) {
+      args.brightness = clampRoomLightPercent(Number(match[1]), ROOM_LIGHT_BRIGHTNESS_DEFAULT);
+      break;
+    }
+  }
+
+  if (args.brightness === undefined && /\bdim\s+(?:the\s+)?(?:(?:room|ceiling)\s+)?lights?\b/.test(lowered)) {
+    args.brightness = 25;
+  }
+  if (args.brightness === undefined && /\b(?:increase|raise|brighten)\s+(?:the\s+)?brightness\b/.test(lowered)) {
+    args.brightness = clampRoomLightPercent(
+      getStoredRoomLightBrightness() + 25,
+      getStoredRoomLightBrightness(),
+    );
+  }
+
+  if (args.warmth === undefined) {
+    if (
+      /\b(?:set|make|turn|adjust)?\s*(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lights?\s+(?:to\s+)?(?:a\s+)?(?:more\s+)?(?:warmer|warm(?:er)?)\b/.test(
+        lowered,
+      ) ||
+      /\b(?:set|make|turn|adjust)\s+(?:the\s+)?lights?\s+(?:to\s+)?warmer?\b/.test(lowered) ||
+      /\bset\s+(?:the\s+)?light\s+(?:to\s+)?warmer?\b/.test(lowered) ||
+      /^\s*(?:make it\s+)?warmer\s*\.?$/.test(lowered)
+    ) {
+      args.warmth = 100;
+    } else if (
+      /\b(?:set|make|turn|adjust)?\s*(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lights?\s+(?:to\s+)?(?:a\s+)?(?:more\s+)?cooler?\b/.test(
+        lowered,
+      ) ||
+      /\b(?:set|make)\s+(?:the\s+)?lights?\s+(?:to\s+)?cooler?\b/.test(lowered) ||
+      /^\s*(?:make it\s+)?cooler\s*\.?$/.test(lowered)
+    ) {
+      args.warmth = 0;
+    } else if (
+      /\bwarmer?\b/.test(lowered) &&
+      !/\bwarmth\s+\d/.test(lowered) &&
+      /\b(?:light|lamp)s?\b/.test(lowered)
+    ) {
+      args.warmth = 100;
+    } else if (/\bcooler?\b/.test(lowered) && !/\b(?:light|lamp)s?\b/.test(lowered)) {
+      args.warmth = 0;
+    }
+  }
+
+  if (args.brightness === undefined && args.warmth === undefined) {
+    return null;
+  }
+  return args;
+}
+
+function isLightTargetFollowUpUtterance(text) {
+  const lowered = String(text || "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!lowered) {
+    return false;
+  }
+  return (
+    /\b(?:room|ceiling)\s+lights?\b/.test(lowered) ||
+    /\b(?:the\s+)?lights?\b/.test(lowered) ||
+    /\blight\s+\w+/.test(lowered)
+  );
+}
+
+function parseRoomLightFollowUpCommand(transcript, kind) {
+  const text = String(transcript || "").trim();
+  if (!text) {
+    return null;
+  }
+  if (isTurnRoomLightOffUtterance(text)) {
+    return { type: "turn_off" };
+  }
+  if (isTurnRoomLightOnUtterance(text)) {
+    return { type: "turn_on" };
+  }
+  const levelArgs = parseRoomLightLevelArgs(text, { followUp: true });
+  if (levelArgs) {
+    return { type: "set_level", args: levelArgs };
+  }
+  if (kind === "light_target" && isLightTargetFollowUpUtterance(text)) {
+    return { type: "light_target_message", message: text };
+  }
+  return null;
+}
+
+async function rearmRoomLightFollowUpListening(kind) {
+  const status =
+    typeof pendingListenStatus === "function"
+      ? pendingListenStatus(kind)
+      : "Listening for your answer.";
+  if (typeof armVoiceFollowUp === "function") {
+    armVoiceFollowUp(status, { inputKind: kind });
+    return;
+  }
+  if (typeof ensureDirectAnswerListening === "function") {
+    ensureDirectAnswerListening(status);
+  }
+}
+
+async function retryRoomLightFollowUp(source) {
+  roomLightFollowUpInvalidCount += 1;
+  const kind = getRoomLightFollowUpKind() || "light_level";
+  if (roomLightFollowUpInvalidCount > ROOM_LIGHT_FOLLOWUP_MAX_RETRIES) {
+    clearRoomLightFollowUp();
+    const gaveUp = "I still didn't catch a light command. We can try again when you're ready.";
+    if (typeof setAnswer === "function") {
+      setAnswer(gaveUp, { animate: false, bypassSpeechGuard: true });
+    }
+    if (voiceAvailable && typeof playVoice === "function") {
+      await playVoice(gaveUp);
+    }
+    if (typeof returnToWakeDetection === "function") {
+      returnToWakeDetection();
+    }
+    return true;
+  }
+  const basePrompt = roomLightFollowUpRepromptText(kind);
+  const retryLine = `I didn't catch that. ${basePrompt}`;
+  if (typeof setAnswer === "function") {
+    setAnswer(retryLine, {
+      animate: false,
+      deferClearUntilSpeech: Boolean(voiceAvailable),
+      bypassSpeechGuard: true,
+    });
+  }
+  if (voiceAvailable && typeof playVoice === "function") {
+    await playVoice(retryLine);
+  }
+  currentAnswerPendingKind = kind;
+  currentInputKind = kind;
+  beginRoomLightFollowUp(kind, basePrompt);
+  await rearmRoomLightFollowUpListening(kind);
+  if (typeof renderState === "function") {
+    renderState();
+  }
+  return true;
+}
+
+async function executeRoomLightFollowUpCommand(command, source, rawMessage) {
+  const origin = source === "voice" ? "voice" : "text";
+  if (command.type === "turn_off" || command.type === "turn_on") {
+    const toolId = command.type === "turn_off" ? "turn_room_light_off" : "turn_room_light_on";
+    const fromRegistry =
+      typeof findToolCommandById === "function" ? findToolCommandById(toolId) : null;
+    const hint =
+      typeof resolveRoomLightToolCommand === "function"
+        ? resolveRoomLightToolCommand(fromRegistry || { id: toolId })
+        : fromRegistry || {
+            id: toolId,
+            message: command.type === "turn_off" ? "Turn off the room light" : "Turn on the room light",
+          };
+    clearRoomLightFollowUp();
+    await submitMessage(hint.message, "command", hint, { skipRoomLightFollowUpGate: true });
+    return true;
+  }
+  if (command.type === "set_level") {
+    clearRoomLightFollowUp();
+    const { brightness, warmth } = command.args;
+    const displayParts = [];
+    if (brightness !== undefined) {
+      displayParts.push(`${brightness}% brightness`);
+    }
+    if (warmth !== undefined) {
+      displayParts.push(`${warmth}% warmth`);
+    }
+    const displayMessage = rawMessage || displayParts.join(", ");
+    await applyRoomLightSettings({
+      brightness,
+      warmth,
+      displayMessage,
+    });
+    return true;
+  }
+  if (command.type === "light_target_message") {
+    clearRoomLightFollowUp();
+    await submitMessage(command.message, origin, { inputAnswer: true }, { skipRoomLightFollowUpGate: true });
+    return true;
+  }
+  return false;
+}
+
+async function handleRoomLightPendingFollowUp(message, source) {
+  if (!isRoomLightFollowUpActive()) {
+    return { handled: false };
+  }
+  const kind = getRoomLightFollowUpKind() || "light_level";
+  const command = parseRoomLightFollowUpCommand(message, kind);
+  if (!command) {
+    const retried = await retryRoomLightFollowUp(source);
+    return { handled: retried };
+  }
+  await executeRoomLightFollowUpCommand(command, source, message);
+  return { handled: true };
 }
 
 function getStoredRoomLightBrightness() {

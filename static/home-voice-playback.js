@@ -615,6 +615,17 @@ function answerNeedsLightTargetDisambiguation(text) {
   return /\bwhich light\b/.test(lowered) || lowered.includes("which light did you mean");
 }
 
+function answerNeedsLightLevelFollowUp(text) {
+  const lowered = String(text || "").toLowerCase();
+  return (
+    lowered.includes("tell me how to adjust the light") ||
+    lowered.includes("how to adjust the light") ||
+    lowered.includes("how would you like to adjust the light") ||
+    lowered.includes("how would you like to adjust the lights") ||
+    (lowered.includes("brightness") && lowered.includes("warmth") && lowered.includes("adjust"))
+  );
+}
+
 function rearmVoiceFollowUpListeningIfNeeded() {
   if (!isWaitingForUserAnswer()) {
     return;
@@ -623,7 +634,12 @@ function rearmVoiceFollowUpListeningIfNeeded() {
   if (!kind || typeof pendingListenStatus !== "function") {
     return;
   }
-  if (kind === "timer_duration" || kind === "light_target" || kind.endsWith("_confirmation")) {
+  if (
+    kind === "timer_duration" ||
+    kind === "light_target" ||
+    kind === "light_level" ||
+    kind.endsWith("_confirmation")
+  ) {
     ensureDirectAnswerListening(pendingListenStatus(kind));
   }
 }
@@ -633,6 +649,7 @@ function answerNeedsVoiceFollowUp(text) {
   return (
     answerNeedsTimerDuration(text) ||
     answerNeedsLightTargetDisambiguation(text) ||
+    answerNeedsLightLevelFollowUp(text) ||
     lowered.includes("reply yes to proceed or no to cancel") ||
     answerNeedsYesNoConfirmation(text)
   );
@@ -642,6 +659,7 @@ function pendingListenStatus(kind) {
   const labels = {
     timer_duration: "Listening — say a duration.",
     light_target: "Listening — say which light.",
+    light_level: "Listening — say brightness, warmth, warmer, cooler, or off.",
     wipe_confirmation: "Listening — say yes or no.",
     reboot_confirmation: "Listening — say yes or no.",
     service_restart_confirmation: "Listening — say yes or no.",
@@ -741,7 +759,9 @@ function resetLocalActivityAfterVoiceResponse() {
 }
 
 function returnToWakeDetection({ skipRenderState = false } = {}) {
-  if (typeof clearLightTargetFollowUp === "function") {
+  if (typeof clearRoomLightFollowUp === "function") {
+    clearRoomLightFollowUp();
+  } else if (typeof clearLightTargetFollowUp === "function") {
     clearLightTargetFollowUp();
   }
   waitingForVoiceAnswer = false;

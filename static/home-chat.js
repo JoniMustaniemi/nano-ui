@@ -97,6 +97,14 @@ async function submitDefaultNoAnswer() {
   }
   clearAnswerTimeoutTimer();
   answerTimeoutPending = false;
+  if (
+    typeof isRoomLightFollowUpActive === "function" &&
+    isRoomLightFollowUpActive() &&
+    typeof retryRoomLightFollowUp === "function"
+  ) {
+    await retryRoomLightFollowUp("voice");
+    return;
+  }
   await submitMessage(DEFAULT_NO_ANSWER, "voice");
 }
 
@@ -196,16 +204,31 @@ function armVoiceFollowUpIfNeeded(answerText, { inferCommandFromMessage } = {}) 
     Boolean(pendingSystemCommandId);
   const isTimerFollowUp = answerNeedsTimerDuration(answerText);
   const isLightTargetFollowUp = answerNeedsLightTargetDisambiguation(answerText);
+  const isLightLevelFollowUp = answerNeedsLightLevelFollowUp(answerText);
   let listenStatus = "Listening for your answer.";
+  let followUpKind = null;
   if (isYesNoConfirmation) {
     listenStatus = "Listening — say yes or no.";
   } else if (isLightTargetFollowUp) {
+    followUpKind = "light_target";
     listenStatus = pendingListenStatus("light_target");
     currentAnswerPendingKind = "light_target";
-    if (typeof beginLightTargetFollowUp === "function") {
-      beginLightTargetFollowUp();
+    if (typeof beginRoomLightFollowUp === "function") {
+      beginRoomLightFollowUp("light_target", answerText);
+    } else if (typeof beginLightTargetFollowUp === "function") {
+      beginLightTargetFollowUp(answerText);
+    }
+  } else if (isLightLevelFollowUp) {
+    followUpKind = "light_level";
+    listenStatus = pendingListenStatus("light_level");
+    currentAnswerPendingKind = "light_level";
+    if (typeof beginRoomLightFollowUp === "function") {
+      beginRoomLightFollowUp("light_level", answerText);
+    } else if (typeof beginLightLevelFollowUp === "function") {
+      beginLightLevelFollowUp(answerText);
     }
   } else if (isTimerFollowUp) {
+    followUpKind = "timer_duration";
     listenStatus = pendingListenStatus("timer_duration");
   }
   const followUpPrompt = isYesNoConfirmation
@@ -214,11 +237,7 @@ function armVoiceFollowUpIfNeeded(answerText, { inferCommandFromMessage } = {}) 
   setVoiceStatus(listenStatus);
   armVoiceFollowUp(followUpPrompt, {
     yesNo: isYesNoConfirmation,
-    inputKind: isLightTargetFollowUp
-      ? "light_target"
-      : isTimerFollowUp
-        ? "timer_duration"
-        : null,
+    inputKind: followUpKind,
   });
   return true;
 }
@@ -244,7 +263,9 @@ function buildSubmitMessageContext(message, source, commandHint, options = {}) {
       currentAnswerPendingKind === "timer_duration" ||
       currentInputKind === "timer_duration" ||
       currentAnswerPendingKind === "light_target" ||
-      currentInputKind === "light_target");
+      currentInputKind === "light_target" ||
+      currentAnswerPendingKind === "light_level" ||
+      currentInputKind === "light_level");
   const isTimerDurationSubmit =
     inputAnswer &&
     (currentAnswerPendingKind === "timer_duration" || currentInputKind === "timer_duration");
@@ -280,7 +301,9 @@ function prepareSubmitMessageState(message, source, commandHint, context) {
     waitingForFollowUp = false;
     waitingForVoiceAnswer = false;
     currentInputKind = null;
-    if (typeof clearLightTargetFollowUp === "function") {
+    if (typeof clearRoomLightFollowUp === "function") {
+      clearRoomLightFollowUp();
+    } else if (typeof clearLightTargetFollowUp === "function") {
       clearLightTargetFollowUp();
     }
     syncInputActions();
@@ -408,16 +431,21 @@ async function handleChatVoiceFollowUp(answerText, shouldSpeak, message) {
     return;
   }
 
-  if (!shouldSpeak) {
-    returnToWakeDetection();
-    return;
-  }
-
-  if (armVoiceFollowUpIfNeeded(answerText, { inferCommandFromMessage: message })) {
-    await playVoice(answerText);
+  const needsFollowUp = answerNeedsVoiceFollowUp(answerText);
+  if (needsFollowUp) {
+    if (shouldSpeak) {
+      await playVoice(answerText);
+    }
+    armVoiceFollowUpIfNeeded(answerText, { inferCommandFromMessage: message });
     if (typeof rearmVoiceFollowUpListeningIfNeeded === "function") {
       rearmVoiceFollowUpListeningIfNeeded();
     }
+    suppressPendingRearm = false;
+    return;
+  }
+
+  if (!shouldSpeak) {
+    returnToWakeDetection();
     return;
   }
 
@@ -495,6 +523,32 @@ async function completePiVoiceCommandResult(result) {
     clearRecentVoiceSegments();
   }
 
+  if (
+    typeof isRoomLightFollowUpActive === "function" &&
+    isRoomLightFollowUpActive() &&
+    typeof handleRoomLightPendingFollowUp === "function"
+  ) {
+    const followUpResult = await handleRoomLightPendingFollowUp(message, "voice");
+    if (followUpResult.handled) {
+      if (typeof setAndroidLastSubmitDebug === "function") {
+        setAndroidLastSubmitDebug("ok", "light-follow-up");
+      }
+      let visibleSpeech = rawTranscript || message;
+      if (typeof normalizeLightChatTranscriptDetailed === "function") {
+        const detailed = normalizeLightChatTranscriptDetailed(message);
+        if (typeof resolveUserLightSpeechDisplay === "function") {
+          visibleSpeech = resolveUserLightSpeechDisplay(
+            rawTranscript || message,
+            detailed.normalized,
+            detailed.corrections,
+          ).text;
+        }
+      }
+      showUserSpeech(visibleSpeech);
+      return true;
+    }
+  }
+
   const context = buildSubmitMessageContext(message, "voice", null, {});
   prepareSubmitMessageState(message, "voice", null, context);
 
@@ -561,6 +615,15 @@ async function submitMessage(message, source, commandHint, options = {}) {
     getActiveViewSession() === "drive"
   ) {
     return;
+  }
+  if (
+    !options.skipRoomLightFollowUpGate &&
+    typeof handleRoomLightPendingFollowUp === "function"
+  ) {
+    const followUpResult = await handleRoomLightPendingFollowUp(message, source);
+    if (followUpResult.handled) {
+      return;
+    }
   }
   const context = buildSubmitMessageContext(message, source, commandHint, options);
   const pendingReconnectKind = resolvePendingReconnectKind(message);
