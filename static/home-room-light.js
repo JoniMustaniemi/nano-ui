@@ -99,6 +99,20 @@ function looksLikeHomeLightChatCommand(message) {
   ) {
     return true;
   }
+  if (
+    /\b(?:talk|chat|discuss|speak|think)\s+about\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?(?:lighting|lights?|lamps?)\b/.test(
+      lowered,
+    )
+  ) {
+    return true;
+  }
+  if (
+    /\b(?:let'?s|lets|can we|could we)\s+(?:(?:talk|chat|discuss|speak|think)\s+about|adjust|change|alter)\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?(?:lighting|lights?|lamps?)\b/.test(
+      lowered,
+    )
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -278,8 +292,103 @@ function clearRoomLightFollowUp() {
   roomLightFollowUpKind = null;
   roomLightFollowUpPrompt = "";
   roomLightFollowUpInvalidCount = 0;
+  roomLightFallbackButtonsActive = false;
+  pendingLightFollowUpFromChat = null;
   localLightTargetPromptActive = false;
   localLightLevelPromptActive = false;
+  if (typeof syncInputActions === "function") {
+    syncInputActions();
+  }
+}
+
+function buildRoomLightThirdAttemptPrompt() {
+  const snark =
+    typeof LIGHT_LEVEL_THIRD_ATTEMPT_SNARK === "string"
+      ? LIGHT_LEVEL_THIRD_ATTEMPT_SNARK
+      : "Take three — I'll show you the buttons, since we're clearly not vibing on words.";
+  const tail =
+    typeof LIGHT_LEVEL_FALLBACK_PROMPT === "string"
+      ? LIGHT_LEVEL_FALLBACK_PROMPT
+      : "Pick a command below, or say brightness, warmth, warmer, cooler, or turn the light off.";
+  return `${snark} ${tail}`;
+}
+
+function showRoomLightLevelFallbackButtons(promptText) {
+  const prompt = String(promptText || "").trim() || buildRoomLightThirdAttemptPrompt();
+  roomLightFallbackButtonsActive = true;
+  currentAnswerPendingKind = "light_level";
+  currentInputKind = "light_level";
+  beginRoomLightFollowUp("light_level", prompt);
+  if (typeof syncInputActions === "function") {
+    syncInputActions();
+  }
+  if (typeof renderState === "function") {
+    renderState();
+  }
+}
+
+function stashLightFollowUpFromChat(payload) {
+  const actions = payload?.light_follow_up_actions;
+  if (!Array.isArray(actions) || !actions.length) {
+    pendingLightFollowUpFromChat = null;
+    return false;
+  }
+  pendingLightFollowUpFromChat = payload;
+  return true;
+}
+
+function revealPendingLightFollowUpButtons() {
+  if (!pendingLightFollowUpFromChat) {
+    return false;
+  }
+  const payload = pendingLightFollowUpFromChat;
+  pendingLightFollowUpFromChat = null;
+  return applyLightFollowUpActionsFromChat(payload);
+}
+
+function applyLightFollowUpActionsFromChat(payload) {
+  const actions = payload?.light_follow_up_actions;
+  if (!Array.isArray(actions) || !actions.length) {
+    return false;
+  }
+  showRoomLightLevelFallbackButtons(payload?.content || buildRoomLightThirdAttemptPrompt());
+  return true;
+}
+
+async function executeRoomLightFallbackButton(button) {
+  const toolId = String(button?.dataset?.toolId || "").trim();
+  let args = {};
+  try {
+    args = JSON.parse(button?.dataset?.toolArgs || "{}");
+  } catch {
+    args = {};
+  }
+  const displayMessage = String(button?.dataset?.toolMessage || "").trim();
+  if (!toolId) {
+    return;
+  }
+  clearRoomLightFollowUp();
+  if (toolId === "turn_room_light_on" || toolId === "turn_room_light_off") {
+    const fromRegistry =
+      typeof findToolCommandById === "function" ? findToolCommandById(toolId) : null;
+    const hint =
+      typeof resolveRoomLightToolCommand === "function"
+        ? resolveRoomLightToolCommand(fromRegistry || { id: toolId })
+        : fromRegistry || {
+            id: toolId,
+            message:
+              toolId === "turn_room_light_off" ? "Turn off the room light" : "Turn on the room light",
+          };
+    await submitMessage(hint.message, "command", hint, { skipRoomLightFollowUpGate: true });
+    return;
+  }
+  if (toolId === "set_room_light") {
+    await applyRoomLightSettings({
+      brightness: args.brightness,
+      warmth: args.warmth,
+      displayMessage: displayMessage || undefined,
+    });
+  }
 }
 
 function clearLightTargetFollowUp() {
@@ -584,6 +693,25 @@ async function rearmRoomLightFollowUpListening(kind) {
 async function retryRoomLightFollowUp(source) {
   roomLightFollowUpInvalidCount += 1;
   const kind = getRoomLightFollowUpKind() || "light_level";
+  if (
+    kind === "light_level" &&
+    roomLightFollowUpInvalidCount >= ROOM_LIGHT_FALLBACK_BUTTONS_AT
+  ) {
+    const prompt = buildRoomLightThirdAttemptPrompt();
+    if (typeof setAnswer === "function") {
+      setAnswer(prompt, {
+        animate: false,
+        deferClearUntilSpeech: Boolean(voiceAvailable),
+        bypassSpeechGuard: true,
+      });
+    }
+    if (voiceAvailable && typeof playVoice === "function") {
+      await playVoice(prompt);
+    }
+    showRoomLightLevelFallbackButtons(prompt);
+    await rearmRoomLightFollowUpListening(kind);
+    return true;
+  }
   if (roomLightFollowUpInvalidCount > ROOM_LIGHT_FOLLOWUP_MAX_RETRIES) {
     clearRoomLightFollowUp();
     const gaveUp = "I still didn't catch a light command. We can try again when you're ready.";

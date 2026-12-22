@@ -93,6 +93,57 @@ const TIMER_DURATION_INPUT_ACTIONS = [
 /** Voice follow-ups (e.g. light level) rely on speech; no on-screen chip buttons. */
 const GENERIC_INPUT_ACTIONS = [];
 
+const LIGHT_LEVEL_FALLBACK_ACTIONS = [
+  {
+    label: "On",
+    inputAction: "light_fallback",
+    toolId: "turn_room_light_on",
+    arguments: {},
+    message: "Turn on the room light",
+  },
+  {
+    label: "Off",
+    inputAction: "light_fallback",
+    toolId: "turn_room_light_off",
+    arguments: {},
+    message: "Turn off the room light",
+  },
+  {
+    label: "Warm",
+    inputAction: "light_fallback",
+    toolId: "set_room_light",
+    arguments: { warmth: 100, light_id: "room" },
+    message: "make the light warmer",
+  },
+  {
+    label: "Cool",
+    inputAction: "light_fallback",
+    toolId: "set_room_light",
+    arguments: { warmth: 0, light_id: "room" },
+    message: "make the light cooler",
+  },
+  {
+    label: "Brighter",
+    inputAction: "light_fallback",
+    toolId: "set_room_light",
+    arguments: { brightness: 75, light_id: "room" },
+    message: "make the light brighter",
+  },
+  {
+    label: "Dimmer",
+    inputAction: "light_fallback",
+    toolId: "set_room_light",
+    arguments: { brightness: 25, light_id: "room" },
+    message: "dim the light",
+  },
+];
+
+const ROOM_LIGHT_FALLBACK_BUTTONS_AT = 3;
+const LIGHT_LEVEL_THIRD_ATTEMPT_SNARK =
+  "Take three — I'll show you the buttons, since we're clearly not vibing on words.";
+const LIGHT_LEVEL_FALLBACK_PROMPT =
+  "Pick a command below, or say brightness, warmth, warmer, cooler, or turn the light off.";
+
 const VIEW_CLIENT_ACTIONS = {
   open_brains: "brains",
   open_storage: "storage",

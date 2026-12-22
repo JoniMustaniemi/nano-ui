@@ -6,6 +6,12 @@ if (inputActions) {
       return;
     }
     const action = button.dataset.inputAction;
+    if (action === "light_fallback") {
+      if (typeof executeRoomLightFallbackButton === "function") {
+        void executeRoomLightFallbackButton(button);
+      }
+      return;
+    }
     if (action === "open_keyboard") {
       openKeyboardPanel();
       messageBox.focus();

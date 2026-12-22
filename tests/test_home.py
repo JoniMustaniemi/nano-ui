@@ -1473,6 +1473,15 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "LIGHT_CHAT_LEVEL_TAIL_SOURCE" in room_light_js
     assert 'to: "set the room light$1"' in room_light_js
     assert "resolveRoomLightSettingsSubmitMessage" in room_light_js
+    tool_data = (STATIC_DIR / "home-tool-commands-data.js").read_text(encoding="utf-8")
+    assert "LIGHT_LEVEL_FALLBACK_ACTIONS" in tool_data
+    assert "LIGHT_LEVEL_THIRD_ATTEMPT_SNARK" in tool_data
+    assert "Take three" in tool_data
+    assert "executeRoomLightFallbackButton" in room_light_js
+    assert "stashLightFollowUpFromChat" in room_light_js
+    assert "revealPendingLightFollowUpButtons" in room_light_js
+    assert "input-actions--light-level" in (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
+    assert "@media (max-width: 639px)" in (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
     assert "roomLightPhraseHasLevelAdjective" in room_light_js
     apply_settings_block = room_light_js.split("function applyRoomLightSettings", 1)[1].split(
         "function createRoomLightSliderRow",

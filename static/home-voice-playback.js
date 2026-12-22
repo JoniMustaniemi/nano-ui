@@ -636,7 +636,13 @@ function answerNeedsLightTargetDisambiguation(text) {
 
 function answerNeedsLightLevelFollowUp(text) {
   const lowered = String(text || "").toLowerCase();
+  const snark =
+    typeof LIGHT_LEVEL_THIRD_ATTEMPT_SNARK === "string"
+      ? LIGHT_LEVEL_THIRD_ATTEMPT_SNARK.toLowerCase()
+      : "take three";
   return (
+    lowered.includes(snark.slice(0, 24)) ||
+    lowered.includes("pick a command below") ||
     lowered.includes("tell me how to adjust the light") ||
     lowered.includes("how to adjust the light") ||
     lowered.includes("how would you like to adjust the light") ||

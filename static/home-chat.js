@@ -363,6 +363,7 @@ async function sendChatRequest(message, source, commandHint, options = {}) {
     answerText: data.content,
     shouldSpeak: data.speak !== false,
     roomLight: data.room_light ?? null,
+    lightFollowUpActions: data.light_follow_up_actions ?? null,
   };
 }
 
@@ -417,11 +418,28 @@ async function handleChatConfirmation(answerText, shouldSpeak) {
   suppressPendingRearm = false;
 }
 
+async function revealLightFollowUpButtonsAfterSpeech() {
+  if (typeof revealPendingLightFollowUpButtons !== "function") {
+    return;
+  }
+  if (!revealPendingLightFollowUpButtons()) {
+    return;
+  }
+  const kind = currentInputKind || currentAnswerPendingKind;
+  if (
+    kind === "light_level" &&
+    typeof rearmRoomLightFollowUpListening === "function"
+  ) {
+    await rearmRoomLightFollowUpListening(kind);
+  }
+}
+
 async function handleChatVoiceFollowUp(answerText, shouldSpeak, message) {
   if (isWaitingForUserAnswer()) {
     if (shouldSpeak) {
       await playVoice(answerText);
     }
+    await revealLightFollowUpButtonsAfterSpeech();
     if (!armVoiceFollowUpIfNeeded(answerText)) {
       returnToWakeDetection();
     } else if (typeof rearmVoiceFollowUpListeningIfNeeded === "function") {
@@ -436,6 +454,7 @@ async function handleChatVoiceFollowUp(answerText, shouldSpeak, message) {
     if (shouldSpeak) {
       await playVoice(answerText);
     }
+    await revealLightFollowUpButtonsAfterSpeech();
     armVoiceFollowUpIfNeeded(answerText, { inferCommandFromMessage: message });
     if (typeof rearmVoiceFollowUpListeningIfNeeded === "function") {
       rearmVoiceFollowUpListeningIfNeeded();
@@ -445,11 +464,13 @@ async function handleChatVoiceFollowUp(answerText, shouldSpeak, message) {
   }
 
   if (!shouldSpeak) {
+    await revealLightFollowUpButtonsAfterSpeech();
     returnToWakeDetection();
     return;
   }
 
   await playVoice(answerText);
+  await revealLightFollowUpButtonsAfterSpeech();
   returnToWakeDetection();
 }
 
@@ -707,6 +728,15 @@ async function submitMessage(message, source, commandHint, options = {}) {
     answerText = result.answerText;
     shouldSpeak = result.shouldSpeak;
     roomLight = result.roomLight ?? null;
+    if (
+      result.lightFollowUpActions?.length &&
+      typeof stashLightFollowUpFromChat === "function"
+    ) {
+      stashLightFollowUpFromChat({
+        content: answerText,
+        light_follow_up_actions: result.lightFollowUpActions,
+      });
+    }
     if (shouldSkipTimerStartSpeech(context)) {
       shouldSpeak = false;
     }

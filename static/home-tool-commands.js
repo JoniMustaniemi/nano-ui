@@ -13,6 +13,9 @@ function getInputActionsForCurrentState() {
   if (currentAnswerPendingKind === "timer_duration" || currentInputKind === "timer_duration") {
     return TIMER_DURATION_INPUT_ACTIONS;
   }
+  if (roomLightFallbackButtonsActive && (currentAnswerPendingKind === "light_level" || currentInputKind === "light_level")) {
+    return LIGHT_LEVEL_FALLBACK_ACTIONS;
+  }
   if (isWaitingForUserAnswer()) {
     return GENERIC_INPUT_ACTIONS;
   }
@@ -28,9 +31,18 @@ function renderInputActionButton(action, disabled) {
   }
   button.textContent = action.label;
   button.disabled = disabled;
-  button.dataset.inputAction = action.action || "submit";
+  button.dataset.inputAction = action.inputAction || action.action || "submit";
   if (action.value) {
     button.dataset.inputValue = action.value;
+  }
+  if (action.toolId) {
+    button.dataset.toolId = action.toolId;
+  }
+  if (action.arguments) {
+    button.dataset.toolArgs = JSON.stringify(action.arguments);
+  }
+  if (action.message) {
+    button.dataset.toolMessage = action.message;
   }
   return button;
 }
@@ -42,6 +54,10 @@ function syncInputActions() {
   const actions = getInputActionsForCurrentState();
   const disabled = requestInFlight || reconnectInProgress;
   inputActions.hidden = !actions.length;
+  inputActions.classList.toggle(
+    "input-actions--light-level",
+    Boolean(roomLightFallbackButtonsActive && actions.length),
+  );
   inputActions.replaceChildren();
   if (!actions.length) {
     return;
