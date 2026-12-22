@@ -59,6 +59,7 @@ const TIMER_SERVER_SYNC_MAX_ATTEMPTS = 13;
 let savedResponseBeforeWorking = null;
 let suppressWorkingResponse = false;
 const ANSWER_CLEAR_DELAY_MS = 20000;
+const ANSWER_TEXT_CLEAR_DELAY_MS = 5000;
 const USER_SPEECH_DISPLAY_MS = 5000;
 const USER_SPEECH_FADE_MS = 420;
 let DEFAULT_NO_ANSWER = "no";

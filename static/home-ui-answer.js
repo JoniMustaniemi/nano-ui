@@ -227,7 +227,7 @@ function scheduleAnswerClear() {
       return;
     }
     restoreBaseAnswer();
-  }, ANSWER_CLEAR_DELAY_MS);
+  }, ANSWER_TEXT_CLEAR_DELAY_MS);
 }
 
 function resumeStatusClearIfPending() {
