@@ -195,7 +195,20 @@ async function flushPendingVoiceSubmit() {
     clearPendingVoiceBuffer();
     return;
   }
-  if (requestInFlight || countdownCreateInFlight || stopwatchCreateInFlight) {
+  const merged = pendingVoiceBuffer.trim();
+  if (requestInFlight) {
+    const candidate = resolvePendingVoiceMessage(merged) || merged;
+    if (
+      typeof tryCancelInFlightBackendTaskFromMessage === "function" &&
+      (await tryCancelInFlightBackendTaskFromMessage(candidate, "voice"))
+    ) {
+      clearPendingVoiceSubmit();
+      clearPendingVoiceBuffer();
+      return;
+    }
+    return;
+  }
+  if (countdownCreateInFlight || stopwatchCreateInFlight) {
     return;
   }
   if (typeof wakeAckInFlight !== "undefined" && wakeAckInFlight) {
@@ -207,7 +220,6 @@ async function flushPendingVoiceSubmit() {
   ) {
     return;
   }
-  const merged = pendingVoiceBuffer.trim();
   if (!merged) {
     return;
   }

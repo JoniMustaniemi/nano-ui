@@ -116,6 +116,84 @@ function looksLikeHomeLightChatCommand(message) {
   return false;
 }
 
+function mentionsLightWord(message) {
+  const lowered = String(message || "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/\bstatus\s+lights?\b/.test(lowered)) {
+    return false;
+  }
+  return /\b(?:lights?|lamps?|lighting)\b/.test(lowered);
+}
+
+function mentionsConversationalLightIntent(message) {
+  const lowered = String(message || "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!mentionsLightWord(message)) {
+    return false;
+  }
+  if (
+    /\b(?:talk|chat|discuss|speak|think)\s+about\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?(?:lighting|lights?|lamps?)\b/.test(
+      lowered,
+    )
+  ) {
+    return true;
+  }
+  if (
+    /\b(?:change|alter|adjust|fix|modify|tweak|update)\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?(?:lighting|lights?|lamps?)\b/.test(
+      lowered,
+    )
+  ) {
+    return true;
+  }
+  if (
+    /\b(?:let'?s|lets|can we|could we)\s+(?:(?:talk|chat|discuss|speak|think)\s+about|adjust|change|alter)\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?(?:lighting|lights?|lamps?)\b/.test(
+      lowered,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isActionableRoomLightRequest(message) {
+  const text = parseRoomLightLevelTranscript(message);
+  if (!text) {
+    return false;
+  }
+  if (isTurnRoomLightOffUtterance(text, { followUp: false })) {
+    return true;
+  }
+  if (isTurnRoomLightOnUtterance(text, { followUp: false })) {
+    return true;
+  }
+  return parseRoomLightLevelArgs(text, { followUp: false }) !== null;
+}
+
+function needsLocalLightIntentClarification(message) {
+  const text = parseRoomLightLevelTranscript(message);
+  if (!mentionsLightWord(text)) {
+    return false;
+  }
+  if (isActionableRoomLightRequest(text)) {
+    return false;
+  }
+  if (/\b(?:tell|write|read)\s+(?:me\s+)?(?:a\s+)?story\b/.test(text)) {
+    return false;
+  }
+  if (mentionsConversationalLightIntent(text)) {
+    return true;
+  }
+  return true;
+}
+
+function resolveInitialRoomLightCommand(transcript) {
+  return parseRoomLightFollowUpCommand(transcript, "light_level");
+}
+
 const LIGHT_CHAT_FIX_RULES = [
   { pattern: LIGHT_CHAT_WWARMTH, to: "warmth" },
   { pattern: LIGHT_CHAT_WORM_LEVEL, to: "warmth $1" },
@@ -386,6 +464,7 @@ async function submitRoomLightLevelFallbackFromButton(button) {
     }
     await submitMessage(toolMessage, "command", null, {
       skipRoomLightFollowUpGate: true,
+      skipLocalLightIntentGate: true,
       finalizeLightLevelFallback: true,
       lightLevelFallback: true,
     });
@@ -804,6 +883,54 @@ function showRoomLightFollowUpUserSpeech(message) {
   showUserSpeech(visibleSpeech);
 }
 
+async function startLocalLightLevelClarification(source, promptText = ROOM_LIGHT_LEVEL_REPROMPT) {
+  const prompt = String(promptText || "").trim() || ROOM_LIGHT_LEVEL_REPROMPT;
+  beginRoomLightFollowUp("light_level", prompt);
+  currentAnswerPendingKind = "light_level";
+  currentInputKind = "light_level";
+  waitingForFollowUp = true;
+  waitingForVoiceAnswer = true;
+  if (typeof setAnswer === "function") {
+    setAnswer(prompt, {
+      animate: false,
+      deferClearUntilSpeech: Boolean(voiceAvailable),
+      bypassSpeechGuard: true,
+    });
+  }
+  if (voiceAvailable && typeof playVoice === "function") {
+    await playVoice(prompt);
+  }
+  if (typeof syncInputActions === "function") {
+    syncInputActions();
+  }
+  await rearmRoomLightFollowUpListening("light_level");
+  if (typeof renderState === "function") {
+    renderState();
+  }
+}
+
+async function handleLocalLightIntentBeforeChat(message, source, options = {}) {
+  if (options.skipLocalLightIntentGate || source === "command") {
+    return { handled: false };
+  }
+  const text = parseRoomLightLevelTranscript(message);
+  if (!text) {
+    return { handled: false };
+  }
+  const initialCommand = resolveInitialRoomLightCommand(text);
+  if (initialCommand) {
+    showRoomLightFollowUpUserSpeech(message);
+    await executeRoomLightFollowUpCommand(initialCommand, source, message);
+    return { handled: true };
+  }
+  if (!needsLocalLightIntentClarification(text)) {
+    return { handled: false };
+  }
+  showRoomLightFollowUpUserSpeech(message);
+  await startLocalLightLevelClarification(source);
+  return { handled: true };
+}
+
 async function rearmRoomLightFollowUpListening(kind) {
   const status =
     typeof pendingListenStatus === "function"
@@ -920,10 +1047,6 @@ async function handleRoomLightPendingFollowUp(message, source) {
   const kind = getRoomLightFollowUpKind() || "light_level";
   const command = parseRoomLightFollowUpCommand(message, kind);
   if (!command) {
-    if (kind === "light_level" && typeof submitMessage === "function") {
-      await submitMessage(message, source, { inputAnswer: true }, { skipRoomLightFollowUpGate: true });
-      return { handled: true };
-    }
     const retried = await retryRoomLightFollowUp(source);
     return { handled: retried };
   }

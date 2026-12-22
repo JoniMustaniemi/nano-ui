@@ -104,6 +104,15 @@ async function connectBrowserMicrophoneIfEnabled({ fromGesture = false } = {}) {
 }
 
 async function handleVoiceTranscript(transcript) {
+  if (
+    requestInFlight &&
+    typeof tryCancelInFlightBackendTaskFromMessage === "function" &&
+    (await tryCancelInFlightBackendTaskFromMessage(transcript, "voice"))
+  ) {
+    clearPendingVoiceBuffer();
+    clearPendingVoiceSubmit();
+    return;
+  }
   if (requestInFlight || wakeAckInFlight || shouldBlockVoiceCaptureForSpeech()) {
     return;
   }

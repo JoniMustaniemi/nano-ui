@@ -54,6 +54,18 @@ async function sendMessage() {
     messageBox.value = "";
     return;
   }
+  if (
+    requestInFlight &&
+    typeof isCancelInFlightTaskPhrase === "function" &&
+    isCancelInFlightTaskPhrase(message)
+  ) {
+    if (typeof showUserSpeech === "function") {
+      showUserSpeech(message);
+    }
+    await cancelInFlightBackendTask("text");
+    messageBox.value = "";
+    return;
+  }
   if (isBusy()) {
     replyStatus.textContent = "I'm still working. Wait for the current task to finish.";
     return;
@@ -100,10 +112,8 @@ async function submitDefaultNoAnswer() {
   if (typeof isRoomLightFollowUpActive === "function" && isRoomLightFollowUpActive()) {
     const kind =
       typeof getRoomLightFollowUpKind === "function" ? getRoomLightFollowUpKind() : "light_level";
-    if (kind === "light_level") {
-      await submitMessage(DEFAULT_NO_ANSWER, "voice", { inputAnswer: true }, {
-        skipRoomLightFollowUpGate: true,
-      });
+    if (kind === "light_level" && typeof retryRoomLightFollowUp === "function") {
+      await retryRoomLightFollowUp("voice");
       return;
     }
     if (typeof retryRoomLightFollowUp === "function") {
@@ -353,59 +363,78 @@ function prepareSubmitMessageState(message, source, commandHint, context) {
 }
 
 async function postAgentChatBody(body) {
-  const response = await nanoFetch("/api/chat", {
+  const fetchOptions = {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-  });
+  };
+  if (activeChatAbortController) {
+    fetchOptions.signal = activeChatAbortController.signal;
+  }
+  const response = await nanoFetch("/api/chat", fetchOptions);
   const data = await response.json();
   return { response, data };
 }
 
 async function sendChatRequest(message, source, commandHint, options = {}) {
   replyStatus.textContent = source === "voice" ? "Sending voice command..." : "Sending...";
-  const body = {
-    message,
-    mode: "agent",
-  };
-  let usedRoomLightCommandEnvelope = false;
-  if (
-    options.lightLevelFallback &&
-    typeof buildLightLevelFallbackChatBody === "function" &&
-    buildLightLevelFallbackChatBody(body, message)
-  ) {
-    usedRoomLightCommandEnvelope = true;
-  } else if (typeof appendRoomLightFastPathToChatBody === "function") {
-    usedRoomLightCommandEnvelope = Boolean(
-      appendRoomLightFastPathToChatBody(body, source, commandHint, options),
-    );
+  if (typeof beginChatAbortController === "function") {
+    beginChatAbortController();
   }
-  let { response, data } = await postAgentChatBody(body);
-  if (
-    !response.ok &&
-    usedRoomLightCommandEnvelope &&
-    response.status >= 500 &&
-    source === "command"
-  ) {
-    const fallbackMessage = String(options.displayMessage || body.message || message).trim();
-    if (fallbackMessage) {
-      ({ response, data } = await postAgentChatBody({
-        message: fallbackMessage,
-        mode: "agent",
-      }));
+  if (typeof beginBackendProcessingNoticeTimer === "function") {
+    beginBackendProcessingNoticeTimer();
+  }
+  try {
+    const body = {
+      message,
+      mode: "agent",
+    };
+    let usedRoomLightCommandEnvelope = false;
+    if (
+      options.lightLevelFallback &&
+      typeof buildLightLevelFallbackChatBody === "function" &&
+      buildLightLevelFallbackChatBody(body, message)
+    ) {
+      usedRoomLightCommandEnvelope = true;
+    } else if (typeof appendRoomLightFastPathToChatBody === "function") {
+      usedRoomLightCommandEnvelope = Boolean(
+        appendRoomLightFastPathToChatBody(body, source, commandHint, options),
+      );
+    }
+    let { response, data } = await postAgentChatBody(body);
+    if (
+      !response.ok &&
+      usedRoomLightCommandEnvelope &&
+      response.status >= 500 &&
+      source === "command"
+    ) {
+      const fallbackMessage = String(options.displayMessage || body.message || message).trim();
+      if (fallbackMessage) {
+        ({ response, data } = await postAgentChatBody({
+          message: fallbackMessage,
+          mode: "agent",
+        }));
+      }
+    }
+    if (!response.ok) {
+      throw new Error(data.detail || data.content || "Chat request failed.");
+    }
+    return {
+      answerText: data.content,
+      shouldSpeak: data.speak !== false,
+      roomLight: data.room_light ?? null,
+      lightFollowUpActions: data.light_follow_up_actions ?? null,
+    };
+  } finally {
+    if (typeof clearBackendProcessingNoticeTimer === "function") {
+      clearBackendProcessingNoticeTimer();
+    }
+    if (typeof clearChatAbortController === "function") {
+      clearChatAbortController();
     }
   }
-  if (!response.ok) {
-    throw new Error(data.detail || data.content || "Chat request failed.");
-  }
-  return {
-    answerText: data.content,
-    shouldSpeak: data.speak !== false,
-    roomLight: data.room_light ?? null,
-    lightFollowUpActions: data.light_follow_up_actions ?? null,
-  };
 }
 
 async function finalizeChatRequest(context) {
@@ -696,6 +725,15 @@ async function completePiVoiceCommandResult(result) {
 
 async function submitMessage(message, source, commandHint, options = {}) {
   if (
+    !options.skipInFlightCancelCheck &&
+    requestInFlight &&
+    typeof isCancelInFlightTaskPhrase === "function" &&
+    isCancelInFlightTaskPhrase(message)
+  ) {
+    await cancelInFlightBackendTask(source);
+    return;
+  }
+  if (
     source === "voice" &&
     typeof getActiveViewSession === "function" &&
     getActiveViewSession() === "drive"
@@ -708,6 +746,17 @@ async function submitMessage(message, source, commandHint, options = {}) {
   ) {
     const followUpResult = await handleRoomLightPendingFollowUp(message, source);
     if (followUpResult.handled) {
+      return;
+    }
+  }
+  if (
+    !options.skipLocalLightIntentGate &&
+    !options.skipRoomLightFollowUpGate &&
+    !commandHint?.inputAnswer &&
+    typeof handleLocalLightIntentBeforeChat === "function"
+  ) {
+    const localLightResult = await handleLocalLightIntentBeforeChat(message, source, options);
+    if (localLightResult.handled) {
       return;
     }
   }
@@ -812,6 +861,10 @@ async function submitMessage(message, source, commandHint, options = {}) {
     replyStatus.textContent = "";
     await refreshStorage();
   } catch (error) {
+    if (chatAbortRequestedByUser || error?.name === "AbortError") {
+      chatAbortRequestedByUser = false;
+      return;
+    }
     requestFailed = true;
     replyStatus.textContent = error.message;
     returnToWakeDetection();
@@ -819,7 +872,9 @@ async function submitMessage(message, source, commandHint, options = {}) {
       suppressPendingRearm = false;
     }
   } finally {
-    await finalizeChatRequest(context);
+    if (!chatAbortRequestedByUser) {
+      await finalizeChatRequest(context);
+    }
   }
 
   if (requestFailed) {

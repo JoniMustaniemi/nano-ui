@@ -697,6 +697,78 @@ def test_connection_hardening() -> None:
     assert "NANO_API_ORIGIN environment variable is required" in proxy_js
 
 
+def test_in_flight_task_cancel_phrases_and_abort() -> None:
+    state_js = (STATIC_DIR / "home-state.js").read_text(encoding="utf-8")
+    chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
+    voice_pending_js = (STATIC_DIR / "home-voice-pending.js").read_text(encoding="utf-8")
+    voice_recognition_js = (STATIC_DIR / "home-voice-recognition.js").read_text(encoding="utf-8")
+
+    assert "IN_FLIGHT_TASK_CANCEL_PHRASES" in state_js
+    assert "isCancelInFlightTaskPhrase" in state_js
+    assert "cancelInFlightBackendTask" in state_js
+    assert "tryCancelInFlightBackendTaskFromMessage" in state_js
+    assert "activeChatAbortController" in state_js
+    assert "clearBackendProcessingNoticeTimer" in state_js.split(
+        "async function cancelInFlightBackendTask", 1
+    )[1].split("async function tryCancelInFlightBackendTaskFromMessage", 1)[0]
+    assert "returnToWakeDetection" in state_js.split("async function cancelInFlightBackendTask", 1)[
+        1
+    ].split("async function tryCancelInFlightBackendTaskFromMessage", 1)[0]
+
+    cancel_set = state_js.split("const IN_FLIGHT_TASK_CANCEL_PHRASES = new Set([", 1)[1].split("]);", 1)[
+        0
+    ]
+    assert '"never mind"' in cancel_set
+    assert '"forget it"' in cancel_set
+    cancel_fn = state_js.split("function isCancelInFlightTaskPhrase(message)", 1)[1].split(
+        "function beginChatAbortController", 1
+    )[0]
+    assert "IN_FLIGHT_TASK_CANCEL_PHRASES.has(lowered)" in cancel_fn
+
+    post_block = chat_js.split("async function postAgentChatBody", 1)[1].split(
+        "async function sendChatRequest", 1
+    )[0]
+    assert "activeChatAbortController.signal" in post_block
+
+    submit_block = chat_js.split("async function submitMessage", 1)[1].split("async function", 1)[0]
+    assert "isCancelInFlightTaskPhrase" in submit_block
+    assert "chatAbortRequestedByUser" in submit_block
+
+    assert "tryCancelInFlightBackendTaskFromMessage" in voice_pending_js
+    assert "tryCancelInFlightBackendTaskFromMessage" in voice_recognition_js
+
+
+def test_backend_processing_still_working_notice() -> None:
+    state_js = (STATIC_DIR / "home-state.js").read_text(encoding="utf-8")
+    chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
+
+    assert "BACKEND_PROCESSING_NOTICE_MS = 10000" in state_js
+    assert "DEFAULT_PROCESSING_STILL_WORKING_POOL" in state_js
+    assert "pickProcessingStillWorkingNotice" in state_js
+    assert "beginBackendProcessingNoticeTimer" in state_js
+    assert "clearBackendProcessingNoticeTimer" in state_js
+    assert "showBackendProcessingStillWorkingNotice" in state_js
+    assert "processingStillWorkingPool" in state_js
+
+    pool_section = state_js.split("const DEFAULT_PROCESSING_STILL_WORKING_POOL = [", 1)[1].split(
+        "];", 1
+    )[0]
+    lines = re.findall(r'"([^"]+)"', pool_section)
+    assert len(lines) == 25
+    assert len(set(lines)) == 25
+
+    pick_fn = state_js.split("function pickProcessingStillWorkingNotice()", 1)[1].split(
+        "function clearBackendProcessingNoticeTimer", 1
+    )[0]
+    assert "lastProcessingStillWorkingNotice" in pick_fn
+    assert "while (pick === lastProcessingStillWorkingNotice)" in pick_fn
+
+    send_block = chat_js.split("async function sendChatRequest", 1)[1].split("async function finalizeChatRequest", 1)[0]
+    assert "beginBackendProcessingNoticeTimer" in send_block
+    assert "clearBackendProcessingNoticeTimer" in send_block
+    assert "} finally {" in send_block
+
+
 def test_task_start_acknowledgment() -> None:
     state_js = (STATIC_DIR / "home-state.js").read_text(encoding="utf-8")
     chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
@@ -1638,6 +1710,31 @@ def test_room_light_follow_up_voice_and_display() -> None:
         "function beginLightTargetFollowUp", 1
     )[0]
     assert "refreshPostWakeVoiceSubmitEligibility" in begin_fn
+
+
+def test_room_light_local_intent_gate_before_chat() -> None:
+    room_light_js = (STATIC_DIR / "home-room-light.js").read_text(encoding="utf-8")
+    chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
+
+    assert "function needsLocalLightIntentClarification" in room_light_js
+    assert "function handleLocalLightIntentBeforeChat" in room_light_js
+    assert "function startLocalLightLevelClarification" in room_light_js
+    assert "function isActionableRoomLightRequest" in room_light_js
+
+    follow_up_block = room_light_js.split("async function handleRoomLightPendingFollowUp", 1)[1].split(
+        "async function getStoredRoomLightBrightness", 1
+    )[0]
+    assert "await submitMessage(message, source, { inputAnswer: true }" not in follow_up_block
+
+    submit_block = chat_js.split("async function submitMessage", 1)[1].split("async function", 1)[0]
+    assert "handleLocalLightIntentBeforeChat" in submit_block
+    assert "skipLocalLightIntentGate" in submit_block
+
+    default_no_block = chat_js.split("async function submitDefaultNoAnswer", 1)[1].split(
+        "async function submitLightLevelFallbackChip", 1
+    )[0]
+    assert "retryRoomLightFollowUp" in default_no_block
+    assert 'inputAnswer: true }, {\n        skipRoomLightFollowUpGate: true,\n      });' not in default_no_block
 
 
 def test_room_light_voice_handoff() -> None:

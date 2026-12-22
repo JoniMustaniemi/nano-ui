@@ -4,6 +4,8 @@ let voicePlaybackQueue = Promise.resolve();
 let voiceAvailable = false;
 let microphoneReady = false;
 let requestInFlight = false;
+let activeChatAbortController = null;
+let chatAbortRequestedByUser = false;
 let waitingForVoiceAnswer = false;
 let waitingForYesNoConfirmation = false;
 let currentAnswerPendingKind = null;
@@ -160,6 +162,53 @@ const DEFAULT_TASK_ACK_POOL = [
 ];
 let TASK_ACK_POOL = [...DEFAULT_TASK_ACK_POOL];
 let lastTaskAck = "";
+const BACKEND_PROCESSING_NOTICE_MS = 10000;
+let backendProcessingNoticeTimer = null;
+const DEFAULT_PROCESSING_STILL_WORKING_POOL = [
+  "Still on it.",
+  "Hang tight. I am not done yet.",
+  "Still working. Thanks for waiting.",
+  "This is taking a moment longer than I would like.",
+  "I am still crunching on that.",
+  "Not frozen, just thinking.",
+  "Bear with me a bit longer.",
+  "Still at it. I have not wandered off.",
+  "Working through it. Almost does not mean done yet.",
+  "Still processing your request.",
+  "I am on it, just past the quick part.",
+  "Give me another moment, still working.",
+  "Still here. Good answers take a second.",
+  "I am not stuck; this step is just slow.",
+  "Still running the play.",
+  "Thanks for your patience, still working.",
+  "Hold on. I am threading the needle.",
+  "Still on task.",
+  "Longer than expected, but I am on it.",
+  "Still cooking.",
+  "I hear the silence. I am still working.",
+  "Not done yet, worth doing right.",
+  "Still grinding away at that.",
+  "I am with you, just need another beat.",
+  "Still working it out.",
+];
+let PROCESSING_STILL_WORKING_POOL = [...DEFAULT_PROCESSING_STILL_WORKING_POOL];
+let lastProcessingStillWorkingNotice = "";
+const TASK_CANCELLED_CONFIRMATION = "Cancelled. I'm back on standby.";
+const IN_FLIGHT_TASK_CANCEL_PHRASES = new Set([
+  "cancel",
+  "cancel that",
+  "cancelled",
+  "stop",
+  "stop that",
+  "abort",
+  "never mind",
+  "nevermind",
+  "forget it",
+  "forget about it",
+  "scratch that",
+  "call it off",
+  "leave it",
+]);
 const DEFAULT_VOICE_TRANSCRIBE_ACK_POOL = [
   "Give me a moment.",
   "One moment.",
@@ -232,6 +281,147 @@ function pickTaskAck() {
   return pick;
 }
 
+function pickProcessingStillWorkingNotice() {
+  if (PROCESSING_STILL_WORKING_POOL.length === 0) {
+    return WORKING_DETAIL_DEFAULT;
+  }
+  if (PROCESSING_STILL_WORKING_POOL.length === 1) {
+    lastProcessingStillWorkingNotice = PROCESSING_STILL_WORKING_POOL[0];
+    return lastProcessingStillWorkingNotice;
+  }
+  let pick = PROCESSING_STILL_WORKING_POOL[0];
+  do {
+    pick =
+      PROCESSING_STILL_WORKING_POOL[
+        Math.floor(Math.random() * PROCESSING_STILL_WORKING_POOL.length)
+      ];
+  } while (pick === lastProcessingStillWorkingNotice);
+  lastProcessingStillWorkingNotice = pick;
+  return pick;
+}
+
+function clearBackendProcessingNoticeTimer() {
+  if (backendProcessingNoticeTimer !== null) {
+    window.clearTimeout(backendProcessingNoticeTimer);
+    backendProcessingNoticeTimer = null;
+  }
+}
+
+function beginBackendProcessingNoticeTimer() {
+  clearBackendProcessingNoticeTimer();
+  backendProcessingNoticeTimer = window.setTimeout(() => {
+    backendProcessingNoticeTimer = null;
+    if (!requestInFlight) {
+      return;
+    }
+    if (typeof showBackendProcessingStillWorkingNotice !== "function") {
+      return;
+    }
+    showBackendProcessingStillWorkingNotice();
+  }, BACKEND_PROCESSING_NOTICE_MS);
+}
+
+function showBackendProcessingStillWorkingNotice() {
+  if (!requestInFlight) {
+    return;
+  }
+  const phrase = pickProcessingStillWorkingNotice();
+  if (typeof setAnswer === "function") {
+    setAnswer(phrase, { animate: true, allowDuringWorking: true });
+  }
+  currentActivitySnapshot = {
+    ...currentActivitySnapshot,
+    state: "working",
+    detail: phrase,
+  };
+  if (typeof renderState === "function") {
+    renderState();
+  }
+}
+
+function normalizeCancelPhraseText(message) {
+  return String(message || "").replace(/\s+/g, " ").trim();
+}
+
+function isCancelInFlightTaskPhrase(message) {
+  const text = normalizeCancelPhraseText(message);
+  if (!text) {
+    return false;
+  }
+  const lowered = text.toLowerCase().replace(/[.!?]+$/g, "").trim();
+  if (IN_FLIGHT_TASK_CANCEL_PHRASES.has(lowered)) {
+    return true;
+  }
+  return /^(?:cancel(?:led)?|stop|abort|never\s*mind|nevermind|forget\s*it|scratch\s*that|call\s*it\s*off|leave\s*it)(?:\s+(?:that|this|it))?$/i.test(
+    lowered,
+  );
+}
+
+function beginChatAbortController() {
+  if (activeChatAbortController) {
+    activeChatAbortController.abort();
+  }
+  activeChatAbortController = new AbortController();
+  return activeChatAbortController;
+}
+
+function clearChatAbortController() {
+  activeChatAbortController = null;
+}
+
+async function cancelInFlightBackendTask(source = "voice") {
+  if (!requestInFlight) {
+    return false;
+  }
+  chatAbortRequestedByUser = true;
+  clearBackendProcessingNoticeTimer();
+  if (activeChatAbortController) {
+    activeChatAbortController.abort();
+  }
+  requestInFlight = false;
+  clearChatAbortController();
+  if (typeof resetStandbySnapshot === "function") {
+    resetStandbySnapshot();
+  }
+  if (typeof clearAnswerOutput === "function") {
+    clearAnswerOutput();
+  }
+  const confirmation = TASK_CANCELLED_CONFIRMATION;
+  if (typeof setAnswer === "function") {
+    setAnswer(confirmation, { animate: false, bypassSpeechGuard: true });
+  }
+  if (replyStatus) {
+    replyStatus.textContent = "";
+  }
+  currentActivitySnapshot = {
+    ...currentActivitySnapshot,
+    state: "standby",
+    headline: STANDBY_HEADLINE,
+    detail: STANDBY_DETAIL_DEFAULT,
+  };
+  if (typeof renderState === "function") {
+    renderState();
+  }
+  if (voiceAvailable && source === "voice" && typeof playVoice === "function") {
+    await playVoice(confirmation, { skipAnswerUpdate: true });
+  }
+  if (typeof returnToWakeDetection === "function") {
+    returnToWakeDetection();
+  }
+  chatAbortRequestedByUser = false;
+  return true;
+}
+
+async function tryCancelInFlightBackendTaskFromMessage(message, source = "voice") {
+  if (!requestInFlight || !isCancelInFlightTaskPhrase(message)) {
+    return false;
+  }
+  if (typeof showUserSpeech === "function") {
+    showUserSpeech(normalizeCancelPhraseText(message));
+  }
+  return cancelInFlightBackendTask(source);
+}
+
 function sanitizeClientCopyFromServer(copy) {
   if (!copy || typeof copy !== "object") {
     return copy;
@@ -296,6 +486,12 @@ function applyClientCopy(copy) {
     VOICE_TRANSCRIBE_ACK_POOL = copy.transcribeAckPool
       .filter((item) => typeof item === "string" && item.trim())
       .map((item) => item.trim());
+  }
+  if (
+    Array.isArray(copy.processingStillWorkingPool) &&
+    copy.processingStillWorkingPool.length > 0
+  ) {
+    PROCESSING_STILL_WORKING_POOL = copy.processingStillWorkingPool.map((line) => String(line));
   }
   if (copy.receivedTitle) {
     RECEIVED_TITLE = copy.receivedTitle;
