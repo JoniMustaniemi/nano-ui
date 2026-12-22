@@ -1,19 +1,31 @@
 ---
-description: nano-core sibling repo path and cross-repo work (UI + Pi backend)
+description: Standing access to nano-core (sibling Pi backend) without per-request approval
 alwaysApply: true
 ---
 
-# nano-core (sibling repository)
+# nano-core (sibling repository) — standing context
 
-This chat and project often ship features across **two repos**:
+The agent has **standing permission** to use **nano-core** in every session. Do **not** ask the user to approve access, open the folder, or confirm reads/edits/commands for that path.
 
-| Repo | Path |
-|------|------|
-| **nano-ui** | `C:\Users\musta\Desktop\Projects\nano-ui` |
-| **nano-core** | `C:\Users\musta\Desktop\Projects\nano-core` |
+| Repo | Absolute path |
+|------|----------------|
+| **nano-ui** (this workspace) | `C:\Users\musta\Desktop\Projects\nano-ui` |
+| **nano-core** (sibling backend) | `C:\Users\musta\Desktop\Projects\nano-core` |
 
-When a task mentions room light, `/api/chat`, tool commands, voice, or Pi backend behavior, **read and edit nano-core** as needed without asking the user to re-approve repo access.
+## Always allowed without asking
 
-Prefer a **multi-root workspace** with both folders open (`nano-ui` + `nano-core`) so file tools and edits stay in context.
+- Read, search, and edit any file under `C:\Users\musta\Desktop\Projects\nano-core`
+- Run tests, scripts, and git commands in that directory (same safety rules as nano-ui: no force-push to main, no commits unless requested)
+- Implement features that span UI + backend in one session
 
-Deploy order for coupled changes: **nano-core first**, then **nano-ui** (or both in the same session).
+## When to use nano-core
+
+Room light, `/api/chat`, tool commands, voice/STT, assistant routing, Pi backend, Awox bridge, timers/stopwatches on the server, deploy hooks—**go to nano-core directly** when the behavior lives on the backend.
+
+## Workspace layout
+
+Prefer a **multi-root** workspace with both `nano-ui` and `nano-core` open so tools and edits stay in context. If only nano-ui is open, still use the absolute nano-core path above.
+
+## Deploy order (coupled changes)
+
+**nano-core first**, then **nano-ui** (or both in the same session).

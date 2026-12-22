@@ -301,26 +301,37 @@ function roomLightFollowUpRepromptText(kind) {
   return ROOM_LIGHT_LEVEL_REPROMPT;
 }
 
-function isTurnRoomLightOffUtterance(text) {
+function isTurnRoomLightOffUtterance(text, { followUp = false } = {}) {
   const lowered = String(text || "")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
-  return (
-    /\bturn\s+off\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lights?\b/.test(lowered) ||
-    /\blights?\s+off\b/.test(lowered)
-  );
+  if (
+    /\b(?:turn|switch|shut)\s+(?:them|it|that|the\s+lights?)?\s*off\b/.test(lowered) ||
+    /\b(?:turn|switch)\s+off\b/.test(lowered) ||
+    /\bkill\s+(?:the\s+)?lights?\b/.test(lowered) ||
+    /\blights?\s+off\b/.test(lowered) ||
+    (followUp && /^\s*off\s*\.?$/.test(lowered))
+  ) {
+    return true;
+  }
+  return /\bturn\s+off\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lights?\b/.test(lowered);
 }
 
-function isTurnRoomLightOnUtterance(text) {
+function isTurnRoomLightOnUtterance(text, { followUp = false } = {}) {
   const lowered = String(text || "")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
-  return (
-    /\bturn\s+on\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lights?\b/.test(lowered) ||
-    /\blights?\s+on\b/.test(lowered)
-  );
+  if (
+    /\b(?:turn|switch)\s+(?:them|it|that|the\s+lights?)?\s*on\b/.test(lowered) ||
+    /\b(?:turn|switch)\s+on\b/.test(lowered) ||
+    /\blights?\s+on\b/.test(lowered) ||
+    (followUp && /^\s*on\s*\.?$/.test(lowered))
+  ) {
+    return true;
+  }
+  return /\bturn\s+on\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lights?\b/.test(lowered);
 }
 
 function parseRoomLightLevelTranscript(transcript, { followUp = false } = {}) {
@@ -391,6 +402,30 @@ function parseRoomLightLevelArgs(transcript, options = {}) {
   if (args.brightness === undefined && /\bdim\s+(?:the\s+)?(?:(?:room|ceiling)\s+)?lights?\b/.test(lowered)) {
     args.brightness = 25;
   }
+  if (options.followUp && args.brightness === undefined) {
+    if (
+      /\b(?:dim|dimmer)\s+(?:them|it|that)?\b/.test(lowered) ||
+      /^\s*(?:dim|dimmer)\s*\.?$/.test(lowered)
+    ) {
+      args.brightness = 25;
+    } else if (
+      /\bmake\s+it\s+(?:dimmer|darker)\b/.test(lowered) ||
+      /\bturn\s+(?:them|it)\s+down\b/.test(lowered) ||
+      /\blower\b/.test(lowered)
+    ) {
+      args.brightness = 25;
+    } else if (
+      /\b(?:make\s+it\s+)?brighter\b/.test(lowered) ||
+      /\bbrighten\b/.test(lowered) ||
+      /\bturn\s+(?:them|it)\s+up\b/.test(lowered) ||
+      /^\s*brighter\s*\.?$/.test(lowered)
+    ) {
+      args.brightness = clampRoomLightPercent(
+        getStoredRoomLightBrightness() + 25,
+        getStoredRoomLightBrightness(),
+      );
+    }
+  }
   if (args.brightness === undefined && /\b(?:increase|raise|brighten)\s+(?:the\s+)?brightness\b/.test(lowered)) {
     args.brightness = clampRoomLightPercent(
       getStoredRoomLightBrightness() + 25,
@@ -406,7 +441,9 @@ function parseRoomLightLevelArgs(transcript, options = {}) {
       /\b(?:set|make|turn|adjust)\s+(?:the\s+)?lights?\s+(?:to\s+)?warmer?\b/.test(lowered) ||
       /\bset\s+(?:the\s+)?light\s+(?:to\s+)?(?:a\s+)?(?:more\s+)?warmer?\b/.test(lowered) ||
       /\b(?:warm|warmer)\s+(?:the\s+)?(?:(?:room|ceiling)\s+)?(?:light|lamp)s?\b/.test(lowered) ||
-      /^\s*(?:make it\s+)?warmer\s*\.?$/.test(lowered)
+      /^\s*(?:make it\s+)?warmer\s*\.?$/.test(lowered) ||
+      (options.followUp &&
+        (/\bmake\s+it\s+(?:warmer|warm)\b/.test(lowered) || /^\s*(?:warmer|warm)\s*\.?$/.test(lowered)))
     ) {
       args.warmth = 100;
     } else if (
@@ -416,7 +453,9 @@ function parseRoomLightLevelArgs(transcript, options = {}) {
       /\b(?:set|make|turn)\s+(?:the\s+)?light\s+(?:to\s+)?(?:a\s+)?(?:more\s+)?cooler?\b/.test(lowered) ||
       /\b(?:set|make)\s+(?:the\s+)?lights?\s+(?:to\s+)?cooler?\b/.test(lowered) ||
       /\b(?:cool|cooler)\s+(?:the\s+)?(?:(?:room|ceiling)\s+)?(?:light|lamp)s?\b/.test(lowered) ||
-      /^\s*(?:make it\s+)?cooler\s*\.?$/.test(lowered)
+      /^\s*(?:make it\s+)?cooler\s*\.?$/.test(lowered) ||
+      (options.followUp &&
+        (/\bmake\s+it\s+(?:cooler|cool)\b/.test(lowered) || /^\s*(?:cooler|cool)\s*\.?$/.test(lowered)))
     ) {
       args.warmth = 0;
     } else if (
@@ -460,10 +499,11 @@ function parseRoomLightFollowUpCommand(transcript, kind) {
   if (!text) {
     return null;
   }
-  if (isTurnRoomLightOffUtterance(text)) {
+  const followUp = kind === "light_level" || kind === "light_target";
+  if (isTurnRoomLightOffUtterance(text, { followUp })) {
     return { type: "turn_off" };
   }
-  if (isTurnRoomLightOnUtterance(text)) {
+  if (isTurnRoomLightOnUtterance(text, { followUp })) {
     return { type: "turn_on" };
   }
   const levelArgs = parseRoomLightLevelArgs(text, { followUp: true });
