@@ -1,28 +1,35 @@
 sendButton.addEventListener("click", sendMessage);
 if (inputActions) {
+  inputActions.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!roomLightFallbackButtonsActive) {
+        return;
+      }
+      if (event.button !== 0 && event.pointerType === "mouse") {
+        return;
+      }
+      const button = event.target.closest("[data-input-action]");
+      if (!button || button.disabled) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (typeof submitRoomLightLevelFallbackFromButton === "function") {
+        void submitRoomLightLevelFallbackFromButton(button);
+      }
+    },
+    { capture: true },
+  );
   inputActions.addEventListener("click", (event) => {
+    if (roomLightFallbackButtonsActive) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const button = event.target.closest("[data-input-action]");
     if (!button || button.disabled) {
       return;
-    }
-    if (roomLightFallbackButtonsActive) {
-      const toolId = String(button.dataset.toolId || "").trim();
-      const toolMessage = String(button.dataset.toolMessage || button.dataset.inputValue || "").trim();
-      if (toolId && toolMessage && typeof submitMessage === "function") {
-        let args = {};
-        try {
-          args = JSON.parse(button.dataset.toolArgs || "{}");
-        } catch {
-          args = {};
-        }
-        void submitMessage(
-          toolMessage,
-          "command",
-          { id: toolId, arguments: args },
-          { skipRoomLightFollowUpGate: true },
-        );
-        return;
-      }
     }
     const value = button.dataset.inputValue;
     const action = button.dataset.inputAction;

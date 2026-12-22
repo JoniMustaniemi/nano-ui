@@ -291,16 +291,82 @@ function beginLightLevelFollowUp(promptText = "") {
   beginRoomLightFollowUp("light_level", promptText);
 }
 
+function setRoomLightLevelFallbackChromeActive(active) {
+  document.body.classList.toggle("light-level-fallback-active", Boolean(active));
+}
+
 function clearRoomLightFollowUp() {
   roomLightFollowUpKind = null;
   roomLightFollowUpPrompt = "";
   roomLightFollowUpInvalidCount = 0;
   roomLightFallbackButtonsActive = false;
+  roomLightFallbackSubmitLocked = false;
   pendingLightFollowUpFromChat = null;
   localLightTargetPromptActive = false;
   localLightLevelPromptActive = false;
+  setRoomLightLevelFallbackChromeActive(false);
   if (typeof syncInputActions === "function") {
     syncInputActions();
+  }
+}
+
+async function submitRoomLightLevelFallbackFromButton(button) {
+  if (!roomLightFallbackButtonsActive || roomLightFallbackSubmitLocked) {
+    return;
+  }
+  const toolId = String(button?.dataset?.toolId || "").trim();
+  const toolMessage = String(
+    button?.dataset?.toolMessage || button?.dataset?.inputValue || "",
+  ).trim();
+  if (!toolId || !toolMessage || typeof submitMessage !== "function") {
+    return;
+  }
+  if (isBusy()) {
+    replyStatus.textContent = "I'm still working. Wait for the current task to finish.";
+    return;
+  }
+  if (requestInFlight) {
+    return;
+  }
+  let args = {};
+  try {
+    args = JSON.parse(button?.dataset?.toolArgs || "{}");
+  } catch {
+    args = {};
+  }
+
+  roomLightFallbackSubmitLocked = true;
+  roomLightFallbackButtonsActive = false;
+  setRoomLightLevelFallbackChromeActive(false);
+  waitingForFollowUp = false;
+  waitingForVoiceAnswer = false;
+  currentAnswerPendingKind = null;
+  currentInputKind = null;
+  pendingLightFollowUpFromChat = null;
+  if (typeof syncInputActions === "function") {
+    syncInputActions();
+  }
+
+  try {
+    if (messageBox) {
+      messageBox.value = toolMessage;
+    }
+    await submitMessage(
+      toolMessage,
+      "command",
+      { id: toolId, arguments: args },
+      { skipRoomLightFollowUpGate: true },
+    );
+    if (messageBox) {
+      messageBox.value = "";
+    }
+    roomLightFollowUpKind = null;
+    roomLightFollowUpPrompt = "";
+    roomLightFollowUpInvalidCount = 0;
+    localLightTargetPromptActive = false;
+    localLightLevelPromptActive = false;
+  } finally {
+    roomLightFallbackSubmitLocked = false;
   }
 }
 
@@ -344,6 +410,8 @@ function showRoomLightLevelFallbackButtons(promptText) {
     clearAnswerOutput();
   }
   roomLightFallbackButtonsActive = true;
+  roomLightFallbackSubmitLocked = false;
+  setRoomLightLevelFallbackChromeActive(true);
   currentAnswerPendingKind = "light_level";
   currentInputKind = "light_level";
   beginRoomLightFollowUp("light_level", prompt, { preserveInvalidCount: true });

@@ -107,6 +107,7 @@ let roomLightFollowUpPrompt = "";
 let roomLightFollowUpInvalidCount = 0;
 const ROOM_LIGHT_FOLLOWUP_MAX_RETRIES = 3;
 let roomLightFallbackButtonsActive = false;
+let roomLightFallbackSubmitLocked = false;
 let pendingLightFollowUpFromChat = null;
 let ignoreServerTimerPendingUntil = 0;
 let reconnectInProgress = false;

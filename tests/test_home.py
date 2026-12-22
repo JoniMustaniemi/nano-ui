@@ -1488,6 +1488,11 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "stashLightFollowUpFromChat" in room_light_js
     assert "revealPendingLightFollowUpButtons" in room_light_js
     assert "input-actions--light-level" in (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
+    assert "light-level-fallback-active" in (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
+    assert "submitRoomLightLevelFallbackFromButton" in room_light_js
+    bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
+    assert "submitRoomLightLevelFallbackFromButton" in bootstrap_js
+    assert '"pointerdown"' in bootstrap_js
     assert "@media (max-width: 639px)" in (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
     assert "roomLightPhraseHasLevelAdjective" in room_light_js
     apply_settings_block = room_light_js.split("function applyRoomLightSettings", 1)[1].split(
