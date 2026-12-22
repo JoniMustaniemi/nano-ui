@@ -7,7 +7,7 @@ const ROOM_LIGHT_SET_MESSAGE = "Set the room light";
 const ROOM_LIGHT_DEFAULT_LIGHT_ID = "room";
 
 const LIGHT_CHAT_HOME_COMMAND_HINT =
-  /\b(?:brightness|warmth|dim|dimmer|brighter|brighten|increase|raise|adjust|cooler|coolness|warmer|cool|warm|tone|worm|worth|walmarts?|warmmer|wormer|warners?|watermels?|farmers?|formers?|burma|baltimore|larimer|coalers?|coulers?|on|off|percent|light|lamp|room|ceiling|\d{1,3})\b/i;
+  /\b(?:brightness|warmth|dim|dimmer|brighter|brighten|increase|raise|adjust|cooler|coolness|warmer|cool|warm|tone|worm|worth|walmarts?|warmmer|wormer|warners?|watermels?|farmers?|formers?|burma|baltimore|larimer|coalers?|coulers?|on|off|percent|lighting|light|lamp|room|ceiling|\d{1,3})\b/i;
 const LIGHT_CHAT_WWARMTH = /\bwwarmth\b/gi;
 const LIGHT_CHAT_WORM_LEVEL = /\bworm\s+(\d{1,3})\b/gi;
 const LIGHT_CHAT_WORTH_LEVEL = /\bworth\s+(\d{1,3})\b/gi;
@@ -81,6 +81,13 @@ function looksLikeHomeLightChatCommand(message) {
     return true;
   }
   if (/\blights?\s+(?:on|off)\b/.test(lowered)) {
+    return true;
+  }
+  if (
+    /\b(?:change|alter|adjust|fix|modify|tweak|update)\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?(?:lighting|lights?|lamps?)\b/.test(
+      lowered,
+    )
+  ) {
     return true;
   }
   return false;
