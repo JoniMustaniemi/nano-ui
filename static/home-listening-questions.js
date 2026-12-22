@@ -21,7 +21,9 @@ let listeningQuestionAccent = "148, 210, 204";
 let listeningQuestionResizeObserver = null;
 
 function listeningQuestionsReducedMotion() {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  return typeof prefersOsReducedMotion === "function"
+    ? prefersOsReducedMotion()
+    : (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 }
 
 function readListeningQuestionAccent() {
