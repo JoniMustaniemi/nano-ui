@@ -1527,6 +1527,32 @@ def test_room_light_chat_fast_path() -> None:
     assert '"light_target"' in follow_up_fn
 
 
+def test_room_light_follow_up_voice_and_display() -> None:
+    room_light_js = (STATIC_DIR / "home-room-light.js").read_text(encoding="utf-8")
+    chat_js = (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
+    pending_js = (STATIC_DIR / "home-voice-pending.js").read_text(encoding="utf-8")
+    playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
+
+    assert "showRoomLightFollowUpUserSpeech" in room_light_js
+    assert "showRoomLightFollowUpUserSpeech(message)" in room_light_js.split(
+        "async function handleRoomLightPendingFollowUp", 1
+    )[1].split("async function", 1)[0]
+    assert "cool the light" in room_light_js or "cool|cooler)" in room_light_js
+    assert "skipShowUserSpeech" in room_light_js
+    assert "skipShowUserSpeech" in chat_js
+    assert "isRoomLightFollowUpActive" in pending_js.split("function resolvePendingVoiceMessage", 1)[1].split(
+        "function isWakeWordOnlyUtterance", 1
+    )[0]
+    ensure_fn = playback_js.split("function ensureDirectAnswerListening", 1)[1].split(
+        "async function enterPresenceListenMode", 1
+    )[0]
+    assert "refreshPostWakeVoiceSubmitEligibility" in ensure_fn
+    begin_fn = room_light_js.split("function beginRoomLightFollowUp", 1)[1].split(
+        "function beginLightTargetFollowUp", 1
+    )[0]
+    assert "refreshPostWakeVoiceSubmitEligibility" in begin_fn
+
+
 def test_room_light_voice_handoff() -> None:
     voice_js = _load_voice_js()
     assert "function answerNeedsLightTargetDisambiguation" in voice_js

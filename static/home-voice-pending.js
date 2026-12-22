@@ -125,6 +125,19 @@ function resolvePendingVoiceMessage(merged) {
   ) {
     return normalizeArmedVoiceCommand(text);
   }
+  if (
+    typeof isRoomLightFollowUpActive === "function" &&
+    isRoomLightFollowUpActive() &&
+    typeof normalizeArmedVoiceCommand === "function"
+  ) {
+    return normalizeArmedVoiceCommand(text);
+  }
+  if (
+    (typeof isWaitingForUserAnswer === "function" && isWaitingForUserAnswer()) &&
+    typeof normalizeArmedVoiceCommand === "function"
+  ) {
+    return normalizeArmedVoiceCommand(text);
+  }
   return extractVoiceCommandForSubmit(text);
 }
 
@@ -188,6 +201,7 @@ async function flushPendingVoiceSubmit() {
   if (
     speakingActive &&
     !isWakeCommandListenActive() &&
+  !(typeof isWaitingForUserAnswer === "function" && isWaitingForUserAnswer()) &&
     !(
       (typeof androidAcceptsBareCommand === "function" && androidAcceptsBareCommand()) ||
       (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible())
@@ -261,7 +275,12 @@ async function flushPendingVoiceSubmit() {
   try {
     await submitMessage(message, "voice");
     if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
-      clearPostWakeVoiceSubmitEligibility();
+      const keepCaptureWindow =
+        (typeof isRoomLightFollowUpActive === "function" && isRoomLightFollowUpActive()) ||
+        (typeof isWaitingForUserAnswer === "function" && isWaitingForUserAnswer());
+      if (!keepCaptureWindow) {
+        clearPostWakeVoiceSubmitEligibility();
+      }
     }
     if (typeof setAndroidLastSubmitDebug === "function") {
       setAndroidLastSubmitDebug("ok", "pending");

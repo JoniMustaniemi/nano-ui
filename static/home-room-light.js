@@ -231,6 +231,9 @@ function beginRoomLightFollowUp(kind, promptText = "") {
   roomLightFollowUpInvalidCount = 0;
   localLightTargetPromptActive = normalizedKind === "light_target";
   localLightLevelPromptActive = normalizedKind === "light_level";
+  if (typeof refreshPostWakeVoiceSubmitEligibility === "function") {
+    refreshPostWakeVoiceSubmitEligibility();
+  }
 }
 
 function beginLightTargetFollowUp(promptText = "") {
@@ -401,7 +404,8 @@ function parseRoomLightLevelArgs(transcript, options = {}) {
         lowered,
       ) ||
       /\b(?:set|make|turn|adjust)\s+(?:the\s+)?lights?\s+(?:to\s+)?warmer?\b/.test(lowered) ||
-      /\bset\s+(?:the\s+)?light\s+(?:to\s+)?warmer?\b/.test(lowered) ||
+      /\bset\s+(?:the\s+)?light\s+(?:to\s+)?(?:a\s+)?(?:more\s+)?warmer?\b/.test(lowered) ||
+      /\b(?:warm|warmer)\s+(?:the\s+)?(?:(?:room|ceiling)\s+)?(?:light|lamp)s?\b/.test(lowered) ||
       /^\s*(?:make it\s+)?warmer\s*\.?$/.test(lowered)
     ) {
       args.warmth = 100;
@@ -409,7 +413,9 @@ function parseRoomLightLevelArgs(transcript, options = {}) {
       /\b(?:set|make|turn|adjust)?\s*(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lights?\s+(?:to\s+)?(?:a\s+)?(?:more\s+)?cooler?\b/.test(
         lowered,
       ) ||
+      /\b(?:set|make|turn)\s+(?:the\s+)?light\s+(?:to\s+)?(?:a\s+)?(?:more\s+)?cooler?\b/.test(lowered) ||
       /\b(?:set|make)\s+(?:the\s+)?lights?\s+(?:to\s+)?cooler?\b/.test(lowered) ||
+      /\b(?:cool|cooler)\s+(?:the\s+)?(?:(?:room|ceiling)\s+)?(?:light|lamp)s?\b/.test(lowered) ||
       /^\s*(?:make it\s+)?cooler\s*\.?$/.test(lowered)
     ) {
       args.warmth = 0;
@@ -419,7 +425,11 @@ function parseRoomLightLevelArgs(transcript, options = {}) {
       /\b(?:light|lamp)s?\b/.test(lowered)
     ) {
       args.warmth = 100;
-    } else if (/\bcooler?\b/.test(lowered) && !/\b(?:light|lamp)s?\b/.test(lowered)) {
+    } else if (
+      /\bcooler?\b/.test(lowered) &&
+      !/\bwarmth\s+\d/.test(lowered) &&
+      !/\b(?:light|lamp)s?\b/.test(lowered)
+    ) {
       args.warmth = 0;
     }
   }
@@ -464,6 +474,27 @@ function parseRoomLightFollowUpCommand(transcript, kind) {
     return { type: "light_target_message", message: text };
   }
   return null;
+}
+
+function showRoomLightFollowUpUserSpeech(message) {
+  if (typeof showUserSpeech !== "function") {
+    return;
+  }
+  let visibleSpeech = String(message || "").trim();
+  if (!visibleSpeech) {
+    return;
+  }
+  if (typeof normalizeLightChatTranscriptDetailed === "function") {
+    const detailed = normalizeLightChatTranscriptDetailed(message);
+    if (typeof resolveUserLightSpeechDisplay === "function") {
+      visibleSpeech = resolveUserLightSpeechDisplay(
+        message,
+        detailed.normalized,
+        detailed.corrections,
+      ).text;
+    }
+  }
+  showUserSpeech(visibleSpeech);
 }
 
 async function rearmRoomLightFollowUpListening(kind) {
@@ -566,6 +597,7 @@ async function handleRoomLightPendingFollowUp(message, source) {
   if (!isRoomLightFollowUpActive()) {
     return { handled: false };
   }
+  showRoomLightFollowUpUserSpeech(message);
   const kind = getRoomLightFollowUpKind() || "light_level";
   const command = parseRoomLightFollowUpCommand(message, kind);
   if (!command) {
@@ -856,6 +888,7 @@ async function applyRoomLightSettings({ brightness, warmth, displayMessage } = {
   await submitMessage(ROOM_LIGHT_SET_MESSAGE, "command", commandHint, {
     displayMessage: resolvedDisplay,
     roomLightArguments: { brightness: nextBrightness, warmth: nextWarmth },
+    skipShowUserSpeech: true,
   });
 }
 

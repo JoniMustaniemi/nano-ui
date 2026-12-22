@@ -679,6 +679,9 @@ function ensureDirectAnswerListening(statusText) {
   clearPendingVoiceBuffer();
   waitingForVoiceAnswer = true;
   voiceAnswerPrompt = statusText || directAnswerListenStatus();
+  if (typeof refreshPostWakeVoiceSubmitEligibility === "function") {
+    refreshPostWakeVoiceSubmitEligibility();
+  }
   setVoiceStatus(voiceAnswerPrompt);
   syncVoiceListeningState();
   renderState();

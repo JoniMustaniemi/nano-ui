@@ -599,7 +599,12 @@ async function completePiVoiceCommandResult(result) {
     return false;
   }
   if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
-    clearPostWakeVoiceSubmitEligibility();
+    const keepCaptureWindow =
+      (typeof isRoomLightFollowUpActive === "function" && isRoomLightFollowUpActive()) ||
+      (typeof isWaitingForUserAnswer === "function" && isWaitingForUserAnswer());
+    if (!keepCaptureWindow) {
+      clearPostWakeVoiceSubmitEligibility();
+    }
   }
   if (await handleChatSystemCommand(answerText, shouldSpeak)) {
     return true;
@@ -685,7 +690,9 @@ async function submitMessage(message, source, commandHint, options = {}) {
   } else if (typeof resolveVisibleLightTranscript === "function") {
     visibleSpeech = resolveVisibleLightTranscript(displayMessage, chatMessage);
   }
-  showUserSpeech(visibleSpeech, { html: visibleSpeechHtml });
+  if (!options.skipShowUserSpeech) {
+    showUserSpeech(visibleSpeech, { html: visibleSpeechHtml });
+  }
   requestInFlight = true;
   if (!shouldSkipRequestAck(message, source, commandHint, context)) {
     await acknowledgeRequest(source, commandHint);
