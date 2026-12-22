@@ -314,6 +314,7 @@ function buildSubmitMessageContext(message, source, commandHint, options = {}) {
     isPendingInputAnswer,
     isVoicePendingAnswer,
     isTimerDurationSubmit,
+    finalizeLightLevelFallback: Boolean(options.finalizeLightLevelFallback),
   };
 }
 
@@ -370,7 +371,13 @@ async function sendChatRequest(message, source, commandHint, options = {}) {
     mode: "agent",
   };
   let usedRoomLightCommandEnvelope = false;
-  if (typeof appendRoomLightFastPathToChatBody === "function") {
+  if (
+    options.lightLevelFallback &&
+    typeof buildLightLevelFallbackChatBody === "function" &&
+    buildLightLevelFallbackChatBody(body, message)
+  ) {
+    usedRoomLightCommandEnvelope = true;
+  } else if (typeof appendRoomLightFastPathToChatBody === "function") {
     usedRoomLightCommandEnvelope = Boolean(
       appendRoomLightFastPathToChatBody(body, source, commandHint, options),
     );
@@ -784,6 +791,7 @@ async function submitMessage(message, source, commandHint, options = {}) {
     let stashedLightFallbackButtons = false;
     if (
       result.lightFollowUpActions?.length &&
+      !context.finalizeLightLevelFallback &&
       typeof stashLightFollowUpFromChat === "function"
     ) {
       stashedLightFallbackButtons = stashLightFollowUpFromChat({
@@ -850,6 +858,20 @@ async function submitMessage(message, source, commandHint, options = {}) {
 
   if (context.isConfirmationAnswer) {
     await handleChatConfirmation(answerText, shouldSpeak);
+    return;
+  }
+
+  if (context.finalizeLightLevelFallback) {
+    suppressPendingRearm = true;
+    waitingForFollowUp = false;
+    waitingForVoiceAnswer = false;
+    if (typeof clearRoomLightFollowUp === "function") {
+      clearRoomLightFollowUp();
+    }
+    if (shouldSpeak && answerText && typeof playVoice === "function") {
+      await playVoice(answerText);
+    }
+    returnToWakeDetection();
     return;
   }
 

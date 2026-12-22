@@ -1490,6 +1490,12 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "input-actions--light-level" in (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
     assert "light-level-fallback-active" in (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
     assert "submitRoomLightLevelFallbackFromButton" in room_light_js
+    assert "finalizeLightLevelFallback" in (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
+    assert "finalizeLightLevelFallback: true" in room_light_js
+    assert "buildLightLevelFallbackChatBody" in room_light_js
+    assert "findLightLevelFallbackAction" in room_light_js
+    assert "lightLevelFallback: true" in room_light_js
+    assert 'id: "warm"' in (STATIC_DIR / "home-tool-commands-data.js").read_text(encoding="utf-8")
     bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
     assert "submitRoomLightLevelFallbackFromButton" in bootstrap_js
     assert '"pointerdown"' in bootstrap_js
@@ -1501,9 +1507,15 @@ def test_room_light_tool_commands_wiring() -> None:
     )[0]
     assert "resolveRoomLightSettingsSubmitMessage(resolvedDisplay)" in apply_settings_block
     assert "submitMessage(submitMessageText" in apply_settings_block
-    assert "light_id:" in room_light_js.split("function buildRoomLightCommandArguments", 1)[1].split(
+    build_args_block = room_light_js.split("function buildRoomLightCommandArguments", 1)[1].split(
         "function usesRoomLightCommandEnvelope", 1
     )[0]
+    assert "light_id:" in build_args_block
+    assert "commandHint?.arguments" in build_args_block
+    append_block = room_light_js.split("function appendRoomLightFastPathToChatBody", 1)[1].split(
+        "function roomLightBrightnessDisplayMessage", 1
+    )[0]
+    assert "commandHint?.message" in append_block
 
 
 def test_room_light_chat_fast_path() -> None:

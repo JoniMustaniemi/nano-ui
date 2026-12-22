@@ -310,29 +310,62 @@ function clearRoomLightFollowUp() {
   }
 }
 
+function findLightLevelFallbackAction(button) {
+  if (!Array.isArray(LIGHT_LEVEL_FALLBACK_ACTIONS)) {
+    return null;
+  }
+  const actionId = String(button?.dataset?.fallbackActionId || "").trim();
+  if (actionId) {
+    const byId = LIGHT_LEVEL_FALLBACK_ACTIONS.find((entry) => entry.id === actionId);
+    if (byId) {
+      return byId;
+    }
+  }
+  const message = String(
+    button?.dataset?.toolMessage || button?.dataset?.inputValue || "",
+  ).trim();
+  if (!message) {
+    return null;
+  }
+  return (
+    LIGHT_LEVEL_FALLBACK_ACTIONS.find(
+      (entry) => entry.message === message || entry.value === message,
+    ) || null
+  );
+}
+
+function buildLightLevelFallbackChatBody(body, message) {
+  if (!body || typeof body !== "object" || !Array.isArray(LIGHT_LEVEL_FALLBACK_ACTIONS)) {
+    return false;
+  }
+  const normalized = String(message || "").trim();
+  const action = LIGHT_LEVEL_FALLBACK_ACTIONS.find((entry) => entry.message === normalized);
+  if (!action) {
+    return false;
+  }
+  body.message = action.message;
+  body.mode = "agent";
+  body.source = "command";
+  body.tool_id = action.toolId;
+  body.arguments = { ...(action.arguments || {}) };
+  return true;
+}
+
 async function submitRoomLightLevelFallbackFromButton(button) {
   if (!roomLightFallbackButtonsActive || roomLightFallbackSubmitLocked) {
     return;
   }
-  const toolId = String(button?.dataset?.toolId || "").trim();
-  const toolMessage = String(
-    button?.dataset?.toolMessage || button?.dataset?.inputValue || "",
-  ).trim();
-  if (!toolId || !toolMessage || typeof submitMessage !== "function") {
+  const action = findLightLevelFallbackAction(button);
+  if (!action?.message || !action?.toolId || typeof submitMessage !== "function") {
     return;
   }
+  const toolMessage = String(action.message).trim();
   if (isBusy()) {
     replyStatus.textContent = "I'm still working. Wait for the current task to finish.";
     return;
   }
   if (requestInFlight) {
     return;
-  }
-  let args = {};
-  try {
-    args = JSON.parse(button?.dataset?.toolArgs || "{}");
-  } catch {
-    args = {};
   }
 
   roomLightFallbackSubmitLocked = true;
@@ -351,12 +384,11 @@ async function submitRoomLightLevelFallbackFromButton(button) {
     if (messageBox) {
       messageBox.value = toolMessage;
     }
-    await submitMessage(
-      toolMessage,
-      "command",
-      { id: toolId, arguments: args },
-      { skipRoomLightFollowUpGate: true },
-    );
+    await submitMessage(toolMessage, "command", null, {
+      skipRoomLightFollowUpGate: true,
+      finalizeLightLevelFallback: true,
+      lightLevelFallback: true,
+    });
     if (messageBox) {
       messageBox.value = "";
     }
@@ -993,6 +1025,28 @@ function getCurrentRoomLightSliderValues() {
   return { brightness, warmth };
 }
 
+function roomLightPresetArgumentsFromSource(raw) {
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+  const payload = {
+    light_id: String(raw.light_id || "").trim() || ROOM_LIGHT_DEFAULT_LIGHT_ID,
+  };
+  let hasLevel = false;
+  if (raw.brightness !== undefined && raw.brightness !== null && raw.brightness !== "") {
+    payload.brightness = clampRoomLightPercent(
+      raw.brightness,
+      getStoredRoomLightBrightness(),
+    );
+    hasLevel = true;
+  }
+  if (raw.warmth !== undefined && raw.warmth !== null && raw.warmth !== "") {
+    payload.warmth = clampRoomLightPercent(raw.warmth, getStoredRoomLightWarmth());
+    hasLevel = true;
+  }
+  return hasLevel ? payload : null;
+}
+
 function buildRoomLightCommandArguments(commandHint, options = {}) {
   const toolId = String(commandHint?.id || "").trim().toLowerCase();
   if (!isRoomLightToolId(toolId)) {
@@ -1000,16 +1054,15 @@ function buildRoomLightCommandArguments(commandHint, options = {}) {
   }
   if (toolId === "set_room_light") {
     const fromOptions = options.roomLightArguments;
-    if (fromOptions && typeof fromOptions === "object") {
-      return {
-        light_id:
-          String(fromOptions.light_id || "").trim() || ROOM_LIGHT_DEFAULT_LIGHT_ID,
-        brightness: clampRoomLightPercent(
-          fromOptions.brightness,
-          getStoredRoomLightBrightness(),
-        ),
-        warmth: clampRoomLightPercent(fromOptions.warmth, getStoredRoomLightWarmth()),
-      };
+    const fromHint =
+      commandHint?.arguments && typeof commandHint.arguments === "object"
+        ? commandHint.arguments
+        : null;
+    const raw =
+      fromOptions && typeof fromOptions === "object" ? fromOptions : fromHint;
+    const preset = roomLightPresetArgumentsFromSource(raw);
+    if (preset) {
+      return preset;
     }
     const current = getCurrentRoomLightSliderValues();
     return {
@@ -1033,8 +1086,11 @@ function appendRoomLightFastPathToChatBody(body, source, commandHint, options = 
   if (!isRoomLightToolId(toolId)) {
     return false;
   }
+  const hintMessage = String(commandHint?.message || "").trim();
   const canonicalMessage = roomLightCanonicalMessage(toolId);
-  if (canonicalMessage) {
+  if (hintMessage) {
+    body.message = hintMessage;
+  } else if (canonicalMessage) {
     body.message = canonicalMessage;
   }
   if (!usesRoomLightCommandEnvelope(toolId)) {

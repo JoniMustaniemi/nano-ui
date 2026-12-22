@@ -48,6 +48,9 @@ function renderInputActionButton(action, disabled) {
   if (action.message) {
     button.dataset.toolMessage = action.message;
   }
+  if (action.id) {
+    button.dataset.fallbackActionId = action.id;
+  }
   return button;
 }
 

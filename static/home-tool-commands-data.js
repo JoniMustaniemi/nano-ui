@@ -93,8 +93,10 @@ const TIMER_DURATION_INPUT_ACTIONS = [
 /** Voice follow-ups (e.g. light level) rely on speech; no on-screen chip buttons. */
 const GENERIC_INPUT_ACTIONS = [];
 
+/** Mirrors app/assistant/light_level_fallback.py LIGHT_LEVEL_FALLBACK_ACTIONS. */
 const LIGHT_LEVEL_FALLBACK_ACTIONS = [
   {
+    id: "on",
     label: "On",
     value: "Turn on the room light",
     toolId: "turn_room_light_on",
@@ -102,6 +104,7 @@ const LIGHT_LEVEL_FALLBACK_ACTIONS = [
     message: "Turn on the room light",
   },
   {
+    id: "off",
     label: "Off",
     value: "Turn off the room light",
     toolId: "turn_room_light_off",
@@ -109,6 +112,7 @@ const LIGHT_LEVEL_FALLBACK_ACTIONS = [
     message: "Turn off the room light",
   },
   {
+    id: "warm",
     label: "Warm",
     value: "make the light warmer",
     toolId: "set_room_light",
@@ -116,6 +120,7 @@ const LIGHT_LEVEL_FALLBACK_ACTIONS = [
     message: "make the light warmer",
   },
   {
+    id: "cool",
     label: "Cool",
     value: "make the light cooler",
     toolId: "set_room_light",
@@ -123,6 +128,7 @@ const LIGHT_LEVEL_FALLBACK_ACTIONS = [
     message: "make the light cooler",
   },
   {
+    id: "increase",
     label: "Brighter",
     value: "make the light brighter",
     toolId: "set_room_light",
@@ -130,6 +136,7 @@ const LIGHT_LEVEL_FALLBACK_ACTIONS = [
     message: "make the light brighter",
   },
   {
+    id: "decrease",
     label: "Dimmer",
     value: "dim the light",
     toolId: "set_room_light",
