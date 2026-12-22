@@ -27,11 +27,20 @@ const LIGHT_CHAT_LARIMER = /\blarimer\b/gi;
 const LIGHT_CHAT_COALER = /\bcoalers?\b/gi;
 const LIGHT_CHAT_COULER = /\bcoulers?\b/gi;
 const LIGHT_CHAT_COOL_ER = /\bcool\s+ers?\b/gi;
-const LIGHT_CHAT_SATELLITE_ROOM_LIGHT = /\bsatellite\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?light\b/gi;
-const LIGHT_CHAT_SATELLITE_ROOM_LAMP = /\bsatellite\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?lamp\b/gi;
+const LIGHT_CHAT_LEVEL_TAIL_SOURCE =
+  "(?:\\s+(?:warmer|cooler|cool|warm|bright(?:er)?|dim(?:mer)?|darker|brighten))+";
+const LIGHT_CHAT_SATELLITE_ROOM_LIGHT = new RegExp(
+  `\\bsatellite\\s+(?:the\\s+)?(?:room\\s+)?(?:ceiling\\s+)?light\\b(${LIGHT_CHAT_LEVEL_TAIL_SOURCE})?`,
+  "gi",
+);
+const LIGHT_CHAT_SATELLITE_ROOM_LAMP = new RegExp(
+  `\\bsatellite\\s+(?:the\\s+)?(?:room\\s+)?(?:ceiling\\s+)?lamp\\b(${LIGHT_CHAT_LEVEL_TAIL_SOURCE})?`,
+  "gi",
+);
 const LIGHT_CHAT_SET_LITE = /\bset\s+lite\b/gi;
 const LIGHT_CHAT_SAT_LIGHT = /\bsat\s+light\b/gi;
-const LIGHT_CHAT_SATELLITE = /\bsatellite\b/gi;
+const LIGHT_CHAT_SATELLITE =
+  /\bsatellite\b(?!\s+(?:the\s+)?(?:room\s+)?(?:ceiling\s+)?(?:light|lamp)\b)/gi;
 
 const ROOM_LIGHT_CANONICAL_MESSAGES = {
   turn_room_light_on: "Turn on the room light",
@@ -113,8 +122,8 @@ const LIGHT_CHAT_FIX_RULES = [
   { pattern: LIGHT_CHAT_COALER, to: "cooler" },
   { pattern: LIGHT_CHAT_COULER, to: "cooler" },
   { pattern: LIGHT_CHAT_COOL_ER, to: "cooler" },
-  { pattern: LIGHT_CHAT_SATELLITE_ROOM_LIGHT, to: "set the room light" },
-  { pattern: LIGHT_CHAT_SATELLITE_ROOM_LAMP, to: "set the room lamp" },
+  { pattern: LIGHT_CHAT_SATELLITE_ROOM_LIGHT, to: "set the room light$1" },
+  { pattern: LIGHT_CHAT_SATELLITE_ROOM_LAMP, to: "set the room lamp$1" },
   { pattern: LIGHT_CHAT_SET_LITE, to: "set light" },
   { pattern: LIGHT_CHAT_SAT_LIGHT, to: "set light" },
   { pattern: LIGHT_CHAT_SATELLITE, to: "set light" },
@@ -200,6 +209,20 @@ function buildUserSpeechCorrectionHtml(normalized, corrections) {
     }
   }
   return html.includes("user-speech-fix") ? html : null;
+}
+
+function roomLightPhraseHasLevelAdjective(text) {
+  return /\b(?:warmer|cooler|cool|warm|bright(?:er)?|dim(?:mer)?|darker|brighten)\b/i.test(
+    String(text || ""),
+  );
+}
+
+function resolveRoomLightSettingsSubmitMessage(spokenText) {
+  const spoken = String(spokenText || "").replace(/\s+/g, " ").trim();
+  if (spoken && roomLightPhraseHasLevelAdjective(spoken)) {
+    return spoken;
+  }
+  return ROOM_LIGHT_SET_MESSAGE;
 }
 
 function collapseTranscriptForCompare(text) {
@@ -926,13 +949,14 @@ async function applyRoomLightSettings({ brightness, warmth, displayMessage } = {
   const resolvedDisplay =
     String(displayMessage || "").trim() ||
     roomLightBrightnessDisplayMessage(nextBrightness);
+  const submitMessageText = resolveRoomLightSettingsSubmitMessage(resolvedDisplay);
   const commandHint = resolveRoomLightToolCommand({
     id: "set_room_light",
     label: "Room light",
     category: "Home",
     message: ROOM_LIGHT_SET_MESSAGE,
   });
-  await submitMessage(ROOM_LIGHT_SET_MESSAGE, "command", commandHint, {
+  await submitMessage(submitMessageText, "command", commandHint, {
     displayMessage: resolvedDisplay,
     roomLightArguments: { brightness: nextBrightness, warmth: nextWarmth },
     skipShowUserSpeech: true,

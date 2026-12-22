@@ -1470,6 +1470,16 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "LIGHT_CHAT_WATERMEL" in room_light_js
     assert "LIGHT_CHAT_FARMER" in room_light_js
     assert "LIGHT_CHAT_BALTIMORE" in room_light_js
+    assert "LIGHT_CHAT_LEVEL_TAIL_SOURCE" in room_light_js
+    assert 'to: "set the room light$1"' in room_light_js
+    assert "resolveRoomLightSettingsSubmitMessage" in room_light_js
+    assert "roomLightPhraseHasLevelAdjective" in room_light_js
+    apply_settings_block = room_light_js.split("function applyRoomLightSettings", 1)[1].split(
+        "function createRoomLightSliderRow",
+        1,
+    )[0]
+    assert "resolveRoomLightSettingsSubmitMessage(resolvedDisplay)" in apply_settings_block
+    assert "submitMessage(submitMessageText" in apply_settings_block
     assert "light_id:" in room_light_js.split("function buildRoomLightCommandArguments", 1)[1].split(
         "function usesRoomLightCommandEnvelope", 1
     )[0]
