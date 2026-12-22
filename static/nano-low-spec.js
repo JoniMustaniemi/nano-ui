@@ -94,6 +94,7 @@ function initLowSpecControl() {
   }
 }
 
+window.prefersOsReducedMotion = prefersOsReducedMotion;
 window.shouldReduceHeavyMotion = shouldReduceHeavyMotion;
 window.isLowSpecModeEnabled = isLowSpecModeEnabled;
 window.setLowSpecModeEnabled = setLowSpecModeEnabled;

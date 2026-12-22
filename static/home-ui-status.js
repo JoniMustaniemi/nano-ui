@@ -228,11 +228,11 @@ function showAnimatedListeningIndicator(_options = {}) {
     activityListeningIndicator.hidden = false;
   }
 
-  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  const heavyMotionReduced =
-    reducedMotion ||
-    (typeof shouldReduceHeavyMotion === "function" && shouldReduceHeavyMotion());
-  if (heavyMotionReduced) {
+  const reducedMotion =
+    typeof prefersOsReducedMotion === "function"
+      ? prefersOsReducedMotion()
+      : (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+  if (reducedMotion) {
     activityStatus.classList.remove("activity-status--animated-listening");
     if (activityStatusText) {
       activityStatusText.textContent = VOICE_READY_HEADLINE;

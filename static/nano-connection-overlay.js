@@ -115,7 +115,9 @@ function decodeConnectionText(element, text, { durationMs = CONNECTION_DETAIL_DE
   const reducedMotion =
     typeof shouldReduceHeavyMotion === "function"
       ? shouldReduceHeavyMotion()
-      : window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      : typeof prefersOsReducedMotion === "function"
+        ? prefersOsReducedMotion()
+        : (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
   if (reducedMotion || !content) {
     element.textContent = content;
     element.classList.add("is-decoded");
