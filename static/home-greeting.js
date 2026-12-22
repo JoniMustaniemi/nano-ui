@@ -172,8 +172,11 @@ function clearPendingState() {
 function shouldPreserveLightTargetFollowUp() {
   return (
     localLightTargetPromptActive ||
+    localLightLevelPromptActive ||
     currentInputKind === "light_target" ||
-    (waitingForFollowUp && currentAnswerPendingKind === "light_target")
+    currentInputKind === "light_level" ||
+    (waitingForFollowUp && currentAnswerPendingKind === "light_target") ||
+    (waitingForFollowUp && currentAnswerPendingKind === "light_level")
   );
 }
 
@@ -213,12 +216,19 @@ function applyPendingSnapshot(pending, proactive) {
   if (PENDING_SYSTEM_COMMAND_KINDS[kind] && typeof setPendingSystemCommand === "function") {
     setPendingSystemCommand(PENDING_SYSTEM_COMMAND_KINDS[kind]);
   }
-  if (kind === "light_target" && typeof beginLightTargetFollowUp === "function") {
+  if (kind === "light_target" && typeof beginRoomLightFollowUp === "function") {
+    beginRoomLightFollowUp("light_target", "");
+  } else if (kind === "light_target" && typeof beginLightTargetFollowUp === "function") {
     beginLightTargetFollowUp();
+  } else if (kind === "light_level" && typeof beginRoomLightFollowUp === "function") {
+    beginRoomLightFollowUp("light_level", "");
+  } else if (kind === "light_level" && typeof beginLightLevelFollowUp === "function") {
+    beginLightLevelFollowUp();
   }
   currentAnswerPendingKind = kind;
   currentPendingSnapshot = pending;
-  currentInputKind = kind === "light_target" ? "light_target" : null;
+  currentInputKind =
+    kind === "light_target" || kind === "light_level" ? kind : null;
   ensureDirectAnswerListening(pendingListenStatus(kind));
   setYesNoConfirmationActive(VOICE_YES_NO_PENDING_KINDS.has(kind));
   syncInputActions();
