@@ -90,10 +90,8 @@ const TIMER_DURATION_INPUT_ACTIONS = [
   { label: "1 hour", value: "1 hour" },
   { label: "Cancel", value: "cancel", variant: "no" },
 ];
-const GENERIC_INPUT_ACTIONS = [
-  { label: "Type answer", action: "open_keyboard" },
-  { label: "Cancel", value: "cancel", variant: "no" },
-];
+/** Voice follow-ups (e.g. light level) rely on speech; no on-screen chip buttons. */
+const GENERIC_INPUT_ACTIONS = [];
 
 const VIEW_CLIENT_ACTIONS = {
   open_brains: "brains",
