@@ -5,13 +5,26 @@ if (inputActions) {
     if (!button || button.disabled) {
       return;
     }
-    const value = button.dataset.inputValue;
-    if (value && roomLightFallbackButtonsActive) {
-      if (typeof submitLightLevelFallbackChip === "function") {
-        void submitLightLevelFallbackChip(value);
+    if (roomLightFallbackButtonsActive) {
+      const toolId = String(button.dataset.toolId || "").trim();
+      const toolMessage = String(button.dataset.toolMessage || button.dataset.inputValue || "").trim();
+      if (toolId && toolMessage && typeof submitMessage === "function") {
+        let args = {};
+        try {
+          args = JSON.parse(button.dataset.toolArgs || "{}");
+        } catch {
+          args = {};
+        }
+        void submitMessage(
+          toolMessage,
+          "command",
+          { id: toolId, arguments: args },
+          { skipRoomLightFollowUpGate: true },
+        );
+        return;
       }
-      return;
     }
+    const value = button.dataset.inputValue;
     const action = button.dataset.inputAction;
     if (action === "open_keyboard") {
       openKeyboardPanel();

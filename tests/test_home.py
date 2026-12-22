@@ -1362,6 +1362,8 @@ def test_nano_api_dev_proxy() -> None:
     assert "NANO_DEV_API_PROXY" in dev_server
     assert ":8080" in dev_server
     assert "CORS_ALLOWED_ORIGINS" in api_js
+    assert '".mjs": "text/javascript; charset=utf-8"' in dev_server
+    assert '".wasm": "application/wasm"' in dev_server
 
 
 def test_git_pr_ui_removed() -> None:

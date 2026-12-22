@@ -94,12 +94,48 @@ const TIMER_DURATION_INPUT_ACTIONS = [
 const GENERIC_INPUT_ACTIONS = [];
 
 const LIGHT_LEVEL_FALLBACK_ACTIONS = [
-  { label: "On", value: "Turn on the room light" },
-  { label: "Off", value: "Turn off the room light" },
-  { label: "Warm", value: "make the light warmer" },
-  { label: "Cool", value: "make the light cooler" },
-  { label: "Brighter", value: "make the light brighter" },
-  { label: "Dimmer", value: "dim the light" },
+  {
+    label: "On",
+    value: "Turn on the room light",
+    toolId: "turn_room_light_on",
+    arguments: {},
+    message: "Turn on the room light",
+  },
+  {
+    label: "Off",
+    value: "Turn off the room light",
+    toolId: "turn_room_light_off",
+    arguments: {},
+    message: "Turn off the room light",
+  },
+  {
+    label: "Warm",
+    value: "make the light warmer",
+    toolId: "set_room_light",
+    arguments: { warmth: 100, light_id: "room" },
+    message: "make the light warmer",
+  },
+  {
+    label: "Cool",
+    value: "make the light cooler",
+    toolId: "set_room_light",
+    arguments: { warmth: 0, light_id: "room" },
+    message: "make the light cooler",
+  },
+  {
+    label: "Brighter",
+    value: "make the light brighter",
+    toolId: "set_room_light",
+    arguments: { brightness: 75, light_id: "room" },
+    message: "make the light brighter",
+  },
+  {
+    label: "Dimmer",
+    value: "dim the light",
+    toolId: "set_room_light",
+    arguments: { brightness: 25, light_id: "room" },
+    message: "dim the light",
+  },
 ];
 
 const ROOM_LIGHT_FALLBACK_BUTTONS_AT = 3;

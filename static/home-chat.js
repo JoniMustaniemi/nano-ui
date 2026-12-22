@@ -114,7 +114,7 @@ async function submitDefaultNoAnswer() {
   await submitMessage(DEFAULT_NO_ANSWER, "voice");
 }
 
-async function submitLightLevelFallbackChip(message) {
+async function submitLightLevelFallbackChip(message, commandHint) {
   const text = String(message || "").trim();
   if (!text || reconnectInProgress) {
     return;
@@ -129,10 +129,11 @@ async function submitLightLevelFallbackChip(message) {
   if (requestInFlight) {
     return;
   }
+  const source = commandHint?.id ? "command" : "text";
   if (messageBox) {
     messageBox.value = text;
   }
-  await submitMessage(text, "text");
+  await submitMessage(text, source, commandHint, { skipRoomLightFollowUpGate: true });
   if (messageBox) {
     messageBox.value = "";
   }
