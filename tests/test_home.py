@@ -151,8 +151,24 @@ def test_weather_chip_integration() -> None:
     assert "weatherChip" in dom_js
     assert "initWeatherOnce" in weather_js
     assert "applyWeather" in weather_js
+    assert "reportBrowserLocationIfPossible" in weather_js
+    assert "fetchAndApplyCurrentWeather" in weather_js
     assert 'nanoFetch("/api/location"' in weather_js
     assert 'nanoFetch("/api/weather/current")' in weather_js
+    init_weather_fn = weather_js.split("async function initWeatherOnce", 1)[1].split("async function", 1)[0]
+    assert "fetchAndApplyCurrentWeather" in init_weather_fn
+    assert init_weather_fn.index("reportBrowserLocationIfPossible") < init_weather_fn.index(
+        "fetchAndApplyCurrentWeather"
+    )
+    report_loc_fn = weather_js.split("async function reportBrowserLocationIfPossible", 1)[1].split(
+        "async function fetchAndApplyCurrentWeather",
+        1,
+    )[0]
+    assert "isSecureContext" in report_loc_fn
+    assert "return;" not in init_weather_fn.split("weatherInitAttempted = true;", 1)[1].split(
+        "reportBrowserLocationIfPossible",
+        1,
+    )[0]
     assert "data?.display" in weather_js
     assert "data.display" in weather_js
     assert "initWeatherOnce" in activity_js
