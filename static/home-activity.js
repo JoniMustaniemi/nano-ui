@@ -82,9 +82,6 @@ async function bootstrap() {
     bindActiveTimerNameEdit();
     startSystemMetricsPolling();
     void initWeatherOnce();
-    if (typeof loadNanoVersionFromBackend === "function") {
-      await loadNanoVersionFromBackend();
-    }
   } catch (error) {
     replyStatus.textContent = error.message;
   }

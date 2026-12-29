@@ -216,14 +216,10 @@ function applyPendingSnapshot(pending, proactive) {
   if (PENDING_SYSTEM_COMMAND_KINDS[kind] && typeof setPendingSystemCommand === "function") {
     setPendingSystemCommand(PENDING_SYSTEM_COMMAND_KINDS[kind]);
   }
-  if (kind === "light_target" && typeof beginRoomLightFollowUp === "function") {
+  if (kind === "light_target") {
     beginRoomLightFollowUp("light_target", "");
-  } else if (kind === "light_target" && typeof beginLightTargetFollowUp === "function") {
-    beginLightTargetFollowUp();
-  } else if (kind === "light_level" && typeof beginRoomLightFollowUp === "function") {
+  } else if (kind === "light_level") {
     beginRoomLightFollowUp("light_level", "");
-  } else if (kind === "light_level" && typeof beginLightLevelFollowUp === "function") {
-    beginLightLevelFollowUp();
   }
   currentAnswerPendingKind = kind;
   currentPendingSnapshot = pending;

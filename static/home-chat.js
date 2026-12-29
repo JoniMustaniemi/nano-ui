@@ -92,9 +92,6 @@ async function acknowledgeRequest(source, commandHint) {
   renderState();
   const shouldSpeakAck = voiceAvailable || source === "voice";
   if (shouldSpeakAck) {
-    if (source === "voice") {
-      await resumeVoiceAudioContext();
-    }
     await playVoice(ackText, {
       skipAnswerUpdate: true,
       allowDuringWorking: true,
@@ -257,20 +254,12 @@ function armVoiceFollowUpIfNeeded(answerText, { inferCommandFromMessage } = {}) 
     followUpKind = "light_target";
     listenStatus = pendingListenStatus("light_target");
     currentAnswerPendingKind = "light_target";
-    if (typeof beginRoomLightFollowUp === "function") {
-      beginRoomLightFollowUp("light_target", answerText);
-    } else if (typeof beginLightTargetFollowUp === "function") {
-      beginLightTargetFollowUp(answerText);
-    }
+    beginRoomLightFollowUp("light_target", answerText);
   } else if (isLightLevelFollowUp) {
     followUpKind = "light_level";
     listenStatus = pendingListenStatus("light_level");
     currentAnswerPendingKind = "light_level";
-    if (typeof beginRoomLightFollowUp === "function") {
-      beginRoomLightFollowUp("light_level", answerText);
-    } else if (typeof beginLightLevelFollowUp === "function") {
-      beginLightLevelFollowUp(answerText);
-    }
+    beginRoomLightFollowUp("light_level", answerText);
   } else if (isTimerFollowUp) {
     followUpKind = "timer_duration";
     listenStatus = pendingListenStatus("timer_duration");
@@ -346,11 +335,7 @@ function prepareSubmitMessageState(message, source, commandHint, context) {
     waitingForFollowUp = false;
     waitingForVoiceAnswer = false;
     currentInputKind = null;
-    if (typeof clearRoomLightFollowUp === "function") {
-      clearRoomLightFollowUp();
-    } else if (typeof clearLightTargetFollowUp === "function") {
-      clearLightTargetFollowUp();
-    }
+    clearRoomLightFollowUp();
     syncInputActions();
   }
 
@@ -561,166 +546,6 @@ async function handleChatVoiceFollowUp(answerText, shouldSpeak, message) {
   await playVoice(answerText);
   await revealLightFollowUpButtonsAfterSpeech();
   returnToWakeDetection();
-}
-
-async function completePiVoiceCommandResult(result) {
-  if (
-    typeof getActiveViewSession === "function" &&
-    getActiveViewSession() === "drive"
-  ) {
-    return false;
-  }
-  if (requestInFlight || countdownCreateInFlight || stopwatchCreateInFlight) {
-    if (typeof setAndroidLastSubmitDebug === "function") {
-      setAndroidLastSubmitDebug("skipped", "busy");
-    }
-    return false;
-  }
-  const rawTranscript = String(result?.transcript || "").trim();
-  if (typeof updateDebugVoiceSttRaw === "function") {
-    updateDebugVoiceSttRaw(rawTranscript);
-  }
-  if (
-    typeof usesAndroidPiStt === "function" &&
-    usesAndroidPiStt() &&
-    typeof androidIsPostWakeVoiceCapture === "function" &&
-    !androidIsPostWakeVoiceCapture(false)
-  ) {
-    if (typeof tryWakeWordOnInterim === "function") {
-      tryWakeWordOnInterim(rawTranscript);
-    }
-    if (typeof setAndroidLastSubmitDebug === "function") {
-      setAndroidLastSubmitDebug("skipped", "awaiting wake");
-    }
-    return false;
-  }
-  let message = rawTranscript;
-  const postWake =
-    wakeCommandArmed ||
-    (typeof isPostWakeVoiceSubmitEligible === "function" && isPostWakeVoiceSubmitEligible());
-  if (postWake && typeof normalizeArmedVoiceCommand === "function") {
-    message = normalizeArmedVoiceCommand(rawTranscript) || "";
-  }
-  if (!message) {
-    message = String(result?.normalized_transcript || rawTranscript).trim();
-  }
-  if (
-    !message &&
-    typeof isWakeWordOnlyUtterance === "function" &&
-    isWakeWordOnlyUtterance(rawTranscript)
-  ) {
-    if (typeof setAndroidLastSubmitDebug === "function") {
-      setAndroidLastSubmitDebug("skipped", "wake only");
-    }
-    if (typeof tryWakeWordOnInterim === "function") {
-      tryWakeWordOnInterim(rawTranscript);
-    }
-    return false;
-  }
-  if (!message) {
-    if (typeof setAndroidLastSubmitDebug === "function") {
-      setAndroidLastSubmitDebug("skipped", "empty message");
-    }
-    return false;
-  }
-  if (typeof resetWakeCommandWindow === "function") {
-    resetWakeCommandWindow();
-  }
-  if (typeof clearPendingVoiceBuffer === "function") {
-    clearPendingVoiceBuffer();
-  }
-  if (typeof clearRecentVoiceSegments === "function") {
-    clearRecentVoiceSegments();
-  }
-
-  if (
-    typeof isRoomLightFollowUpActive === "function" &&
-    isRoomLightFollowUpActive() &&
-    typeof handleRoomLightPendingFollowUp === "function"
-  ) {
-    const followUpResult = await handleRoomLightPendingFollowUp(message, "voice");
-    if (followUpResult.handled) {
-      if (typeof setAndroidLastSubmitDebug === "function") {
-        setAndroidLastSubmitDebug("ok", "light-follow-up");
-      }
-      let visibleSpeech = rawTranscript || message;
-      if (typeof normalizeLightChatTranscriptDetailed === "function") {
-        const detailed = normalizeLightChatTranscriptDetailed(message);
-        if (typeof resolveUserLightSpeechDisplay === "function") {
-          visibleSpeech = resolveUserLightSpeechDisplay(
-            rawTranscript || message,
-            detailed.normalized,
-            detailed.corrections,
-          ).text;
-        }
-      }
-      showUserSpeech(visibleSpeech);
-      return true;
-    }
-  }
-
-  const context = buildSubmitMessageContext(message, "voice", null, {});
-  prepareSubmitMessageState(message, "voice", null, context);
-
-  let visibleSpeech = rawTranscript || message;
-  if (typeof normalizeLightChatTranscriptDetailed === "function") {
-    const detailed = normalizeLightChatTranscriptDetailed(message);
-    if (typeof resolveUserLightSpeechDisplay === "function") {
-      visibleSpeech = resolveUserLightSpeechDisplay(
-        rawTranscript || message,
-        detailed.normalized,
-        detailed.corrections,
-      ).text;
-    }
-  }
-  showUserSpeech(visibleSpeech);
-
-  requestInFlight = true;
-
-  const answerText = String(result?.content || "").trim();
-  const shouldSpeak = result?.speak !== false;
-  let requestFailed = false;
-  if (typeof suspendWakeListening === "function") {
-    suspendWakeListening("request");
-  }
-  try {
-    if (!answerText) {
-      throw new Error("Voice command returned no answer.");
-    }
-    setAnswer(answerText, { deferClearUntilSpeech: shouldSpeak, allowDuringWorking: true });
-    replyStatus.textContent = "";
-    await refreshStorage();
-  } catch (error) {
-    requestFailed = true;
-    replyStatus.textContent = error.message;
-    returnToWakeDetection();
-  } finally {
-    if (typeof resumeWakeListening === "function") {
-      resumeWakeListening("request");
-    }
-    if (typeof syncWakeListening === "function") {
-      syncWakeListening();
-    }
-    await finalizeChatRequest(context);
-  }
-
-  if (requestFailed || !answerText) {
-    returnToWakeDetection();
-    return false;
-  }
-  if (typeof clearPostWakeVoiceSubmitEligibility === "function") {
-    const keepCaptureWindow =
-      (typeof isRoomLightFollowUpActive === "function" && isRoomLightFollowUpActive()) ||
-      (typeof isWaitingForUserAnswer === "function" && isWaitingForUserAnswer());
-    if (!keepCaptureWindow) {
-      clearPostWakeVoiceSubmitEligibility();
-    }
-  }
-  if (await handleChatSystemCommand(answerText, shouldSpeak)) {
-    return true;
-  }
-  await handleChatVoiceFollowUp(answerText, shouldSpeak, message);
-  return true;
 }
 
 async function submitMessage(message, source, commandHint, options = {}) {
