@@ -698,7 +698,24 @@ async function openViewModalShell(view, { fromViewBack = false } = {}) {
   if (typeof runMaterialize === "function") {
     if (isHub) {
       const tileRects = collectHubTileTargetRects();
-      if (tileRects.length > 0) {
+      const skipCompose = shouldSkipHubTileComposeAnimation();
+      if (skipCompose || tileRects.length === 0) {
+        finishHubNanoIntro();
+        for (let index = 0; index < getHubMaterializeTiles().length; index += 1) {
+          unveilHubMaterializeTile(index);
+        }
+        viewModal.classList.remove(
+          "view-modal--composing",
+          "view-modal--handoff",
+          "view-modal--handoff-ready",
+        );
+        if (typeof setEssenceNanoPresent === "function") {
+          setEssenceNanoPresent(true);
+        }
+        if (tileRects.length === 0) {
+          await new Promise((resolve) => window.setTimeout(resolve, 480));
+        }
+      } else {
         const hubCompose = runHubCompose || runMaterialize;
         await hubCompose(orb, tileRects, {
           ...(runHubCompose ? {} : { preset: "hub-sequence", mode: "sequence" }),
@@ -712,9 +729,6 @@ async function openViewModalShell(view, { fromViewBack = false } = {}) {
             );
           },
         });
-      } else {
-        finishHubNanoIntro();
-        await new Promise((resolve) => window.setTimeout(resolve, 480));
       }
     }
   } else if (isHub) {
@@ -1041,6 +1055,10 @@ function getViewOpenAck(view) {
 
 function shouldSuppressMenuOpenSpeech() {
   return typeof isLowSpecModeEnabled === "function" && isLowSpecModeEnabled();
+}
+
+function shouldSkipHubTileComposeAnimation() {
+  return typeof isLowSpecModeEnabled === "function" && !isLowSpecModeEnabled();
 }
 
 function announceHubOpenLine() {

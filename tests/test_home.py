@@ -1101,6 +1101,7 @@ def test_keyboard_compose_gesture() -> None:
     assert "Regenerating user interface." in view_session_js
     assert "announceHubOpenLine" in view_session_js
     assert "shouldSuppressMenuOpenSpeech" in view_session_js
+    assert "shouldSkipHubTileComposeAnimation" in view_session_js
     assert "isLowSpecModeEnabled" in view_session_js
     assert "playHubTileComposeSequence" in view_session_js
     assert "playHubTileDecomposeSequence" in view_session_js
@@ -2009,7 +2010,7 @@ def test_low_spec_mode_and_hub_responsive_layout() -> None:
     assert "shouldReduceHeavyMotion" in materialize_js
     assert "shouldReduceHeavyMotion" in particles_js
     assert "setLowPower" in essence_js
-    assert "shouldReduceHeavyMotion" in essence_ui_js
+    assert "syncEssenceAmbientParticles" in essence_ui_js
     assert "LOW_SPEC_MODE_ON_PATTERNS" in ui_commands_js
     assert '"low_spec_mode"' in ui_commands_js
     assert "html.nano-low-spec" in layout_css
