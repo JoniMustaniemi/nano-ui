@@ -49,13 +49,8 @@ function syncLowSpecEffects() {
   if (typeof updateEssenceState === "function") {
     updateEssenceState();
   }
-  if (shouldReduceHeavyMotion()) {
-    if (typeof stopConnectionParticles === "function") {
-      stopConnectionParticles();
-    }
-    if (typeof stopEssenceAmbientParticles === "function") {
-      stopEssenceAmbientParticles();
-    }
+  if (shouldReduceHeavyMotion() && typeof stopConnectionParticles === "function") {
+    stopConnectionParticles();
   }
 }
 
