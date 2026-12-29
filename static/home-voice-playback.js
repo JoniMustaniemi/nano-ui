@@ -118,6 +118,9 @@ async function maybeStartListeningAfterGesture() {
     return maybeStartListeningAfterGesturePromise;
   }
   maybeStartListeningAfterGesturePromise = (async () => {
+    if (typeof waitForInitSessionSpeech === "function") {
+      await waitForInitSessionSpeech();
+    }
     const streamLive =
       typeof isVoiceInputStreamActive === "function" && isVoiceInputStreamActive();
     if (!microphoneReady || !streamLive) {
@@ -147,32 +150,80 @@ let voiceAudioContext = null;
 let voiceAnalyser = null;
 let voiceAnalyserBuffer = null;
 let voiceLevelFrame = null;
+const VOICE_AUDIO_CONTEXT_RESUME_MS = 2000;
 
-function ensureVoiceAnalyser() {
-  if (voiceAnalyser) {
-    return voiceAnalyser;
+function ensureVoiceAudioContext() {
+  if (voiceAudioContext) {
+    return voiceAudioContext;
   }
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) {
     return null;
   }
   voiceAudioContext = new AudioCtx();
-  const source = voiceAudioContext.createMediaElementSource(voiceAudio);
-  voiceAnalyser = voiceAudioContext.createAnalyser();
+  return voiceAudioContext;
+}
+
+function attachVoiceAnalyserIfRunning() {
+  if (voiceAnalyser) {
+    return voiceAnalyser;
+  }
+  const context = voiceAudioContext;
+  if (!context || context.state !== "running") {
+    return null;
+  }
+  const source = context.createMediaElementSource(voiceAudio);
+  voiceAnalyser = context.createAnalyser();
   voiceAnalyser.fftSize = 512;
   voiceAnalyser.smoothingTimeConstant = 0.8;
   source.connect(voiceAnalyser);
-  voiceAnalyser.connect(voiceAudioContext.destination);
+  voiceAnalyser.connect(context.destination);
   voiceAnalyserBuffer = new Uint8Array(voiceAnalyser.fftSize);
   return voiceAnalyser;
 }
 
 async function resumeVoiceAudioContext() {
-  ensureVoiceAnalyser();
-  if (voiceAudioContext && voiceAudioContext.state === "suspended") {
-    await voiceAudioContext.resume();
+  const context = ensureVoiceAudioContext();
+  if (!context || context.state === "closed") {
+    return { analyserReady: false, nativePlayback: true };
+  }
+  if (context.state === "running") {
+    const analyser = attachVoiceAnalyserIfRunning();
+    return { analyserReady: Boolean(analyser), nativePlayback: !analyser };
+  }
+  try {
+    const resumeTask = context.resume();
+    await Promise.race([
+      resumeTask,
+      new Promise((_resolve, reject) => {
+        window.setTimeout(() => reject(new Error("voice-audio-context-resume-timeout")), VOICE_AUDIO_CONTEXT_RESUME_MS);
+      }),
+    ]);
+  } catch (_error) {
+    return { analyserReady: false, nativePlayback: true };
+  }
+  if (context.state !== "running") {
+    return { analyserReady: false, nativePlayback: true };
+  }
+  const analyser = attachVoiceAnalyserIfRunning();
+  return { analyserReady: Boolean(analyser), nativePlayback: !analyser };
+}
+
+async function waitForInitSessionSpeech() {
+  if (typeof nanoEssenceArrivalInFlight !== "undefined" && nanoEssenceArrivalInFlight) {
+    await nanoEssenceArrivalInFlight;
+  }
+  if (typeof bootGreetingSpeechPromise !== "undefined" && bootGreetingSpeechPromise) {
+    await bootGreetingSpeechPromise;
+  }
+  try {
+    await voicePlaybackQueue;
+  } catch (_error) {
+    /* queue errors are swallowed by playVoice callers */
   }
 }
+
+window.waitForInitSessionSpeech = waitForInitSessionSpeech;
 
 function measureVoiceLevel() {
   if (!voiceAnalyser || !voiceAnalyserBuffer) {
@@ -293,11 +344,14 @@ async function playCachedWakeEarcon() {
     wakeAckInFlight = true;
     speakingActive = true;
     updateEssenceState();
-    await resumeVoiceAudioContext();
     clearVoiceSource();
     voiceAudio.src = cachedWakeAckAudioUrl;
     applyVoiceVolume();
+    const playbackMode = await resumeVoiceAudioContext();
     await voiceAudio.play();
+    if (playbackMode.analyserReady) {
+      startVoiceLevelMonitor();
+    }
     await waitForVoicePlayback();
     return true;
   } catch (_error) {
@@ -570,9 +624,11 @@ async function playVoiceNow(text, options = {}) {
     currentVoiceUrl = URL.createObjectURL(blob);
     voiceAudio.src = currentVoiceUrl;
     applyVoiceVolume();
-    await resumeVoiceAudioContext();
+    const playbackMode = await resumeVoiceAudioContext();
     await voiceAudio.play();
-    startVoiceLevelMonitor();
+    if (playbackMode.analyserReady) {
+      startVoiceLevelMonitor();
+    }
     await waitForVoicePlayback();
   } catch (error) {
     replyStatus.textContent = `I answered, but voice playback failed: ${error.message}`;
@@ -597,17 +653,48 @@ function clearVoiceSource() {
     URL.revokeObjectURL(currentVoiceUrl);
     currentVoiceUrl = null;
   }
+  try {
+    voiceAudio.pause();
+    voiceAudio.currentTime = 0;
+  } catch (_error) {
+    /* ignore reset failures */
+  }
   voiceAudio.removeAttribute("src");
+  if (typeof voiceAudio.load === "function") {
+    voiceAudio.load();
+  }
 }
 
 function waitForVoicePlayback() {
   return new Promise((resolve) => {
-    if (voiceAudio.ended || voiceAudio.paused) {
+    if (voiceAudio.ended) {
       resolve();
       return;
     }
-    voiceAudio.addEventListener("ended", resolve, { once: true });
-    voiceAudio.addEventListener("error", resolve, { once: true });
+
+    const finish = () => {
+      voiceAudio.removeEventListener("ended", finish);
+      voiceAudio.removeEventListener("error", finish);
+      voiceAudio.removeEventListener("pause", onPause);
+      resolve();
+    };
+
+    const onPause = () => {
+      if (voiceAudio.ended) {
+        finish();
+        return;
+      }
+      const duration = Number(voiceAudio.duration);
+      if (Number.isFinite(duration) && duration > 0 && voiceAudio.currentTime >= duration - 0.05) {
+        finish();
+      }
+    };
+
+    voiceAudio.addEventListener("ended", finish, { once: true });
+    voiceAudio.addEventListener("error", finish, { once: true });
+    if (!voiceAudio.paused) {
+      voiceAudio.addEventListener("pause", onPause);
+    }
   });
 }
 
