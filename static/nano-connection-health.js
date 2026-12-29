@@ -1,10 +1,6 @@
 const BLOCKING_HEALTH_CHECK_NAMES = new Set(["database", "python_packages"]);
 
-const CONNECTION_UNREACHABLE_HINT =
-  "The Pi API is not responding.\n" +
-  "On the Pi, check logs: sudo journalctl -u nano-core -n 30 --no-pager\n" +
-  "After an update: cd /home/nano/nano-core && .venv/bin/pip install -e .\n" +
-  "Then: sudo systemctl restart nano-core";
+const CONNECTION_UNREACHABLE_HINT = "On the Pi: journalctl -u nano-core -n 30";
 
 class ConnectionHealthError extends Error {
   constructor(kind, message, payload = null) {
@@ -19,10 +15,20 @@ function isConnectionHealthError(error) {
   return error instanceof ConnectionHealthError || error?.name === "ConnectionHealthError";
 }
 
+function firstSentence(text) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) {
+    return "";
+  }
+  const match = trimmed.match(/^[^.\n]+[.]?/);
+  return (match ? match[0] : trimmed).trim();
+}
+
 function formatHealthCheckDetail(check) {
-  const name = String(check?.name || "check").trim();
-  const detail = String(check?.detail || "Check failed.").trim();
-  return `${name}: ${detail}`;
+  const detail = firstSentence(check?.detail) || String(check?.name || "check").trim();
+  return detail.replace(/^Missing Python package:\s*/i, "Missing ")
+    .replace(/\s*On the Pi run:.*$/i, "")
+    .trim();
 }
 
 function formatFailedHealthChecks(checks, { names = null } = {}) {
@@ -39,7 +45,7 @@ function formatFailedHealthChecks(checks, { names = null } = {}) {
   if (!failed.length) {
     return "";
   }
-  return failed.map(formatHealthCheckDetail).join("\n");
+  return failed.map(formatHealthCheckDetail).join(" · ");
 }
 
 function getBlockingHealthFailures(checks) {
@@ -60,12 +66,41 @@ function getNonBlockingHealthWarnings(checks) {
 function describeConnectionReachabilityError(error) {
   const message = String(error?.message || "").trim();
   if (message.includes("Wrong API key")) {
-    return message;
+    return "API key rejected.";
   }
-  if (message && !message.includes("Could not reach the API")) {
-    return `${message}\n\n${CONNECTION_UNREACHABLE_HINT}`;
+  if (/timed out|did not answer in time/i.test(message)) {
+    return "Pi API timed out.";
   }
-  return `The Pi API is not responding.\n\n${CONNECTION_UNREACHABLE_HINT}`;
+  if (message.startsWith("Health check failed")) {
+    return message.replace(/Health check failed \(\d+\)\./, "Health check failed.");
+  }
+  if (message && !/could not reach/i.test(message)) {
+    return firstSentence(message) || "Pi not responding.";
+  }
+  return "Pi not responding.";
+}
+
+function connectionReachabilityHintLine() {
+  return CONNECTION_UNREACHABLE_HINT;
+}
+
+function compactConnectionMessage(message, options = {}) {
+  const maxLines = typeof options.maxLines === "number" ? options.maxLines : 1;
+  const lines = String(message || "")
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => firstSentence(line))
+    .filter(Boolean);
+  if (!lines.length) {
+    return "";
+  }
+  const unique = [...new Set(lines)];
+  if (maxLines <= 1) {
+    const joined = unique.join(" · ");
+    return joined.length > 96 ? `${joined.slice(0, 93)}…` : joined;
+  }
+  return unique.slice(0, maxLines).join(" · ");
 }
 
 function buildHealthStatusDetail(payload) {
@@ -73,9 +108,9 @@ function buildHealthStatusDetail(payload) {
   const status = payload?.status ? String(payload.status) : "ok";
   const warnings = formatFailedHealthChecks(getNonBlockingHealthWarnings(payload?.checks));
   if (warnings) {
-    return `Reachable — ${app} (${status}).\n${warnings}`;
+    return `${app} (${status}). ${warnings}`;
   }
-  return `Reachable — ${app} (${status}).`;
+  return `${app} (${status}).`;
 }
 
 window.ConnectionHealthError = ConnectionHealthError;
@@ -84,6 +119,8 @@ window.formatFailedHealthChecks = formatFailedHealthChecks;
 window.getBlockingHealthFailures = getBlockingHealthFailures;
 window.getNonBlockingHealthWarnings = getNonBlockingHealthWarnings;
 window.describeConnectionReachabilityError = describeConnectionReachabilityError;
+window.connectionReachabilityHintLine = connectionReachabilityHintLine;
+window.compactConnectionMessage = compactConnectionMessage;
 window.buildHealthStatusDetail = buildHealthStatusDetail;
 window.CONNECTION_UNREACHABLE_HINT = CONNECTION_UNREACHABLE_HINT;
 window.BLOCKING_HEALTH_CHECK_NAMES = BLOCKING_HEALTH_CHECK_NAMES;

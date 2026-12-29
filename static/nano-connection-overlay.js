@@ -349,7 +349,7 @@ function showConnectionOverlayFailure(message, options = {}) {
   const thoughtsHost = overlay.querySelector("#nano-connection-thoughts");
   if (typeof showConnectionThoughts === "function" && thoughtsHost) {
     const variant = options.variant === "warn" ? "warn" : "error";
-    showConnectionThoughts(thoughtsHost, fullMessage, { variant });
+    showConnectionThoughts(thoughtsHost, fullMessage, { variant, maxLines: 1 });
   }
   const detail =
     typeof summarizeConnectionDetail === "function"
@@ -357,7 +357,7 @@ function showConnectionOverlayFailure(message, options = {}) {
       : fullMessage;
   void setConnectionOverlayHeadline(headline);
   void setConnectionOverlayDetail(
-    detail.includes("\n") ? detail.split("\n")[0] : detail || "Something on the Pi needs a look.",
+    detail || "Pi not responding.",
   );
   overlay.classList.add("is-failed");
   document.body.classList.add("nano-connection-mode--failed");

@@ -1,16 +1,26 @@
-const CONNECTION_THOUGHT_STAGGER_MS = 880;
-const CONNECTION_THOUGHT_LIFETIME_MS = 5200;
-const CONNECTION_THOUGHT_MAX_LINES = 6;
-const CONNECTION_THOUGHT_RECENT_MAX = 24;
+const CONNECTION_THOUGHT_LIFETIME_MS = 3200;
+const CONNECTION_THOUGHT_LIFETIME_LITE_MS = 2400;
+const CONNECTION_THOUGHT_MAX_LINES = 2;
 
 const connectionThoughtRecentKeys = new Set();
 const connectionThoughtRecentQueue = [];
+const CONNECTION_THOUGHT_RECENT_MAX = 16;
 
 function connectionThoughtsReducedMotion() {
-  if (typeof shouldReduceHeavyMotion === "function") {
-    return shouldReduceHeavyMotion();
-  }
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+}
+
+function connectionThoughtsLiteMode() {
+  if (typeof isLowSpecModeEnabled === "function") {
+    return isLowSpecModeEnabled();
+  }
+  return document.documentElement.classList.contains("nano-low-spec");
+}
+
+function connectionThoughtLifetimeMs() {
+  return connectionThoughtsLiteMode()
+    ? CONNECTION_THOUGHT_LIFETIME_LITE_MS
+    : CONNECTION_THOUGHT_LIFETIME_MS;
 }
 
 function rememberThoughtKey(key) {
@@ -46,18 +56,16 @@ function parseConnectionThoughtLines(message, maxLines = CONNECTION_THOUGHT_MAX_
 }
 
 function summarizeConnectionDetail(message) {
-  const lines = parseConnectionThoughtLines(message, 12);
-  if (!lines.length) {
-    return "";
+  const compact =
+    typeof compactConnectionMessage === "function" ? compactConnectionMessage(message) : "";
+  if (compact) {
+    return compact;
   }
-  if (lines.length === 1) {
-    return lines[0];
+  const line = parseConnectionThoughtLines(message, 1)[0] || "";
+  if (line.length > 88) {
+    return `${line.slice(0, 85)}…`;
   }
-  const first = lines[0];
-  if (first.length > 96) {
-    return `${first.slice(0, 93)}…`;
-  }
-  return `${first} (+${lines.length - 1} more)`;
+  return line;
 }
 
 function clearConnectionThoughts(host) {
@@ -65,7 +73,7 @@ function clearConnectionThoughts(host) {
     return;
   }
   host.replaceChildren();
-  host.classList.remove("connection-thought-stage--active", "connection-thought-stage--pulse");
+  host.classList.remove("connection-thought-stage--active");
 }
 
 function appendConnectionThought(host, text, variant = "error", options = {}) {
@@ -82,24 +90,35 @@ function appendConnectionThought(host, text, variant = "error", options = {}) {
   if (options.probe === true) {
     thought.classList.add("connection-thought--probe");
   }
+  if (connectionThoughtsLiteMode()) {
+    thought.classList.add("connection-thought--lite");
+  }
   thought.textContent = text;
-  const drift = (Math.random() - 0.5) * 16;
-  const lift = 36 + Math.random() * 18;
-  thought.style.setProperty("--thought-drift", `${drift.toFixed(1)}px`);
-  thought.style.setProperty("--thought-lift", `-${lift.toFixed(0)}px`);
   host.appendChild(thought);
-  host.classList.add("connection-thought-stage--active", "connection-thought-stage--pulse");
+  host.classList.add("connection-thought-stage--active");
+
+  if (connectionThoughtsReducedMotion()) {
+    thought.classList.add("connection-thought--static");
+    return;
+  }
+
+  requestAnimationFrame(() => {
+    thought.classList.add("is-visible");
+  });
+
+  const lifetimeMs = connectionThoughtLifetimeMs();
+  const fadeLeadMs = connectionThoughtsLiteMode() ? 280 : 380;
 
   window.setTimeout(() => {
     thought.classList.add("is-leaving");
-  }, CONNECTION_THOUGHT_LIFETIME_MS - 520);
+  }, lifetimeMs - fadeLeadMs);
 
   window.setTimeout(() => {
     thought.remove();
     if (!host.childElementCount) {
-      host.classList.remove("connection-thought-stage--active", "connection-thought-stage--pulse");
+      host.classList.remove("connection-thought-stage--active");
     }
-  }, CONNECTION_THOUGHT_LIFETIME_MS);
+  }, lifetimeMs);
 }
 
 function pushConnectionThought(host, text, variant = "error", options = {}) {
@@ -107,47 +126,55 @@ function pushConnectionThought(host, text, variant = "error", options = {}) {
 }
 
 function showConnectionThoughts(host, message, options = {}) {
+  if (!host) {
+    return;
+  }
   if (options.replace !== false) {
     clearConnectionThoughts(host);
   }
   const variant = options.variant === "warn" || options.variant === "info" ? options.variant : "error";
-  const lines = parseConnectionThoughtLines(message, options.maxLines || CONNECTION_THOUGHT_MAX_LINES);
+  const body =
+    typeof compactConnectionMessage === "function"
+      ? compactConnectionMessage(message, { maxLines: options.maxLines || CONNECTION_THOUGHT_MAX_LINES })
+      : "";
+  const lines = body
+    ? [body]
+    : parseConnectionThoughtLines(message, options.maxLines || CONNECTION_THOUGHT_MAX_LINES);
   if (!lines.length) {
     return;
   }
 
-  if (connectionThoughtsReducedMotion()) {
-    const thought = document.createElement("p");
-    thought.className = `connection-thought connection-thought--${variant} connection-thought--static`;
-    thought.textContent = lines.join(" · ");
-    host.appendChild(thought);
-    host.classList.add("connection-thought-stage--active");
-    return;
-  }
-
-  lines.forEach((line, index) => {
-    window.setTimeout(() => {
-      appendConnectionThought(host, line, variant, { dedupe: false });
-    }, index * CONNECTION_THOUGHT_STAGGER_MS);
+  lines.forEach((line) => {
+    appendConnectionThought(host, line, variant, { dedupe: false });
   });
 }
 
 function pickProbeThoughtLine(message, attempt) {
-  const lines = parseConnectionThoughtLines(message, 10);
+  const short =
+    typeof compactConnectionMessage === "function" ? compactConnectionMessage(message) : "";
+  if (short) {
+    return short;
+  }
+  const lines = parseConnectionThoughtLines(message, 4);
   if (!lines.length) {
-    return attempt <= 1 ? "No answer from the Pi yet." : "Still probing the Pi…";
+    return attempt <= 1 ? "Pi not responding." : "Still waiting for the Pi…";
   }
   if (attempt <= 1) {
     return lines[0];
   }
-  const index = Math.min(attempt - 1, lines.length - 1);
-  return lines[index];
+  if (typeof connectionReachabilityHintLine === "function") {
+    const hint = connectionReachabilityHintLine();
+    if (hint) {
+      return hint;
+    }
+  }
+  return lines[Math.min(attempt - 1, lines.length - 1)];
 }
 
 function surfaceOverlayProbeThought(message, attempt, variant = "error") {
   const overlay = document.getElementById("nano-connection-overlay");
   const host = overlay?.querySelector("#nano-connection-thoughts");
-  if (!host || typeof pushConnectionThought !== "function") {
+  if (!host) {
     return;
   }
   const line = pickProbeThoughtLine(message, attempt);

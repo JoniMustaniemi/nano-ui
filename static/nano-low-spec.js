@@ -14,9 +14,9 @@ function loadLowSpecModeEnabled() {
       return true;
     }
   } catch (_error) {
-    return true;
+    return false;
   }
-  return true;
+  return false;
 }
 
 function saveLowSpecModeEnabled(enabled) {

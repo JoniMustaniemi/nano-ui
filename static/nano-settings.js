@@ -9,7 +9,6 @@ const connectionStatusCard = document.getElementById("connection-status-card");
 let connectionPollAbort = null;
 let connectionCompleting = false;
 let connectionProbeDiagnosed = false;
-let connectionProbeSettingsOpened = false;
 
 function refreshConnectionFields() {
   if (!connectionUrlInput || !connectionKeyInput) {
@@ -31,31 +30,16 @@ function setConnectionStatusPresentation(state, label, detail = "") {
     connectionStatusBadge.textContent = label;
   }
   const message = (detail || "").trim();
-  let visibleMessage = message;
   const thoughtHost = document.getElementById("connection-thought-stage");
-  if (thoughtHost && typeof showConnectionThoughts === "function") {
-    if (state === "error" && message) {
-      showConnectionThoughts(thoughtHost, message, { variant: "error" });
-      visibleMessage =
-        typeof summarizeConnectionDetail === "function"
-          ? summarizeConnectionDetail(message)
-          : message;
-    } else if (state === "connected" && message.includes("\n")) {
-      const lines =
-        typeof parseConnectionThoughtLines === "function"
-          ? parseConnectionThoughtLines(message, 12)
-          : message.split("\n").map((line) => line.trim()).filter(Boolean);
-      const warnBody = lines.length > 1 ? lines.slice(1).join("\n") : "";
-      if (warnBody) {
-        showConnectionThoughts(thoughtHost, warnBody, { variant: "warn" });
-      } else if (typeof clearConnectionThoughts === "function") {
-        clearConnectionThoughts(thoughtHost);
-      }
-      visibleMessage = lines[0] || message;
-    } else if (typeof clearConnectionThoughts === "function") {
-      clearConnectionThoughts(thoughtHost);
-    }
+  if (thoughtHost && typeof clearConnectionThoughts === "function") {
+    clearConnectionThoughts(thoughtHost);
   }
+  const visibleMessage =
+    typeof compactConnectionMessage === "function"
+      ? compactConnectionMessage(message) || message
+      : typeof summarizeConnectionDetail === "function"
+        ? summarizeConnectionDetail(message) || message
+        : message;
   const connectionAppLead = document.getElementById("connection-app-lead");
   if (connectionAppLead) {
     connectionAppLead.textContent = visibleMessage
@@ -212,9 +196,6 @@ function handleConnectionFailure(message, options = {}) {
     const variant = options.kind === "unhealthy" ? "warn" : options.variant || "error";
     showConnectionOverlayFailure(message, { ...options, variant });
   }
-  requestAnimationFrame(() => {
-    void openConnectionSettings();
-  });
 }
 
 function handleConnectionAuthFailure(message) {
@@ -233,12 +214,13 @@ function presentConnectionProbeDiagnosis(resolved) {
 
   const overlay = document.getElementById("nano-connection-overlay");
   if (overlay) {
-    overlay.classList.add("is-failed", "is-probing-trouble");
+    overlay.classList.add("is-failed");
     const thoughtsHost = overlay.querySelector("#nano-connection-thoughts");
     if (thoughtsHost && typeof showConnectionThoughts === "function") {
       showConnectionThoughts(thoughtsHost, resolved.message, {
         variant: resolved.variant === "warn" ? "warn" : "error",
         replace: true,
+        maxLines: 1,
       });
     }
     if (typeof setConnectionOverlayHeadline === "function") {
@@ -249,7 +231,7 @@ function presentConnectionProbeDiagnosis(resolved) {
         typeof summarizeConnectionDetail === "function"
           ? summarizeConnectionDetail(resolved.message)
           : resolved.message;
-      void setConnectionOverlayDetail(short || "The Pi may be down or still starting.");
+      void setConnectionOverlayDetail(short || "Pi not responding.");
     }
     if (typeof setConnectionParticlesFailed === "function") {
       setConnectionParticlesFailed();
@@ -257,13 +239,6 @@ function presentConnectionProbeDiagnosis(resolved) {
   }
 
   setConnectionStatusPresentation("error", "Can't reach Pi", resolved.message);
-
-  if (!connectionProbeSettingsOpened) {
-    connectionProbeSettingsOpened = true;
-    requestAnimationFrame(() => {
-      void openConnectionSettings();
-    });
-  }
 }
 
 function delayConnectionProbe(ms) {
@@ -407,7 +382,6 @@ function stopConnectionPoll() {
 function startConnectionPoll() {
   stopConnectionPoll();
   connectionProbeDiagnosed = false;
-  connectionProbeSettingsOpened = false;
   if (typeof resetConnectionThoughtMemory === "function") {
     resetConnectionThoughtMemory();
   }

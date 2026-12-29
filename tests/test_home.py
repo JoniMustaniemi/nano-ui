@@ -693,6 +693,7 @@ def test_connection_hardening() -> None:
     assert "showConnectionThoughts" in thoughts_js
     assert "nano-connection-thoughts" in overlay_js
     assert "describeConnectionReachabilityError" in health_js
+    assert "compactConnectionMessage" in health_js
     assert "getBlockingHealthFailures" in health_js
     assert "python_packages" in health_js
     assert "classifyConnectionError" in settings_js
