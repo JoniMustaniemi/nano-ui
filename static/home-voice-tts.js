@@ -185,11 +185,11 @@ async function playVoice(text, options = {}) {
   }
   if (!content) {
     resumeAnswerClearAfterSpeech();
-    return;
+    return false;
   }
   if (!voiceAvailable && !forcePlayback) {
     resumeAnswerClearAfterSpeech();
-    return;
+    return false;
   }
   const playback = voicePlaybackQueue.then(() => playVoiceNow(text, options));
   voicePlaybackQueue = playback.catch(() => undefined);
@@ -201,7 +201,7 @@ async function playVoiceNow(text, options = {}) {
   const suspendListening = options.suspendWakeListening !== false;
   const line = String(text || "").trim();
   if ((!voiceAvailable && !forcePlayback) || !line) {
-    return;
+    return false;
   }
   if (suspendListening) {
     suspendWakeListening("speaking");
@@ -223,8 +223,12 @@ async function playVoiceNow(text, options = {}) {
       startVoiceLevelMonitor();
     }
     await waitForVoicePlayback();
+    return true;
   } catch (error) {
-    replyStatus.textContent = `I answered, but voice playback failed: ${error.message}`;
+    if (options.suppressPlaybackErrorStatus !== true && replyStatus) {
+      replyStatus.textContent = `I answered, but voice playback failed: ${error.message}`;
+    }
+    return false;
   } finally {
     stopVoiceLevelMonitor();
     speakingActive = false;

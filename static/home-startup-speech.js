@@ -1,3 +1,10 @@
+function retryPendingEssenceArrivalSpeech() {
+  if (typeof replayPendingEssenceArrivalSpeech === "function") {
+    return replayPendingEssenceArrivalSpeech();
+  }
+  return Promise.resolve();
+}
+
 async function waitForInitSessionSpeech() {
   if (typeof nanoEssenceArrivalInFlight !== "undefined" && nanoEssenceArrivalInFlight) {
     await nanoEssenceArrivalInFlight;

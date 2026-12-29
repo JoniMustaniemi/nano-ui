@@ -483,6 +483,9 @@ def test_browser_voice_sends_text_to_pi() -> None:
         1,
     )[0]
     assert startup_gesture_fn.index("maybeStartListeningAfterGesture") < startup_gesture_fn.index(
+        "retryPendingEssenceArrivalSpeech"
+    )
+    assert startup_gesture_fn.index("retryPendingEssenceArrivalSpeech") < startup_gesture_fn.index(
         "retryPendingBootGreetingSpeech"
     )
     assert "any-pointer: coarse" in voice_js
@@ -513,6 +516,8 @@ def test_browser_voice_sends_text_to_pi() -> None:
     play_voice_fn = tts_js.split("async function playVoiceNow", 1)[1].rsplit("}", 1)[0]
     assert 'suspendWakeListening("speaking")' in play_voice_fn
     assert "fetchSpokenWavBlob" in play_voice_fn
+    assert "return true" in play_voice_fn
+    assert "return false" in play_voice_fn
     assert "restartWakeWordListening()" not in play_voice_fn
     gesture_fn = playback_js.split("function maybeStartListeningAfterGesture", 1)[1].split(
         "function pushVoiceLevelToEssence",
@@ -1045,10 +1050,20 @@ def test_keyboard_compose_gesture() -> None:
     assert "nano-essence-welcome-visible" in arrival_js
     assert "isEssenceArrivalSuppressingCopy" in arrival_js
     assert "presentEssenceArrivalLine" in arrival_js
+    assert "forcePlayback: true" in arrival_js
+    assert "replayPendingEssenceArrivalSpeech" in arrival_js
     assert "onRevealComplete" in (STATIC_DIR / "home-ui-answer.js").read_text(encoding="utf-8")
     assert "nano-essence-welcome-visible" in layout_css
     bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
     assert "initAppWithEssenceArrival" in bootstrap_js
+    init_arrival_fn = bootstrap_js.split("async function initAppWithEssenceArrival", 1)[1].split(
+        "async function completeStartupAfterConnection",
+        1,
+    )[0]
+    assert "fetchVoiceStatus" in init_arrival_fn
+    assert init_arrival_fn.index("fetchVoiceStatus") < init_arrival_fn.index(
+        "maybePlayNanoEssenceArrivalIntro"
+    )
     assert "beginNanoEssenceArrivalChrome" in bootstrap_js
     assert "nano-essence-arriving" in layout_css
     assert '"slot"' in materialize_js
@@ -1871,6 +1886,7 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     assert "announceAndroidVoiceTranscribe" not in voice_js
     startup_speech_js = (STATIC_DIR / "home-startup-speech.js").read_text(encoding="utf-8")
     assert "waitForInitSessionSpeech" in startup_speech_js
+    assert "retryPendingEssenceArrivalSpeech" in startup_speech_js
     bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
     assert "arrivalPromise" not in bootstrap_js
     transcribe_pool = state_js.split("const DEFAULT_VOICE_TRANSCRIBE_ACK_POOL = [", 1)[1].split("];", 1)[0]

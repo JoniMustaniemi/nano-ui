@@ -3,6 +3,8 @@ const NANO_ESSENCE_ARRIVAL_FOLLOW_UP = "How can I be of assistance?";
 const NANO_ESSENCE_ARRIVAL_LINE_GAP_MS = 260;
 
 let nanoEssenceArrivalInFlight = null;
+let pendingEssenceArrivalSpeechLines = null;
+let essenceArrivalSpeechRetryPromise = null;
 
 function shouldPlayNanoEssenceArrival() {
   if (document.body.classList.contains("nano-connection-active")) {
@@ -101,11 +103,25 @@ function finishEssenceArrivalCopy() {
   }
 }
 
+function queuePendingEssenceArrivalSpeech(lines) {
+  const pending = (Array.isArray(lines) ? lines : [])
+    .map((entry) => String(entry || "").trim())
+    .filter(Boolean);
+  if (!pending.length) {
+    return;
+  }
+  pendingEssenceArrivalSpeechLines = pending;
+}
+
+function canAttemptEssenceArrivalSpeech() {
+  return typeof playVoice === "function";
+}
+
 function presentEssenceArrivalLine(line, { endSequence = false } = {}) {
   return new Promise((resolve) => {
     const SPEECH_LEAD_MS = 380;
     let rollingDone = false;
-    let speechDone = typeof voiceAvailable === "undefined" || !voiceAvailable;
+    let speechDone = !canAttemptEssenceArrivalSpeech();
 
     const finalize = () => {
       if (!rollingDone || !speechDone) {
@@ -122,11 +138,31 @@ function presentEssenceArrivalLine(line, { endSequence = false } = {}) {
     document.body.classList.add("nano-essence-welcome-visible");
 
     window.setTimeout(async () => {
-      if (voiceAvailable && typeof playVoice === "function") {
-        try {
-          await playVoice(line);
-        } catch (_error) {
-          // Rolling text still shows the welcome line.
+      if (canAttemptEssenceArrivalSpeech()) {
+        const spoke = await playVoice(line, {
+          forcePlayback: true,
+          suppressPlaybackErrorStatus: true,
+        });
+        if (spoke) {
+          if (Array.isArray(pendingEssenceArrivalSpeechLines)) {
+            const trimmed = String(line || "").trim();
+            const index = pendingEssenceArrivalSpeechLines.findIndex(
+              (entry) => String(entry || "").trim() === trimmed,
+            );
+            if (index >= 0) {
+              pendingEssenceArrivalSpeechLines.splice(index, 1);
+            }
+            if (!pendingEssenceArrivalSpeechLines.length) {
+              pendingEssenceArrivalSpeechLines = null;
+            }
+          }
+        } else {
+          const backlog = Array.isArray(pendingEssenceArrivalSpeechLines)
+            ? pendingEssenceArrivalSpeechLines
+            : [];
+          if (!backlog.some((entry) => String(entry || "").trim() === String(line || "").trim())) {
+            queuePendingEssenceArrivalSpeech([line, ...backlog]);
+          }
         }
       }
       speechDone = true;
@@ -143,8 +179,7 @@ function presentEssenceArrivalLine(line, { endSequence = false } = {}) {
     setAnswer(line, {
       animate: true,
       bypassSpeechGuard: true,
-      deferClearUntilSpeech:
-        typeof voiceAvailable !== "undefined" && voiceAvailable,
+      deferClearUntilSpeech: canAttemptEssenceArrivalSpeech(),
       onRevealComplete: () => {
         rollingDone = true;
         finalize();
@@ -162,14 +197,51 @@ async function speakNanoEssenceArrivalWelcome(welcome) {
     finishEssenceArrivalCopy();
     return;
   }
+  const welcomeSpeechLines = [introLine, followUpLine].filter(Boolean);
+  pendingEssenceArrivalSpeechLines = welcomeSpeechLines.length ? [...welcomeSpeechLines] : null;
   await new Promise((resolve) => window.setTimeout(resolve, 220));
   await presentEssenceArrivalLine(introLine);
   if (!followUpLine) {
     finishEssenceArrivalCopy();
     return;
   }
-  await new Promise((resolve) => window.setTimeout(resolve, NANO_ESSENCE_ARRIVAL_LINE_GAP_MS));
+  if (!pendingEssenceArrivalSpeechLines) {
+    await new Promise((resolve) => window.setTimeout(resolve, NANO_ESSENCE_ARRIVAL_LINE_GAP_MS));
+  }
   await presentEssenceArrivalLine(followUpLine, { endSequence: true });
+}
+
+async function replayPendingEssenceArrivalSpeech() {
+  if (essenceArrivalSpeechRetryPromise) {
+    return essenceArrivalSpeechRetryPromise;
+  }
+  const lines = Array.isArray(pendingEssenceArrivalSpeechLines)
+    ? pendingEssenceArrivalSpeechLines.filter((line) => String(line || "").trim())
+    : [];
+  if (!lines.length || typeof playVoice !== "function") {
+    return;
+  }
+  essenceArrivalSpeechRetryPromise = (async () => {
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      const spoke = await playVoice(line, {
+        forcePlayback: true,
+        skipAnswerUpdate: true,
+        suppressPlaybackErrorStatus: true,
+        suspendWakeListening: false,
+      });
+      if (!spoke) {
+        queuePendingEssenceArrivalSpeech(lines.slice(index));
+        return;
+      }
+    }
+    pendingEssenceArrivalSpeechLines = null;
+  })();
+  try {
+    await essenceArrivalSpeechRetryPromise;
+  } finally {
+    essenceArrivalSpeechRetryPromise = null;
+  }
 }
 
 async function runNanoEssenceArrivalIntro() {
