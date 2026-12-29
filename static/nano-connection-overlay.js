@@ -193,6 +193,11 @@ function ensureConnectionOverlay() {
     <canvas class="nano-connection-particles" aria-hidden="true"></canvas>
     <div class="nano-connection-shell" role="status" aria-live="polite">
       <div class="nano-connection-copy">
+        <div
+          id="nano-connection-thoughts"
+          class="connection-thought-stage connection-thought-stage--overlay"
+          aria-live="polite"
+        ></div>
         <h2 id="nano-connection-headline" class="nano-connection-headline"></h2>
         <p id="nano-connection-detail" class="nano-connection-detail"></p>
       </div>
@@ -210,6 +215,7 @@ function clearConnectionOverlayBodyClasses() {
     "nano-connection-mode--connecting",
     "nano-connection-mode--rebooting",
     "nano-connection-mode--restarting",
+    "nano-connection-mode--failed",
   );
 }
 
@@ -335,13 +341,26 @@ function updateConnectionOverlayDetail(text) {
   void setConnectionOverlayDetail(text);
 }
 
-function showConnectionOverlayFailure(message) {
+function showConnectionOverlayFailure(message, options = {}) {
   const overlay = ensureConnectionOverlay();
   stopConnectionOverlayMessages();
+  const headline = String(options.headline || "Can't reach Nano").trim();
+  const fullMessage = String(message || "Could not reconnect. Check the Pi and try again.").trim();
+  const thoughtsHost = overlay.querySelector("#nano-connection-thoughts");
+  if (typeof showConnectionThoughts === "function" && thoughtsHost) {
+    const variant = options.variant === "warn" ? "warn" : "error";
+    showConnectionThoughts(thoughtsHost, fullMessage, { variant });
+  }
+  const detail =
+    typeof summarizeConnectionDetail === "function"
+      ? summarizeConnectionDetail(fullMessage)
+      : fullMessage;
+  void setConnectionOverlayHeadline(headline);
   void setConnectionOverlayDetail(
-    message || "Could not reconnect. Check the Pi and try again.",
+    detail.includes("\n") ? detail.split("\n")[0] : detail || "Something on the Pi needs a look.",
   );
   overlay.classList.add("is-failed");
+  document.body.classList.add("nano-connection-mode--failed");
   overlay.hidden = false;
   if (typeof setConnectionParticlesFailed === "function") {
     setConnectionParticlesFailed();
@@ -372,8 +391,12 @@ async function playConnectionOverlaySuccess() {
 function hideConnectionOverlay() {
   const overlay = document.getElementById("nano-connection-overlay");
   if (overlay) {
+    const thoughtsHost = overlay.querySelector("#nano-connection-thoughts");
+    if (typeof clearConnectionThoughts === "function") {
+      clearConnectionThoughts(thoughtsHost);
+    }
     overlay.hidden = true;
-    overlay.classList.remove("is-success", "is-leaving", "is-failed");
+    overlay.classList.remove("is-success", "is-leaving", "is-failed", "is-probing-trouble");
     overlay.querySelectorAll(".nano-connection-headline, .nano-connection-detail").forEach((element) => {
       cancelConnectionDecode(element);
       element.classList.remove("is-decoded", "is-shimmer");

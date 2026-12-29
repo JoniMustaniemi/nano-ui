@@ -2537,6 +2537,11 @@ body.inputs-locked .bottom-bar-btn:disabled {
   display: none;
 }
 
+.connection-status-card__detail--multiline {
+  white-space: pre-line;
+  text-align: left;
+}
+
 .commands-connection-footer {
   display: flex;
   justify-content: center;

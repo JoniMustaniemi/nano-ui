@@ -192,6 +192,8 @@ def test_homepage_uses_remote_api_client() -> None:
     html_text = _load_index_html()
 
     assert "./static/nano-api.js" in html_text
+    assert "./static/nano-connection-health.js" in html_text
+    assert "./static/nano-connection-thoughts.js" in html_text
     assert "./static/nano-connection-overlay.js" in html_text
     assert "./static/nano-connection-particles.js" in html_text
     assert html_text.index("nano-connection-particles.js") < html_text.index("nano-connection-overlay.js")
@@ -603,6 +605,7 @@ def test_connection_settings_in_commands_panel() -> None:
     assert "isHiddenToolCategoryView" in (STATIC_DIR / "home-tool-commands-render.js").read_text(
         encoding="utf-8"
     )
+    assert 'id="connection-thought-stage"' in html_text
     assert 'id="connection-status-badge"' in html_text
     assert 'id="view-modal-subtitle"' in html_text
     assert "tool-category-panel-host" in html_text
@@ -673,6 +676,7 @@ def test_connection_settings_in_commands_panel() -> None:
 def test_connection_hardening() -> None:
     api_js = (STATIC_DIR / "nano-api.js").read_text(encoding="utf-8")
     settings_js = (STATIC_DIR / "nano-settings.js").read_text(encoding="utf-8")
+    health_js = (STATIC_DIR / "nano-connection-health.js").read_text(encoding="utf-8")
     activity_js = (STATIC_DIR / "home-activity.js").read_text(encoding="utf-8")
     events_js = (STATIC_DIR / "home-events.js").read_text(encoding="utf-8")
     proxy_js = (Path(__file__).resolve().parents[1] / "functions" / "api" / "[[path]].js").read_text(
@@ -684,6 +688,18 @@ def test_connection_hardening() -> None:
     assert "NANO_WRONG_API_KEY_MESSAGE" in settings_js
     assert "isUnauthorizedResponse(response)" in settings_js
     assert "getStoredUrlValidationError" in settings_js
+    thoughts_js = (STATIC_DIR / "nano-connection-thoughts.js").read_text(encoding="utf-8")
+    overlay_js = (STATIC_DIR / "nano-connection-overlay.js").read_text(encoding="utf-8")
+    assert "showConnectionThoughts" in thoughts_js
+    assert "nano-connection-thoughts" in overlay_js
+    assert "describeConnectionReachabilityError" in health_js
+    assert "getBlockingHealthFailures" in health_js
+    assert "python_packages" in health_js
+    assert "classifyConnectionError" in settings_js
+    assert "CONNECTION_PROBE_INTERVAL_MS" in settings_js
+    assert "CONNECTION_PROBE_FAILS_FOR_DIAGNOSIS" in settings_js
+    assert "surfaceOverlayProbeThought" in thoughts_js
+    assert "presentConnectionProbeDiagnosis" in settings_js
     assert "isUnauthorizedResponse(response)" in activity_js
     assert "NANO_WRONG_API_KEY_MESSAGE" in activity_js
     assert "closeActivityEventSource();" in events_js.split("source.onerror = () => {", 1)[1]

@@ -23,9 +23,11 @@
 
 <script src="./config.js"></script>
 <script defer src="./static/nano-api.js?v=3"></script>
+<script defer src="./static/nano-connection-health.js?v=1"></script>
+<script defer src="./static/nano-connection-thoughts.js?v=2"></script>
 <script defer src="./static/nano-connection-particles.js?v=7"></script>
-<script defer src="./static/nano-connection-overlay.js?v=2"></script>
-<script defer src="./static/nano-settings.js?v=4"></script>
+<script defer src="./static/nano-connection-overlay.js?v=3"></script>
+<script defer src="./static/nano-settings.js?v=5"></script>
 <script src="./static/nano-low-spec.js?v=1"></script>
 <script type="importmap">
 {
@@ -666,6 +668,11 @@ aria-labelledby="view-modal-title"
 <label class="connection-label" for="nano-connection-key">API key</label>
 <input id="nano-connection-key" class="connection-input" type="password" placeholder="Same as API_KEY on the Pi" autocomplete="off" />
 </div>
+<div
+  id="connection-thought-stage"
+  class="connection-thought-stage connection-thought-stage--panel"
+  aria-live="polite"
+></div>
 <div id="connection-status-card" class="connection-status-card" data-state="unknown" aria-live="polite">
 <div class="connection-status-card__head">
 <span class="connection-status-card__dot" aria-hidden="true"></span>
