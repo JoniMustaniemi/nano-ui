@@ -66,6 +66,9 @@ async function bootstrap() {
     }
     applyVoiceVolume();
     await loadAndRenderToolCommands();
+    if (typeof waitForInitSessionSpeech === "function") {
+      await waitForInitSessionSpeech();
+    }
     await connectBrowserMicrophoneIfEnabled();
     const lastEventId = Array.isArray(snapshot.events)
       ? snapshot.events.reduce((maxId, event) => {
