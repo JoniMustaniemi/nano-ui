@@ -18,9 +18,9 @@ function applyWeather(data) {
   if (data?.display) {
     weatherChip.textContent = data.display;
     weatherChip.removeAttribute("hidden");
-  if (typeof syncStatusMetaStrip === "function") {
-    syncStatusMetaStrip();
-  }
+    if (typeof syncStatusMetaStrip === "function") {
+      syncStatusMetaStrip();
+    }
     return;
   }
   const temperature = data?.temperature_c;
@@ -46,12 +46,7 @@ function getCurrentPosition() {
   });
 }
 
-async function initWeatherOnce() {
-  if (weatherInitAttempted || !weatherChip) {
-    return;
-  }
-  weatherInitAttempted = true;
-
+async function reportBrowserLocationIfPossible() {
   if (!window.isSecureContext || !navigator.geolocation) {
     return;
   }
@@ -71,20 +66,18 @@ async function initWeatherOnce() {
     body.accuracy_m = position.coords.accuracy;
   }
 
-  let locRes;
   try {
-    locRes = await nanoFetch("/api/location", {
+    await nanoFetch("/api/location", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
   } catch (_error) {
-    return;
+    /* keep last server location */
   }
-  if (!locRes.ok) {
-    return;
-  }
+}
 
+async function fetchAndApplyCurrentWeather() {
   let weatherRes;
   try {
     weatherRes = await nanoFetch("/api/weather/current");
@@ -100,4 +93,14 @@ async function initWeatherOnce() {
   } catch (_error) {
     return;
   }
+}
+
+async function initWeatherOnce() {
+  if (weatherInitAttempted || !weatherChip) {
+    return;
+  }
+  weatherInitAttempted = true;
+
+  await reportBrowserLocationIfPossible();
+  await fetchAndApplyCurrentWeather();
 }
