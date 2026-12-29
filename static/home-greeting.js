@@ -79,7 +79,10 @@ async function speakBootGreetingIfNeeded(greeting, bootKey) {
       } catch (_error) {
         // Ignore storage write failures and continue with playback.
       }
-      await playVoice(greeting);
+      const spoke = await playVoice(greeting, { forcePlayback: true });
+      if (!spoke) {
+        throw new Error("Voice playback failed.");
+      }
       pendingBootGreetingSpeech = null;
       return true;
     } catch (_error) {

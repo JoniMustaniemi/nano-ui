@@ -99,6 +99,7 @@ window.addEventListener("keydown", (event) => {
 });
 async function handleStartupGesture() {
   await maybeStartListeningAfterGesture();
+  await retryPendingEssenceArrivalSpeech();
   await retryPendingBootGreetingSpeech();
 }
 
@@ -177,6 +178,9 @@ async function initApp() {
 }
 
 async function initAppWithEssenceArrival() {
+  if (typeof fetchVoiceStatus === "function") {
+    await fetchVoiceStatus();
+  }
   if (typeof maybePlayNanoEssenceArrivalIntro === "function") {
     await maybePlayNanoEssenceArrivalIntro();
   }
