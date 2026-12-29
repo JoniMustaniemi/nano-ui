@@ -310,9 +310,6 @@ function notifyFastPathAction(text, source = "text", options = {}) {
     forcePlayback: source === "voice",
   };
   const runSpeech = async () => {
-    if (source === "voice" && typeof resumeVoiceAudioContext === "function") {
-      await resumeVoiceAudioContext();
-    }
     await playVoice(content, voiceOpts);
   };
   void runSpeech()

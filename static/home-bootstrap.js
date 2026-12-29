@@ -177,12 +177,10 @@ async function initApp() {
 }
 
 async function initAppWithEssenceArrival() {
-  const arrivalPromise =
-    typeof maybePlayNanoEssenceArrivalIntro === "function"
-      ? maybePlayNanoEssenceArrivalIntro()
-      : Promise.resolve();
+  if (typeof maybePlayNanoEssenceArrivalIntro === "function") {
+    await maybePlayNanoEssenceArrivalIntro();
+  }
   await initApp();
-  await arrivalPromise;
 }
 
 async function completeStartupAfterConnection() {

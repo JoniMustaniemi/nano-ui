@@ -34,6 +34,7 @@ VOICE_JS_MODULES = (
     "home-voice-wake.js",
     "home-voice-pending.js",
     "home-voice-recognition.js",
+    "home-voice-tts.js",
     "home-voice-playback.js",
     "home-voice-waveform.js",
 )
@@ -247,9 +248,9 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert 'nanoFetch("/api/voice/transcribe"' in voice_js
     assert "usesAndroidPiStt" in voice_js
     assert 'nanoFetch("/api/voice/mode"' not in voice_js
-    assert 'nanoFetch("/api/voice/command"' in (STATIC_DIR / "home-voice-android-stt.js").read_text(
-        encoding="utf-8",
-    )
+    android_stt_only = (STATIC_DIR / "home-voice-android-stt.js").read_text(encoding="utf-8")
+    assert 'nanoFetch("/api/voice/command"' not in android_stt_only
+    assert "fetchSpokenWavBlob" in (STATIC_DIR / "home-voice-tts.js").read_text(encoding="utf-8")
     assert 'nanoFetch("/api/voice/command"' not in activity_only_js
     assert 'submitMessage(message, "voice")' in voice_js
     assert "SpeechRecognition" in voice_js
@@ -311,7 +312,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "androidShouldUsePendingCommandPipeline" in deliver_fn
     assert "handleVoiceTranscript(raw)" in deliver_fn
     assert "submitAndroidVoiceText" not in deliver_fn
-    assert "ANDROID_USE_VOICE_COMMAND_API = false" in android_stt_js
+    assert "ANDROID_USE_VOICE_COMMAND_API" not in android_stt_js
     assert "resumeAndroidCommandPhaseAfterTranscribe" in android_stt_js
     assert "scheduleEnterAndroidCommandPhaseAfterWakeAck" in android_stt_js
     recorder_stop_fn = android_stt_js.split("function onAndroidRecorderStop", 1)[1].split(
@@ -348,7 +349,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
         1,
     )[0]
     assert kws_detect_fn.index("armWakeCommandWindow") < kws_detect_fn.index("syncDebugNanoState")
-    assert "VOICE_ANDROID_WEB_SPEECH_WAKE" in voice_js
+    assert "VOICE_ANDROID_WEB_SPEECH_WAKE" not in voice_js
     assert "voice-stt-raw" in _load_index_html()
     assert "mergeVoiceTranscript" in voice_js
     assert "pendingVoiceBuffer" in voice_js
@@ -373,12 +374,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert 'suspendWakeListening("request")' in flush_fn
     assert "syncWakeListening()" in flush_fn
     assert "resetAndroidVoiceSessionPhase" in flush_fn
-    assert "shouldKeepRecognitionAliveDuringSubmit" in voice_js
-    keep_alive_fn = voice_js.split("function shouldKeepRecognitionAliveDuringSubmit", 1)[1].split(
-        "function suspendWakeListening",
-        1,
-    )[0]
-    assert "return false" in keep_alive_fn
+    assert "shouldKeepRecognitionAliveDuringSubmit" not in voice_js
     assert "function syncWakeListening" in voice_js
     assert "function suspendWakeListening" in voice_js
     assert "function resumeWakeListening" in voice_js
@@ -500,7 +496,7 @@ def test_browser_voice_sends_text_to_pi() -> None:
     )[0]
     assert "usesAndroidVadListening" in android_acquire_fn
     uses_vad_fn = voice_js.split("function usesAndroidVadListening", 1)[1].split(
-        "function shouldKeepRecognitionAliveDuringSubmit",
+        "function stopAndroidVoiceCaptureIfNeeded",
         1,
     )[0]
     assert "isAndroidVoiceDevice" in uses_vad_fn
@@ -511,15 +507,13 @@ def test_browser_voice_sends_text_to_pi() -> None:
     assert "deferGestureUiRefresh" in connect_mic_fn
     assert "syncWakeListening()" in connect_mic_fn
     assert "maybeStartListeningAfterGesturePromise" in playback_js
-    playback_js = (STATIC_DIR / "home-voice-playback.js").read_text(encoding="utf-8")
-    play_voice_fn = playback_js.split("async function playVoiceNow", 1)[1].split(
-        "function clearVoiceSource",
-        1,
-    )[0]
+    tts_js = (STATIC_DIR / "home-voice-tts.js").read_text(encoding="utf-8")
+    play_voice_fn = tts_js.split("async function playVoiceNow", 1)[1].rsplit("}", 1)[0]
     assert 'suspendWakeListening("speaking")' in play_voice_fn
+    assert "fetchSpokenWavBlob" in play_voice_fn
     assert "restartWakeWordListening()" not in play_voice_fn
     gesture_fn = playback_js.split("function maybeStartListeningAfterGesture", 1)[1].split(
-        "let voiceAudioContext",
+        "function pushVoiceLevelToEssence",
         1,
     )[0]
     assert "microphoneReady" in gesture_fn
@@ -784,7 +778,7 @@ def test_task_start_acknowledgment() -> None:
     assert "pickTaskAck()" in chat_js
     assert "forcePlayback" in voice_js
     assert "skipAnswerUpdate" in voice_js
-    assert "resumeVoiceAudioContext" in chat_js
+    assert "resumeVoiceAudioContext" in voice_js
     assert "isTaskAck" in ui_js
     assert 'dataset.taskAck = "true"' in ui_js
     assert 'answerOutput.dataset.taskAck === "true"' in ui_js.split("function startWorkingResponse()")[1]
@@ -1542,7 +1536,8 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "buildUserSpeechCorrectionHtml" in room_light_js
     assert "normalizeLightChatTranscriptDetailed" in room_light_js
     assert "user-speech-fix" in (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
-    assert "beginLightTargetFollowUp" in room_light_js
+    assert "beginRoomLightFollowUp" in room_light_js
+    assert "beginLightTargetFollowUp" not in room_light_js
     assert "LIGHT_CHAT_WORM_LEVEL" in room_light_js
     assert "LIGHT_CHAT_WALMART_WARMER" in room_light_js
     assert "LIGHT_CHAT_WARNER" in room_light_js
@@ -1707,7 +1702,7 @@ def test_room_light_follow_up_voice_and_display() -> None:
     )[0]
     assert "refreshPostWakeVoiceSubmitEligibility" in ensure_fn
     begin_fn = room_light_js.split("function beginRoomLightFollowUp", 1)[1].split(
-        "function beginLightTargetFollowUp", 1
+        "function setRoomLightLevelFallbackChromeActive", 1
     )[0]
     assert "refreshPostWakeVoiceSubmitEligibility" in begin_fn
 
@@ -1801,7 +1796,7 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     assert "speechSynthesis" not in playback_js
     assert "playWakeAcknowledgmentFromPi" not in playback_js
     wake_ack_fn = playback_js.split("async function playWakeAcknowledgment", 1)[1].split(
-        "async function playVoice",
+        "async function resolveVoiceTranscribeAckText",
         1,
     )[0]
     assert "/api/chat/wake" not in wake_ack_fn
@@ -1809,14 +1804,10 @@ def test_voice_mode_is_ui_toggle_only() -> None:
         "async function prefetchWakeAckAudio",
         1,
     )[0]
-    assert "/api/chat/wake" in prefetch_wake_fn
-    assert "shouldPauseRecognitionForWakeAck" in playback_js
-    pause_wake_ack_fn = playback_js.split("function shouldPauseRecognitionForWakeAck", 1)[1].split(
-        "const WAKE_ACK_STATIC_URL",
-        1,
-    )[0]
-    assert "isAndroidVoiceDevice" in pause_wake_ack_fn
-    assert "return false" in pause_wake_ack_fn
+    assert "fetchWakeAckLineText" in prefetch_wake_fn
+    assert "fetchSpokenWavBlob" in prefetch_wake_fn
+    assert "shouldPauseRecognitionForWakeAck" not in playback_js
+    assert "fetchWakeAckLineText" in playback_js
     assert "voice-tap-listen" not in html_text
     assert "voice-android-mode" in html_text
     assert "voice-kws-mode" in html_text
@@ -1824,8 +1815,8 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     assert "voice-transcribe-ms" in html_text
     assert "formatDebugAndroidVoiceMode" in debug_js
     assert "formatDebugAndroidKwsMode" in debug_js
-    assert "completePiVoiceCommandResult" in (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
-    assert "/api/voice/command" in (STATIC_DIR / "home-voice-android-stt.js").read_text(encoding="utf-8")
+    assert "completePiVoiceCommandResult" not in (STATIC_DIR / "home-chat.js").read_text(encoding="utf-8")
+    assert "/api/voice/command" not in (STATIC_DIR / "home-voice-android-stt.js").read_text(encoding="utf-8")
     assert "playWakeAcknowledgment" in pending_js
     flush_fn = voice_js.split("async function flushPendingVoiceSubmit", 1)[1].split(
         "function armWakeCommandWindow",
@@ -1859,12 +1850,11 @@ def test_voice_mode_is_ui_toggle_only() -> None:
     assert "resolveVoiceTranscribeAckText" in playback_js
     assert "playVoiceTranscribeAck" in playback_js
     assert 'nanoFetch("/api/chat/transcribe-ack"' in playback_js
-    transcribe_ack_fn = voice_js.split("async function announceAndroidVoiceTranscribe", 1)[1].split(
-        "function syncAndroidVoiceTranscribeUi",
-        1,
-    )[0]
-    assert "usesAndroidPiStt()" in transcribe_ack_fn
-    assert "playVoiceTranscribeAck" in transcribe_ack_fn
+    assert "announceAndroidVoiceTranscribe" not in voice_js
+    startup_speech_js = (STATIC_DIR / "home-startup-speech.js").read_text(encoding="utf-8")
+    assert "waitForInitSessionSpeech" in startup_speech_js
+    bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
+    assert "arrivalPromise" not in bootstrap_js
     transcribe_pool = state_js.split("const DEFAULT_VOICE_TRANSCRIBE_ACK_POOL = [", 1)[1].split("];", 1)[0]
     assert transcribe_pool.count('"') >= 35 * 2
     assert "androidVoiceNeedsUserTap" in resolve_voice_fn
@@ -2222,7 +2212,10 @@ def test_static_scripts_are_accounted_for() -> None:
     wake_index = modules.index("home-voice-wake.js")
     assert modules.index("home-voice-pending.js") == wake_index + 1
     assert modules.index("home-voice-recognition.js") == wake_index + 2
-    assert modules.index("home-voice-playback.js") == wake_index + 3
+    assert modules.index("home-voice-tts.js") == wake_index + 3
+    assert modules.index("home-voice-playback.js") == wake_index + 4
+    boot_index = modules.index("home-boot.js")
+    assert modules.index("home-startup-speech.js") == boot_index + 1
 
 
 def test_split_module_manifest_helpers_match_files() -> None:

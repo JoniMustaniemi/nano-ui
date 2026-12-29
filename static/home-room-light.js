@@ -361,14 +361,6 @@ function beginRoomLightFollowUp(kind, promptText = "", options = {}) {
   }
 }
 
-function beginLightTargetFollowUp(promptText = "") {
-  beginRoomLightFollowUp("light_target", promptText);
-}
-
-function beginLightLevelFollowUp(promptText = "") {
-  beginRoomLightFollowUp("light_level", promptText);
-}
-
 function setRoomLightLevelFallbackChromeActive(active) {
   document.body.classList.toggle("light-level-fallback-active", Boolean(active));
 }
@@ -596,10 +588,6 @@ async function executeRoomLightFallbackButton(button) {
       displayMessage: displayMessage || undefined,
     });
   }
-}
-
-function clearLightTargetFollowUp() {
-  clearRoomLightFollowUp();
 }
 
 function isRoomLightFollowUpActive() {
