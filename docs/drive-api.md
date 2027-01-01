@@ -17,7 +17,7 @@ Nano Core exposes read-only Google Drive access (library, cache on Pi, Q&A). Nan
 1. Open **Choose file** → library from `GET /api/drive/library` (paginate with `page_token`).
 2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, replaces prior cache). Raw extract is available immediately; LLM tidy runs on the Pi in the background (`normalization_pending: true`). The UI keeps the processing overlay and polls `GET /api/drive/cache` until `normalization_pending` is false, then shows `normalization_applied` when tidy succeeded.
 3. Header shows `name` from cache response. Expand **Cached text (debug)** to compare **Original extracted** (`GET /api/drive/cache/raw-content`) and **LLM tidied (Q&A)** (`GET /api/drive/cache/content`).
-4. Send questions via `POST /api/drive/ask` with `{ "question": "…" }` only (no URL in body). Answer language comes from nano-core (`content` shown as returned).
+4. Send questions via `POST /api/drive/ask` with `{ "question": "…" }` only. The Pi returns **202** quickly and answers in the background; the UI polls `GET /api/drive/ask` until `status` is `ready` (thread stays on “Thinking”). Answer language comes from nano-core (`content` shown as returned).
 5. **Change file** → pick another row (`PUT` replaces cache); thread clears on file change.
 6. **Clear** (header **Clear** when a file is selected) → `DELETE /api/drive/cache` (204); clears title, thread, and library row highlight.
 
@@ -35,7 +35,8 @@ The library list omits blank/untitled placeholders (e.g. *Untitled document*, *n
 | Q&A text (tidy) | GET | `/api/drive/cache/content` | `text/plain`; headers `X-File-Name`, `X-Char-Count`, `X-Content-Truncated` when clipped; 404 if no cache |
 | Raw extract | GET | `/api/drive/cache/raw-content` | Pre-normalize text from Pi cache; `X-Cache-Layer: raw`; 404 if no cache |
 | Clear | DELETE | `/api/drive/cache` | 204 |
-| Ask | POST | `/api/drive/ask` | `{ "question": "…" }` → `{ content, speak: false }` |
+| Ask | POST | `/api/drive/ask` | `{ "question": "…" }` → **202** `{ status: pending, question }` or **200** `{ content, speak: false }` when background disabled |
+| Ask status | GET | `/api/drive/ask` | `{ status, question?, content?, detail? }` — poll until `ready` or `error` |
 
 Legacy (still on Pi, not used by Drive panel): `GET /api/drive/files/{id}`, `…/content`, `POST /api/chat` with `url\n\nquestion`.
 
@@ -53,5 +54,5 @@ API error responses include JSON `detail` when present. The UI shows `detail` as
 
 ## Client code
 
-- [`static/home-drive-core.js`](../static/home-drive-core.js) — `fetchDriveLibrary`, `putDriveCache`, `getDriveCache`, `waitForDriveCacheNormalization`, `deleteDriveCache`, `postDriveAsk`, `DRIVE_COPY` / `driveCopy` (English UI strings only)
+- [`static/home-drive-core.js`](../static/home-drive-core.js) — `fetchDriveLibrary`, `putDriveCache`, `getDriveCache`, `waitForDriveCacheNormalization`, `getDriveAskStatus`, `waitForDriveAskResult`, `deleteDriveCache`, `postDriveAsk`, `DRIVE_COPY` / `driveCopy` (English UI strings only)
 - [`static/home-drive-ui.js`](../static/home-drive-ui.js) — library drawer, thread, `clearDriveSelection`, `submitDriveQuestion`
