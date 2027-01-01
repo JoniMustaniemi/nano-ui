@@ -571,21 +571,19 @@ aria-labelledby="view-modal-title"
 
 <div id="drive-error" class="drive-error" hidden></div>
 
-<details id="drive-parsed-context" class="drive-parsed-context" hidden>
+<div id="drive-parsed-context" class="drive-parsed-context" hidden>
 
-<summary class="drive-parsed-context-summary">
+<button id="drive-parsed-context-toggle" type="button" class="drive-parsed-context-summary" aria-expanded="false" aria-controls="drive-parsed-context-panels">
 
 <span class="drive-parsed-context-chevron" aria-hidden="true"></span>
 
 <span id="drive-parsed-context-label" class="drive-parsed-context-label">Cached file text</span>
 
-<span id="drive-parsed-context-badge" class="drive-parsed-context-badge" hidden>Truncated</span>
-
 <span id="drive-parsed-context-meta" class="drive-parsed-context-meta" hidden></span>
 
-</summary>
+</button>
 
-<div class="drive-parsed-context-panels">
+<div id="drive-parsed-context-panels" class="drive-parsed-context-panels" hidden>
 
 <div class="drive-parsed-context-scroll">
 
@@ -595,7 +593,7 @@ aria-labelledby="view-modal-title"
 
 </div>
 
-</details>
+</div>
 
 <div class="drive-workspace">
 

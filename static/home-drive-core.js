@@ -85,8 +85,9 @@ const DRIVE_COPY = {
   cachedTextDebugSummary: "Text used for questions (debug)",
   cachedTextLoading: "Loading cached text…",
   cachedTextEmpty: "No cached text for this file.",
-  cachedTextTruncatedBadge: "Truncated",
-  cachedTextCharCount: "{count} characters",
+  cachedTextCharCount: "{count} characters · full cached text",
+  cachedTextCharCountTruncated:
+    "{count} characters · clipped on the Pi (Q&A does not see the whole file)",
   cachedTextLoadFailed: "Could not load cached text.",
   invalidFileId: "Invalid Drive file link or ID.",
   missingFileId: "Missing file id.",
