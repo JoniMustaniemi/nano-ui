@@ -43,11 +43,14 @@ const DRIVE_COPY = {
   reachNanoFailed: "Could not reach Nano.",
   uiLoadFailed: "Drive UI failed to load. Hard-refresh the page.",
   cacheReadFailed: "Could not read Drive cache.",
-  parsedContextLabel: "Parsed context",
+  parsedContextLabel: "Cached text (debug)",
+  parsedContextOriginalLabel: "Original extracted",
+  parsedContextTidyLabel: "LLM tidied (Q&A)",
   parsedContextTruncated: "Truncated",
   parsedContextChars: "chars",
-  parsedContextLoadFailed: "Could not load parsed context.",
+  parsedContextLoadFailed: "Could not load cached text.",
   parsedContextEmpty: "(empty)",
+  parsedContextTidySkipped: "LLM tidy was not applied; same as original.",
   invalidFileId: "Invalid Drive file link or ID.",
   missingFileId: "Missing file id.",
   questionRequired: "Question is required.",
@@ -288,11 +291,7 @@ async function getDriveCache() {
   return data;
 }
 
-async function fetchDriveCacheContent() {
-  const response = await nanoFetch("/api/drive/cache/content");
-  if (response.status === 404) {
-    return null;
-  }
+const parseDriveCachePlainResponse = async (response) => {
   const text = await response.text();
   if (!response.ok) {
     let data = {};
@@ -311,6 +310,22 @@ async function fetchDriveCacheContent() {
     truncated: truncatedHeader === "true",
     charCount: Number.isFinite(charCount) ? charCount : text.length,
   };
+};
+
+async function fetchDriveCacheContent() {
+  const response = await nanoFetch("/api/drive/cache/content");
+  if (response.status === 404) {
+    return null;
+  }
+  return parseDriveCachePlainResponse(response);
+}
+
+async function fetchDriveCacheRawContent() {
+  const response = await nanoFetch("/api/drive/cache/raw-content");
+  if (response.status === 404) {
+    return null;
+  }
+  return parseDriveCachePlainResponse(response);
 }
 
 async function deleteDriveCache() {
@@ -353,6 +368,7 @@ window.fetchDriveLibrary = fetchDriveLibrary;
 window.putDriveCache = putDriveCache;
 window.getDriveCache = getDriveCache;
 window.fetchDriveCacheContent = fetchDriveCacheContent;
+window.fetchDriveCacheRawContent = fetchDriveCacheRawContent;
 window.deleteDriveCache = deleteDriveCache;
 window.postDriveAsk = postDriveAsk;
 window.driveCopy = driveCopy;
