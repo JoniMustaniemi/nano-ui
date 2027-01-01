@@ -93,12 +93,84 @@ function resetVoiceListeningMode() {
   currentAnswerPendingKind = null;
 }
 
+const rollingRevealTimers = new WeakMap();
+
+const rollingRevealDelay = (contentLength) => {
+  if (contentLength > 420) {
+    return 18;
+  }
+  if (contentLength > 240) {
+    return 24;
+  }
+  if (contentLength > 120) {
+    return 32;
+  }
+  return 42;
+};
+
+const cancelRollingTextReveal = (targetEl) => {
+  if (!targetEl) {
+    return;
+  }
+  const timer = rollingRevealTimers.get(targetEl);
+  if (timer != null) {
+    window.clearTimeout(timer);
+    rollingRevealTimers.delete(targetEl);
+  }
+  targetEl.classList.remove("rolling");
+};
+
+const revealRollingText = (targetEl, content, { onStep, onComplete, rollingClass = true } = {}) => {
+  if (!targetEl) {
+    if (typeof onComplete === "function") {
+      onComplete();
+    }
+    return;
+  }
+  cancelRollingTextReveal(targetEl);
+  const text = String(content || "");
+  const tokens = text.match(/\S+\s*/gu) || (text ? [text] : []);
+  if (!tokens.length) {
+    targetEl.textContent = "";
+    if (typeof onComplete === "function") {
+      onComplete();
+    }
+    return;
+  }
+  let index = 0;
+  targetEl.textContent = "";
+  if (rollingClass) {
+    targetEl.classList.add("rolling");
+  }
+
+  const step = () => {
+    if (index >= tokens.length) {
+      rollingRevealTimers.delete(targetEl);
+      targetEl.classList.remove("rolling");
+      if (typeof onComplete === "function") {
+        onComplete();
+      }
+      return;
+    }
+    targetEl.textContent += tokens[index];
+    index += 1;
+    if (typeof onStep === "function") {
+      onStep();
+    }
+    const timer = window.setTimeout(step, rollingRevealDelay(text.length));
+    rollingRevealTimers.set(targetEl, timer);
+  };
+
+  step();
+};
+
 function cancelAnswerReveal() {
   if (answerRevealTimer !== null) {
     window.clearTimeout(answerRevealTimer);
     answerRevealTimer = null;
   }
-  answerOutput.classList.remove("rolling", "response-headline--fading-in");
+  cancelRollingTextReveal(answerOutput);
+  answerOutput.classList.remove("response-headline--fading-in");
 }
 
 function computeResponseFontSize(length) {
@@ -129,27 +201,14 @@ function applyResponseTypography(length) {
 }
 
 function revealAnswerRolling(content, onComplete) {
-  const tokens = content.match(/\S+\s*/gu) || [content];
-  let index = 0;
-  answerOutput.textContent = "";
-  answerOutput.classList.add("rolling");
-
-  const step = () => {
-    if (index >= tokens.length) {
-      answerOutput.classList.remove("rolling");
+  revealRollingText(answerOutput, content, {
+    onComplete: () => {
       answerRevealTimer = null;
       if (typeof onComplete === "function") {
         onComplete();
       }
-      return;
-    }
-    answerOutput.textContent += tokens[index];
-    index += 1;
-    const delay = content.length > 420 ? 18 : content.length > 240 ? 24 : content.length > 120 ? 32 : 42;
-    answerRevealTimer = window.setTimeout(step, delay);
-  };
-
-  step();
+    },
+  });
 }
 
 function revealAnswerFade(content, onComplete) {
@@ -439,3 +498,6 @@ function setAnswer(text, options = {}) {
 
   revealAnswerRolling(content, finish);
 }
+
+window.revealRollingText = revealRollingText;
+window.cancelRollingTextReveal = cancelRollingTextReveal;

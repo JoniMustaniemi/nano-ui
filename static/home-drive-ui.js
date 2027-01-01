@@ -8,6 +8,7 @@ let driveControlsBound = false;
 let driveSourcesOpen = false;
 let driveSourcesCloseTimer = null;
 let driveCachedTruncated = false;
+let driveAnswerRevealNode = null;
 
 const DRIVE_SOURCES_TRANSITION_MS = 260;
 const DRIVE_LIBRARY_PAGE_SIZE = 50;
@@ -53,10 +54,22 @@ function setDriveLibraryStatusError(message) {
   driveLibraryStatus.classList.add("drive-library-status--error");
 }
 
+const cancelDriveAnswerReveal = () => {
+  if (driveAnswerRevealNode && typeof cancelRollingTextReveal === "function") {
+    cancelRollingTextReveal(driveAnswerRevealNode);
+  }
+  driveAnswerRevealNode = null;
+};
+
+const drivePrefersReducedMotion = () =>
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function clearDriveThread() {
   if (!driveThread) {
     return;
   }
+  cancelDriveAnswerReveal();
   driveThread.innerHTML = "";
 }
 
@@ -128,11 +141,8 @@ function appendDriveTurn(question) {
   return assistantText;
 }
 
-function setDriveTurnAssistant(assistantNode, text, { isError = false } = {}) {
-  if (!assistantNode) {
-    return;
-  }
-  assistantNode.textContent = String(text || "").trim();
+const applyDriveTurnAssistantInstant = (assistantNode, content, { isError = false } = {}) => {
+  assistantNode.textContent = content;
   assistantNode.classList.remove("drive-message-text--pending");
   if (isError) {
     assistantNode.classList.add("drive-message-text--error");
@@ -140,6 +150,34 @@ function setDriveTurnAssistant(assistantNode, text, { isError = false } = {}) {
     assistantNode.classList.remove("drive-message-text--error");
   }
   scrollDriveThreadToEnd();
+};
+
+function setDriveTurnAssistant(assistantNode, text, { isError = false, animate = true } = {}) {
+  if (!assistantNode) {
+    return;
+  }
+  const content = String(text || "").trim();
+  cancelDriveAnswerReveal();
+  if (!content || isError || !animate || drivePrefersReducedMotion()) {
+    applyDriveTurnAssistantInstant(assistantNode, content, { isError });
+    return;
+  }
+  if (typeof revealRollingText !== "function") {
+    applyDriveTurnAssistantInstant(assistantNode, content, { isError: false });
+    return;
+  }
+  assistantNode.classList.remove("drive-message-text--pending", "drive-message-text--error");
+  driveAnswerRevealNode = assistantNode;
+  revealRollingText(assistantNode, content, {
+    rollingClass: false,
+    onStep: scrollDriveThreadToEnd,
+    onComplete: () => {
+      if (driveAnswerRevealNode === assistantNode) {
+        driveAnswerRevealNode = null;
+      }
+      scrollDriveThreadToEnd();
+    },
+  });
 }
 
 function setDriveAskProgress(assistantNode, { phase = "", step = null, total = null } = {}) {
@@ -722,13 +760,13 @@ async function submitDriveQuestion() {
       },
     });
     if (!answerText) {
-      setDriveTurnAssistant(assistantNode, driveUiCopy().noAnswer);
+      setDriveTurnAssistant(assistantNode, driveUiCopy().noAnswer, { animate: false });
       return;
     }
     setDriveTurnAssistant(assistantNode, answerText);
   } catch (chatError) {
     const errorText = chatError.message || driveUiCopy().reachNanoFailed;
-    setDriveTurnAssistant(assistantNode, errorText, { isError: true });
+    setDriveTurnAssistant(assistantNode, errorText, { isError: true, animate: false });
     setDriveError(errorText);
   } finally {
     requestInFlight = false;

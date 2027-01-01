@@ -4883,13 +4883,40 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
 
 .nano-panel-drive {
   --drive-accent-rgb: 78, 205, 196;
+  --drive-scroll-thumb: rgba(var(--drive-accent-rgb), 0.14);
+  --drive-scroll-thumb-hover: rgba(var(--drive-accent-rgb), 0.26);
   position: relative;
   flex-direction: column;
   gap: 0;
+  width: 100%;
+  max-width: none;
   min-height: 0;
-  padding: 4px 16px 20px;
+  padding: 4px clamp(10px, 2.2vw, 28px) 20px;
   background: transparent;
   overflow: visible;
+}
+
+:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-body) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--drive-scroll-thumb) transparent;
+}
+
+:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-body)::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-body)::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-body)::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--drive-scroll-thumb);
+}
+
+:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-body):hover::-webkit-scrollbar-thumb {
+  background: var(--drive-scroll-thumb-hover);
 }
 
 .view-modal-body:has(.nano-panel-drive.active) {
@@ -5014,8 +5041,8 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   min-height: 0;
   flex: 1 1 auto;
   width: 100%;
-  max-width: 42rem;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
 }
 
 .drive-header-row {
@@ -5025,7 +5052,7 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   align-items: center;
   width: 100%;
   min-height: 3.25rem;
-  padding: clamp(10px, 3vh, 20px) 0 clamp(6px, 2vh, 12px);
+  padding: clamp(10px, 3vh, 20px) 0 clamp(12px, 3vh, 24px);
 }
 
 .drive-header-row .drive-file-title {
@@ -5588,9 +5615,8 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   min-height: 0;
   width: 100%;
   overflow-y: auto;
-  padding: 4px 2px 12px;
+  padding: clamp(12px, 3vh, 28px) clamp(2px, 0.6vw, 8px) 12px;
   text-align: left;
-  scrollbar-gutter: stable;
 }
 
 .drive-thread {
@@ -5598,8 +5624,8 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   flex-direction: column;
   gap: 28px;
   width: 100%;
-  max-width: 40rem;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
 }
 
 .drive-thread:empty::before {
@@ -5628,7 +5654,7 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
 }
 
 .drive-message--user .drive-message-text {
-  max-width: min(100%, 28rem);
+  max-width: min(100%, 38rem);
   margin: 0;
   padding: 12px 16px;
   border-radius: 20px 20px 6px 20px;
@@ -5666,6 +5692,7 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent-strong);
+  white-space: nowrap;
   animation: drive-thinking-pulse 1.4s ease-in-out infinite;
 }
 
@@ -5998,7 +6025,6 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   overflow: auto;
   overscroll-behavior: contain;
   padding: 2px;
-  scrollbar-gutter: stable;
 }
 
 .drive-library-empty {
