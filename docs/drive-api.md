@@ -15,8 +15,8 @@ Nano Core exposes read-only Google Drive access (library, cache on Pi, Q&A). Nan
 ## How users ask (cache flow)
 
 1. Open **Choose file** → library from `GET /api/drive/library` (paginate with `page_token`).
-2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, replaces prior cache). Raw extract is available immediately; LLM tidy runs on the Pi in the background (`normalization_pending: true`). While pending, poll `GET /api/drive/cache` for `normalization_phase` (`queued`, `preparse`, `model_chunks`, …) and optional `normalization_step` / `normalization_total` for chunk progress. The overlay maps these to Transfer → Structure → Model → Save. When `normalization_pending` is false, read `normalization_applied`, `normalization_method`, and optional `normalization_error`.
-3. Header shows `name` from cache response. Expand **Cached text (debug)** to compare **Original extracted** (`GET /api/drive/cache/raw-content`) and **LLM tidied (Q&A)** (`GET /api/drive/cache/content`).
+2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads and extracts text on the Pi, replaces prior cache). The loading overlay shows **Download** then **Ready** when the request completes.
+3. Header shows `name` from the cache response.
 4. Send questions via `POST /api/drive/ask` with `{ "question": "…" }` only. The Pi returns **202** quickly with `{ status: pending, question, job_id }` and answers in the background; the UI polls `GET /api/drive/ask?job_id=<id>` until `status` is `ready` or `error` (thread shows “Answering from the cached file on your Pi.”). Answer language comes from nano-core (`content` shown as returned).
 5. **Change file** → pick another row (`PUT` replaces cache); thread clears on file change.
 6. **Clear** (header **Clear** when a file is selected) → `DELETE /api/drive/cache` (204); clears title, thread, and library row highlight.
@@ -30,10 +30,10 @@ The library list omits blank/untitled placeholders (e.g. *Untitled document*, *n
 | Step | Method | Path | Body / notes |
 |------|--------|------|----------------|
 | Library | GET | `/api/drive/library?page_size=50&page_token=…` | `{ files: [{ id, name, mime_type, modified_time }], next_page_token? }` |
-| Select | PUT | `/api/drive/cache` | `{ "file_id": "<id>" }` → meta incl. `normalization_pending`, `normalization_phase?`, `normalization_step?`, `normalization_total?`, `normalization_applied`, `normalization_method?`, `normalization_error?` |
+| Select | PUT | `/api/drive/cache` | `{ "file_id": "<id>" }` → file meta (`name`, `file_id`, `truncated`, …) |
 | Current | GET | `/api/drive/cache` | 404 if none selected |
-| Q&A text (tidy) | GET | `/api/drive/cache/content` | `text/plain`; headers `X-File-Name`, `X-Char-Count`, `X-Content-Truncated` when clipped; 404 if no cache |
-| Raw extract | GET | `/api/drive/cache/raw-content` | Pre-normalize text from Pi cache; `X-Cache-Layer: raw`; 404 if no cache |
+| Cached text | GET | `/api/drive/cache/content` | `text/plain` extracted body; headers `X-File-Name`, `X-Char-Count`, `X-Content-Truncated` when clipped; 404 if no cache |
+| Raw extract | GET | `/api/drive/cache/raw-content` | Same extract layer as content; header `X-Cache-Layer: raw`; 404 if no cache |
 | Clear | DELETE | `/api/drive/cache` | 204 |
 | Ask | POST | `/api/drive/ask` | `{ "question": "…" }` → **202** `{ status: pending, question, job_id }` or **200** `{ content, speak: false }` when background disabled |
 | Ask status | GET | `/api/drive/ask?job_id=…` | `{ status, job_id?, phase?, step?, total?, question?, content?, detail? }` — poll until `ready` or `error` |
@@ -65,9 +65,9 @@ curl -sS -X POST "$BASE/api/drive/ask" -H "Content-Type: application/json" -d '{
 curl -sS "$BASE/api/drive/ask?job_id=1"
 ```
 
-Confirm `GOOGLE_DRIVE_CACHE_NORMALIZE_BACKGROUND`, `GOOGLE_DRIVE_CACHE_NORMALIZE_ENABLED`, and `GOOGLE_DRIVE_ASK_BACKGROUND` are `true` on the Pi `.env`.
+Confirm `GOOGLE_DRIVE_ASK_BACKGROUND` is `true` on the Pi `.env` if you rely on async ask polling.
 
 ## Client code
 
-- [`static/home-drive-core.js`](../static/home-drive-core.js) — `fetchDriveLibrary`, `putDriveCache`, `getDriveCache`, `waitForDriveCacheNormalization`, `getDriveAskStatus`, `waitForDriveAskResult`, `deleteDriveCache`, `postDriveAsk`, `DRIVE_COPY` / `driveCopy` (English UI strings only)
+- [`static/home-drive-core.js`](../static/home-drive-core.js) — `fetchDriveLibrary`, `putDriveCache`, `getDriveCache`, `getDriveAskStatus`, `waitForDriveAskResult`, `deleteDriveCache`, `postDriveAsk`, `DRIVE_COPY` / `driveCopy` (English UI strings only)
 - [`static/home-drive-ui.js`](../static/home-drive-ui.js) — library drawer, thread, `clearDriveSelection`, `submitDriveQuestion`

@@ -8,9 +8,6 @@ let driveControlsBound = false;
 let driveSourcesOpen = false;
 let driveSourcesCloseTimer = null;
 let driveCachedTruncated = false;
-let driveCachedNormalizationApplied = false;
-let driveCachedNormalizationMethod = "";
-let driveCachedNormalizationError = "";
 
 const DRIVE_SOURCES_TRANSITION_MS = 260;
 const DRIVE_LIBRARY_PAGE_SIZE = 50;
@@ -285,24 +282,11 @@ const setDriveProcessingState = ({ phase = "transfer", step = null, total = null
       node.classList.toggle("is-active", index === railIndex);
     });
   }
-  const showBar =
-    Number.isFinite(Number(step)) &&
-    Number.isFinite(Number(total)) &&
-    Number(total) > 0 &&
-    (phaseId === "model_chunks" || phaseId === "model_merge" || phaseId === "model_retry");
-  if (driveProcessingBar) {
-    driveProcessingBar.hidden = !showBar;
-  }
-  if (driveProcessingBarFill && showBar) {
-    const ratio = Math.min(1, Math.max(0, Number(step) / Number(total)));
-    driveProcessingBarFill.style.width = `${Math.round(ratio * 100)}%`;
-  } else if (driveProcessingBarFill) {
-    driveProcessingBarFill.style.width = "0%";
-  }
   const ring = driveProcessingOverlay?.querySelector(".drive-processing-orbit-ring-progress");
   if (ring) {
     const circumference = 2 * Math.PI * 28;
-    const progress = (railIndex + 1) / 4;
+    const railSteps = typeof DRIVE_RAIL_ORDER !== "undefined" ? DRIVE_RAIL_ORDER.length : 2;
+    const progress = (railIndex + 1) / railSteps;
     ring.style.strokeDasharray = `${circumference}`;
     ring.style.strokeDashoffset = `${circumference * (1 - progress)}`;
   }
@@ -329,183 +313,6 @@ const setDriveProcessingOverlay = (visible, { fileName = "", mimeHint = "" } = {
   }
 };
 
-const clearDriveParsedContext = () => {
-  driveCachedTruncated = false;
-  driveCachedNormalizationApplied = false;
-  driveCachedNormalizationMethod = "";
-  driveCachedNormalizationError = "";
-  if (driveParsedContext) {
-    driveParsedContext.hidden = true;
-    driveParsedContext.open = false;
-  }
-  if (driveParsedContextRawBody) {
-    driveParsedContextRawBody.textContent = "";
-  }
-  if (driveParsedContextTidyBody) {
-    driveParsedContextTidyBody.textContent = "";
-  }
-  if (driveParsedContextRawMeta) {
-    driveParsedContextRawMeta.hidden = true;
-    driveParsedContextRawMeta.textContent = "";
-  }
-  if (driveParsedContextTidyMeta) {
-    driveParsedContextTidyMeta.hidden = true;
-    driveParsedContextTidyMeta.textContent = "";
-  }
-  if (driveParsedContextBadge) {
-    driveParsedContextBadge.hidden = true;
-  }
-  if (driveParsedContextMeta) {
-    driveParsedContextMeta.hidden = true;
-    driveParsedContextMeta.textContent = "";
-  }
-  if (driveParsedContextOrganized) {
-    driveParsedContextOrganized.hidden = true;
-  }
-};
-
-function formatDriveTidyStatus(copy) {
-  const method = String(driveCachedNormalizationMethod || "").trim();
-  const err = String(driveCachedNormalizationError || "").trim();
-  if (method === "llm_document" && driveCachedNormalizationApplied) {
-    return copy.parsedContextTidyFormatted || "Formatted (model)";
-  }
-  if (method === "rules_only") {
-    const base = copy.parsedContextTidyStructured || "Structured (rules)";
-    return err ? `${base}: ${err}` : base;
-  }
-  if (!driveCachedNormalizationApplied) {
-    const base = copy.parsedContextTidyFailed || "Tidy failed";
-    return err ? `${base}: ${err}` : copy.parsedContextTidySkipped || base;
-  }
-  return "";
-}
-
-const syncDriveParsedContextChrome = ({
-  truncated = false,
-  charCount = null,
-} = {}) => {
-  const copy = driveUiCopy();
-  if (driveParsedContextLabel) {
-    driveParsedContextLabel.textContent = copy.parsedContextLabel || "Parsed context";
-  }
-  if (driveParsedContextBadge) {
-    driveParsedContextBadge.hidden = !truncated;
-    if (truncated) {
-      driveParsedContextBadge.textContent = copy.parsedContextTruncated || "Truncated";
-    }
-  }
-  if (driveParsedContextMeta) {
-    const count = typeof charCount === "number" && Number.isFinite(charCount) ? charCount : null;
-    if (count === null) {
-      driveParsedContextMeta.hidden = true;
-      driveParsedContextMeta.textContent = "";
-    } else {
-      driveParsedContextMeta.hidden = false;
-      driveParsedContextMeta.textContent = `${count.toLocaleString()} ${copy.parsedContextChars || "chars"}`;
-    }
-  }
-  if (driveParsedContextOrganized) {
-    const statusText = formatDriveTidyStatus(copy);
-    driveParsedContextOrganized.hidden = !statusText;
-    if (statusText) {
-      driveParsedContextOrganized.textContent = statusText;
-      driveParsedContextOrganized.classList.remove("drive-parsed-context-organized--pill");
-    }
-  }
-};
-
-const setDriveParsedPanelMeta = (element, charCount, copy) => {
-  if (!element) {
-    return;
-  }
-  const count = typeof charCount === "number" && Number.isFinite(charCount) ? charCount : null;
-  if (count === null) {
-    element.hidden = true;
-    element.textContent = "";
-    return;
-  }
-  element.hidden = false;
-  element.textContent = `${count.toLocaleString()} ${copy.parsedContextChars || "chars"}`;
-};
-
-const refreshDriveParsedContext = async ({ truncatedHint = null } = {}) => {
-  if (!hasDriveCacheSelected()) {
-    clearDriveParsedContext();
-    return;
-  }
-  if (typeof fetchDriveCacheContent !== "function" || typeof fetchDriveCacheRawContent !== "function") {
-    return;
-  }
-  if (driveParsedContext) {
-    driveParsedContext.hidden = false;
-  }
-  const copy = driveUiCopy();
-  if (driveParsedContextRawLabel) {
-    driveParsedContextRawLabel.textContent = copy.parsedContextOriginalLabel || "Original extracted";
-  }
-  if (driveParsedContextTidyLabel) {
-    driveParsedContextTidyLabel.textContent = copy.parsedContextTidyLabel || "LLM tidied (Q&A)";
-  }
-  const loadingText = copy.parsedContextLoadFailed || "Loading…";
-  if (driveParsedContextRawBody) {
-    driveParsedContextRawBody.textContent = loadingText;
-  }
-  if (driveParsedContextTidyBody) {
-    driveParsedContextTidyBody.textContent = loadingText;
-  }
-  try {
-    const [rawPayload, tidyPayload] = await Promise.all([
-      fetchDriveCacheRawContent(),
-      fetchDriveCacheContent(),
-    ]);
-    if (!rawPayload || !tidyPayload) {
-      clearDriveParsedContext();
-      return;
-    }
-    const truncated = Boolean(
-      truncatedHint || rawPayload.truncated || tidyPayload.truncated || driveCachedTruncated,
-    );
-    syncDriveParsedContextChrome({
-      truncated,
-      charCount: tidyPayload.charCount,
-    });
-    const emptyText = copy.parsedContextEmpty || "(empty)";
-    if (driveParsedContextRawBody) {
-      const rawText = String(rawPayload.text || "").trim();
-      driveParsedContextRawBody.textContent = rawText || emptyText;
-    }
-    if (driveParsedContextTidyBody) {
-      const tidyText = String(tidyPayload.text || "").trim();
-      driveParsedContextTidyBody.textContent = tidyText || emptyText;
-    }
-    setDriveParsedPanelMeta(driveParsedContextRawMeta, rawPayload.charCount, copy);
-    if (driveParsedContextTidyMeta) {
-      const count = tidyPayload.charCount;
-      const charsLabel =
-        typeof count === "number" && Number.isFinite(count)
-          ? `${count.toLocaleString()} ${copy.parsedContextChars || "chars"}`
-          : "";
-      if (!driveCachedNormalizationApplied) {
-        const statusText = formatDriveTidyStatus(copy);
-        const skipped = statusText || copy.parsedContextTidySkipped || "LLM tidy was not applied; same as original.";
-        driveParsedContextTidyMeta.hidden = false;
-        driveParsedContextTidyMeta.textContent = charsLabel ? `${charsLabel}. ${skipped}` : skipped;
-      } else {
-        setDriveParsedPanelMeta(driveParsedContextTidyMeta, count, copy);
-      }
-    }
-  } catch (loadError) {
-    const message = loadError.message || copy.parsedContextLoadFailed || "Could not load cached text.";
-    if (driveParsedContextRawBody) {
-      driveParsedContextRawBody.textContent = message;
-    }
-    if (driveParsedContextTidyBody) {
-      driveParsedContextTidyBody.textContent = message;
-    }
-  }
-};
-
 function applyDriveCacheToTitle(meta) {
   if (!driveFileTitle) {
     return;
@@ -517,22 +324,15 @@ function applyDriveCacheToTitle(meta) {
     driveCachedFileId = null;
     driveCachedFileName = "";
     driveCachedTruncated = false;
-    driveCachedNormalizationApplied = false;
-    driveCachedNormalizationMethod = "";
-    driveCachedNormalizationError = "";
     driveFileTitle.textContent = copy.noFileSelected;
     driveFileTitle.classList.add("drive-file-title--empty");
     syncDriveFilePickerLabel(false);
     syncDriveClearButton();
-    clearDriveParsedContext();
     return;
   }
   driveCachedFileId = fileId;
   driveCachedFileName = name || copy.selectedFile;
   driveCachedTruncated = Boolean(meta?.truncated);
-  driveCachedNormalizationApplied = Boolean(meta?.normalization_applied);
-  driveCachedNormalizationMethod = String(meta?.normalization_method || "").trim();
-  driveCachedNormalizationError = String(meta?.normalization_error || "").trim();
   driveFileTitle.textContent = driveCachedFileName;
   driveFileTitle.classList.remove("drive-file-title--empty");
   syncDriveFilePickerLabel(true);
@@ -652,7 +452,6 @@ async function selectDriveLibraryFile(fileId) {
   const mimeHint = driveMimeProgressHint(libraryItem?.dataset?.driveMime || "");
   if (changed) {
     clearDriveThread();
-    clearDriveParsedContext();
     setDriveError("");
     if (driveQuestionInput) {
       driveQuestionInput.value = "";
@@ -674,31 +473,12 @@ async function selectDriveLibraryFile(fileId) {
   closeDriveSourcesDrawer();
   syncDriveClearButton();
   syncDriveAskButton();
-  const onCacheProgress = (cacheMeta) => {
-    const phase = cacheMeta?.normalization_phase || (cacheMeta?.normalization_pending ? "queued" : "");
-    setDriveProcessingState({
-      phase: phase || "queued",
-      step: cacheMeta?.normalization_step,
-      total: cacheMeta?.normalization_total,
-      mimeHint,
-    });
-  };
   try {
-    let meta = await putDriveCache(id);
-    onCacheProgress(meta);
-    if (meta?.normalization_pending) {
-      setDriveLibraryStatus(driveUiCopy().processingFile);
-      if (typeof waitForDriveCacheNormalization === "function") {
-        meta = await waitForDriveCacheNormalization({
-          fileId: meta.file_id,
-          cachedAt: meta.cached_at,
-          onProgress: onCacheProgress,
-        });
-      }
-    }
+    const meta = await putDriveCache(id);
+    setDriveProcessingState({ phase: "ready", mimeHint });
+    setDriveLibraryStatus("");
     setDriveError("");
     applyDriveCacheToTitle(meta);
-    await refreshDriveParsedContext({ truncatedHint: meta?.truncated });
     if (driveQuestionInput) {
       driveQuestionInput.focus();
     }
@@ -734,7 +514,6 @@ async function clearDriveSelection() {
   try {
     await deleteDriveCache();
     applyDriveCacheToTitle(null);
-    clearDriveParsedContext();
     clearDriveThread();
     setDriveError("");
     if (driveLibraryList) {
@@ -821,15 +600,12 @@ async function refreshDriveCacheFromServer() {
     const meta = await getDriveCache();
     if (!meta) {
       applyDriveCacheToTitle(null);
-      clearDriveParsedContext();
       return;
     }
     applyDriveCacheToTitle(meta);
-    await refreshDriveParsedContext({ truncatedHint: meta?.truncated });
   } catch (cacheError) {
     setDriveError(cacheError.message || driveUiCopy().cacheReadFailed);
     applyDriveCacheToTitle(null);
-    clearDriveParsedContext();
   }
   syncDriveClearButton();
 }
