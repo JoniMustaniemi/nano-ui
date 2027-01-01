@@ -5110,19 +5110,71 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
 
 .drive-processing-orbit {
   position: relative;
-  width: 3rem;
-  height: 3rem;
+  width: 3.25rem;
+  height: 3.25rem;
   margin-bottom: 2px;
 }
 
-.drive-processing-orbit-core {
+.drive-processing-orbit-ring {
   position: absolute;
-  inset: 0.55rem;
-  border-radius: 6px;
-  border: 1px solid rgba(var(--drive-accent-rgb), 0.45);
-  background: rgba(var(--drive-accent-rgb), 0.08);
-  box-shadow: 0 0 18px rgba(var(--drive-accent-rgb), 0.2);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.drive-processing-orbit-ring-track {
+  fill: none;
+  stroke: rgba(var(--drive-accent-rgb), 0.12);
+  stroke-width: 2;
+}
+
+.drive-processing-orbit-ring-progress {
+  fill: none;
+  stroke: rgba(var(--drive-accent-rgb), 0.85);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 420ms ease;
+}
+
+.drive-processing-orbit-pcb {
+  position: absolute;
+  inset: 0.48rem;
+  width: auto;
+  height: auto;
+  overflow: visible;
   animation: drive-processing-core-pulse 2s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(var(--drive-accent-rgb), 0.28));
+}
+
+.drive-processing-pcb-board {
+  fill: #134636;
+  stroke: rgba(var(--drive-accent-rgb), 0.55);
+  stroke-width: 0.85;
+}
+
+.drive-processing-pcb-trace {
+  fill: rgba(var(--drive-accent-rgb), 0.72);
+}
+
+.drive-processing-pcb-pad {
+  fill: rgba(255, 210, 120, 0.85);
+  stroke: rgba(40, 28, 8, 0.35);
+  stroke-width: 0.35;
+}
+
+.drive-processing-pcb-chip {
+  fill: #1f2933;
+  stroke: rgba(var(--drive-accent-rgb), 0.45);
+  stroke-width: 0.65;
+}
+
+.drive-processing-pcb-chip-pin {
+  fill: none;
+  stroke: rgba(200, 210, 220, 0.75);
+  stroke-width: 0.9;
+  stroke-linecap: round;
 }
 
 .drive-processing-orbit-sat {
@@ -5146,6 +5198,78 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   box-shadow: 0 0 10px rgba(var(--drive-accent-rgb), 0.65);
 }
 
+.drive-processing-rail {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.drive-processing-rail-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font: 500 0.62rem/1.2 system-ui, sans-serif;
+  color: rgba(150, 195, 190, 0.45);
+  transition: color 220ms ease;
+}
+
+.drive-processing-rail-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(var(--drive-accent-rgb), 0.22);
+  box-shadow: none;
+  transition:
+    background 220ms ease,
+    box-shadow 220ms ease,
+    transform 220ms ease;
+}
+
+.drive-processing-rail-item.is-active {
+  color: rgba(230, 248, 246, 0.95);
+}
+
+.drive-processing-rail-item.is-active .drive-processing-rail-dot {
+  background: rgba(var(--drive-accent-rgb), 0.95);
+  box-shadow: 0 0 10px rgba(var(--drive-accent-rgb), 0.55);
+  transform: scale(1.15);
+}
+
+.drive-processing-rail-item.is-complete {
+  color: rgba(190, 230, 225, 0.75);
+}
+
+.drive-processing-rail-item.is-complete .drive-processing-rail-dot {
+  background: rgba(var(--drive-accent-rgb), 0.55);
+}
+
+.drive-processing-bar {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(var(--drive-accent-rgb), 0.12);
+  overflow: hidden;
+}
+
+.drive-processing-bar-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--drive-accent-rgb), 0.35),
+    rgba(var(--drive-accent-rgb), 0.95)
+  );
+  transition: width 360ms ease;
+}
+
 .drive-processing-status {
   display: flex;
   flex-direction: column;
@@ -5153,6 +5277,41 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   gap: 6px;
   width: 100%;
   min-height: 4.5rem;
+}
+
+.drive-ask-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.drive-ask-progress-title {
+  font: 500 0.72rem/1.4 system-ui, sans-serif;
+  color: rgba(160, 200, 195, 0.88);
+}
+
+.drive-ask-progress-bar {
+  width: 100%;
+  max-width: 14rem;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(var(--drive-accent-rgb), 0.14);
+  overflow: hidden;
+}
+
+.drive-ask-progress-bar-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: rgba(var(--drive-accent-rgb), 0.85);
+  transition: width 320ms ease;
+}
+
+.drive-thinking .drive-ask-progress[hidden] {
+  display: none;
 }
 
 @keyframes drive-processing-scan {
@@ -5253,7 +5412,7 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   }
 
   .drive-processing-card::after,
-  .drive-processing-orbit-core,
+  .drive-processing-orbit-pcb,
   .drive-processing-orbit-sat {
     animation: none;
   }

@@ -2181,14 +2181,24 @@ def test_drive_integration() -> None:
     assert 'id="drive-processing-overlay"' in html_text
     assert "drive-processing-steps" not in html_text
     assert "drive-processing-status" in html_text
+    assert 'id="drive-processing-rail"' in html_text
+    assert "drive-processing-orbit-pcb" in html_text
+    assert "drive-processing-orbit-core" not in html_text
+    assert "drive-processing-rail" in css_text
+    assert "processingStates" in drive_core_js
+    assert "askStates" in drive_core_js
+    assert "setDriveProcessingState" in drive_ui_js
+    assert "setDriveAskProgress" in drive_ui_js
+    assert "onProgress" in drive_core_js
     assert ".drive-parsed-context" in css_text
     assert ".drive-processing-overlay" in css_text
     assert ".drive-processing-card" in css_text
     card_rule = css_text.split(".drive-processing-card {", 1)[1].split("}", 1)[0]
     assert "border: none" in card_rule or "border:none" in card_rule.replace(" ", "")
-    assert "\u2014" not in drive_core_js.split("processingPhases")[1].split("parsedContextTidyFormatted")[0]
+    progress_copy = drive_core_js.split("processingStates")[1].split("askStates")[0]
+    assert "\u2014" not in progress_copy
     assert "thinkingDrive" in drive_core_js
-    assert "module-entry-32" in html_text
+    assert "module-entry-34" in html_text
     assert "parseDriveFileId" in drive_core_js
     assert "/api/drive/files/" in drive_core_js
     assert "Context file" not in drive_core_js
@@ -2198,7 +2208,7 @@ def test_drive_integration() -> None:
     assert "submitDriveQuestion" in drive_ui_js
     assert "postDriveAsk" in drive_ui_js
     assert 'nanoFetch("/api/drive/ask"' not in drive_ui_js
-    assert "postDriveAsk(question)" in drive_ui_js
+    assert "postDriveAsk(question," in drive_ui_js
     assert 'submitMessage(message, "drive")' not in drive_ui_js
     assert 'id="drive-thread"' in html_text
     assert 'id="drive-sources-drawer"' in html_text

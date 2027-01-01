@@ -105,8 +105,24 @@ function appendDriveTurn(question) {
     thinkingDots.appendChild(document.createElement("span"));
   }
 
-  thinking.append(thinkingLabel, thinkingDots);
+  const askProgress = document.createElement("div");
+  askProgress.className = "drive-ask-progress";
+  askProgress.hidden = true;
+
+  const askProgressTitle = document.createElement("span");
+  askProgressTitle.className = "drive-ask-progress-title";
+
+  const askProgressBar = document.createElement("div");
+  askProgressBar.className = "drive-ask-progress-bar";
+  askProgressBar.hidden = true;
+  const askProgressFill = document.createElement("span");
+  askProgressFill.className = "drive-ask-progress-bar-fill";
+  askProgressBar.append(askProgressFill);
+
+  askProgress.append(askProgressTitle, askProgressBar);
+  thinking.append(thinkingLabel, thinkingDots, askProgress);
   assistantText.append(thinking);
+  assistantText.dataset.driveAskProgress = "1";
   assistant.append(assistantText);
 
   turn.append(user, assistant);
@@ -127,6 +143,59 @@ function setDriveTurnAssistant(assistantNode, text, { isError = false } = {}) {
     assistantNode.classList.remove("drive-message-text--error");
   }
   scrollDriveThreadToEnd();
+}
+
+function setDriveAskProgress(assistantNode, { phase = "", step = null, total = null } = {}) {
+  if (!assistantNode) {
+    return;
+  }
+  const thinking = assistantNode.querySelector(".drive-thinking");
+  if (!thinking) {
+    return;
+  }
+  const titleNode = thinking.querySelector(".drive-ask-progress-title");
+  const bar = thinking.querySelector(".drive-ask-progress-bar");
+  const fill = thinking.querySelector(".drive-ask-progress-bar-fill");
+  const progressWrap = thinking.querySelector(".drive-ask-progress");
+  const phaseId = String(phase || "").trim();
+  const copy =
+    typeof resolveDriveAskStateCopy === "function"
+      ? resolveDriveAskStateCopy(phaseId)
+      : { title: driveUiCopy().thinkingDrive, hint: "" };
+
+  const label = thinking.querySelector(".drive-thinking-label");
+  if (label) {
+    label.textContent = copy.title || driveUiCopy().thinkingDrive || driveUiCopy().thinking;
+  }
+  let detail = copy.hint || "";
+  const chunkTemplate = driveUiCopy().askChunkHint;
+  const chunkText =
+    typeof formatDriveProgressChunk === "function"
+      ? formatDriveProgressChunk(chunkTemplate, step, total)
+      : "";
+  if (chunkText) {
+    detail = detail ? `${detail} ${chunkText}` : chunkText;
+  }
+  if (titleNode) {
+    titleNode.textContent = detail;
+  }
+  if (progressWrap) {
+    progressWrap.hidden = !phaseId;
+  }
+  const showBar =
+    Number.isFinite(Number(step)) &&
+    Number.isFinite(Number(total)) &&
+    Number(total) > 0 &&
+    phaseId === "answer_chunks";
+  if (bar) {
+    bar.hidden = !showBar;
+  }
+  if (fill && showBar) {
+    const ratio = Math.min(1, Math.max(0, Number(step) / Number(total)));
+    fill.style.width = `${Math.round(ratio * 100)}%`;
+  } else if (fill) {
+    fill.style.width = "0%";
+  }
 }
 
 function syncDriveFilePickerLabel(hasFile) {
@@ -167,23 +236,80 @@ function syncDriveAskButton() {
     !question || !hasDriveCacheSelected() || busy || reconnectInProgress || driveClearInFlight;
 }
 
-const applyDriveProcessingPhase = (phase) => {
-  const copy = driveUiCopy();
-  const phases = Array.isArray(copy.processingPhases) ? copy.processingPhases : [];
-  const entry = phases[phase] || null;
-  const fallbackTitle = copy.processingFile || "Caching on Nano";
-  const fallbackHint =
-    copy.processingHint || "Working on your Pi. Questions use this cached copy.";
+function driveMimeProgressHint(mime) {
+  const type = String(mime || "").trim().toLowerCase();
+  if (type.includes("pdf")) {
+    return "pdf";
+  }
+  if (type.includes("spreadsheet")) {
+    return "sheet";
+  }
+  return "";
+}
+
+const setDriveProcessingState = ({ phase = "transfer", step = null, total = null, mimeHint = "" } = {}) => {
+  const phaseId = String(phase || "transfer").trim() || "transfer";
+  const railStep =
+    typeof driveNormalizePhaseToRail === "function"
+      ? driveNormalizePhaseToRail(phaseId)
+      : "transfer";
+  const railIndex = typeof driveRailIndex === "function" ? driveRailIndex(railStep) : 0;
+  const copy =
+    typeof resolveDriveProcessingStateCopy === "function"
+      ? resolveDriveProcessingStateCopy(phaseId, { mimeHint })
+      : driveUiCopy().processingPhases?.[0];
+
+  if (driveProcessingCard) {
+    driveProcessingCard.dataset.phase = phaseId;
+  }
   if (driveProcessingTitle) {
-    driveProcessingTitle.textContent = entry?.title || fallbackTitle;
+    driveProcessingTitle.textContent = copy?.title || driveUiCopy().processingFile;
   }
   if (driveProcessingHint) {
-    driveProcessingHint.textContent = entry?.hint || fallbackHint;
+    let hint = copy?.hint || driveUiCopy().processingHint;
+    const chunkTemplate = driveUiCopy().processingChunkHint;
+    const chunkText =
+      typeof formatDriveProgressChunk === "function"
+        ? formatDriveProgressChunk(chunkTemplate, step, total)
+        : "";
+    if (chunkText) {
+      hint = `${hint} ${chunkText}`;
+    }
+    driveProcessingHint.textContent = hint;
+  }
+  if (driveProcessingRail) {
+    driveProcessingRail.querySelectorAll("[data-rail-step]").forEach((node) => {
+      const stepId = node.dataset.railStep || "";
+      const index = typeof driveRailIndex === "function" ? driveRailIndex(stepId) : 0;
+      node.classList.toggle("is-complete", index < railIndex);
+      node.classList.toggle("is-active", index === railIndex);
+    });
+  }
+  const showBar =
+    Number.isFinite(Number(step)) &&
+    Number.isFinite(Number(total)) &&
+    Number(total) > 0 &&
+    (phaseId === "model_chunks" || phaseId === "model_merge" || phaseId === "model_retry");
+  if (driveProcessingBar) {
+    driveProcessingBar.hidden = !showBar;
+  }
+  if (driveProcessingBarFill && showBar) {
+    const ratio = Math.min(1, Math.max(0, Number(step) / Number(total)));
+    driveProcessingBarFill.style.width = `${Math.round(ratio * 100)}%`;
+  } else if (driveProcessingBarFill) {
+    driveProcessingBarFill.style.width = "0%";
+  }
+  const ring = driveProcessingOverlay?.querySelector(".drive-processing-orbit-ring-progress");
+  if (ring) {
+    const circumference = 2 * Math.PI * 28;
+    const progress = (railIndex + 1) / 4;
+    ring.style.strokeDasharray = `${circumference}`;
+    ring.style.strokeDashoffset = `${circumference * (1 - progress)}`;
   }
 };
 
-const setDriveProcessingOverlay = (visible, { fileName = "" } = {}) => {
-  applyDriveProcessingPhase(0);
+const setDriveProcessingOverlay = (visible, { fileName = "", mimeHint = "" } = {}) => {
+  setDriveProcessingState({ phase: "transfer", mimeHint });
   const name = String(fileName || "").trim();
   if (driveProcessingFile) {
     if (name) {
@@ -456,6 +582,9 @@ function renderDriveLibraryList(files, { append = false } = {}) {
     item.type = "button";
     item.className = "drive-library-item";
     item.dataset.driveFileId = file.id;
+    if (file.mime_type) {
+      item.dataset.driveMime = file.mime_type;
+    }
     item.setAttribute("role", "option");
     item.classList.toggle("active", file.id === driveCachedFileId);
     item.disabled = driveLibrarySelectingId === file.id;
@@ -517,11 +646,10 @@ async function selectDriveLibraryFile(fileId) {
     return;
   }
   const changed = id !== driveCachedFileId;
+  const libraryItem = driveLibraryList?.querySelector(`[data-drive-file-id="${id}"]`);
   const pendingName =
-    driveLibraryList
-      ?.querySelector(`[data-drive-file-id="${id}"]`)
-      ?.querySelector(".drive-library-item-name")
-      ?.textContent?.trim() || "";
+    libraryItem?.querySelector(".drive-library-item-name")?.textContent?.trim() || "";
+  const mimeHint = driveMimeProgressHint(libraryItem?.dataset?.driveMime || "");
   if (changed) {
     clearDriveThread();
     clearDriveParsedContext();
@@ -542,20 +670,29 @@ async function selectDriveLibraryFile(fileId) {
     });
   }
   setDriveLibraryStatus(driveUiCopy().libraryDownloading);
-  setDriveProcessingOverlay(true, { fileName: pendingName });
+  setDriveProcessingOverlay(true, { fileName: pendingName, mimeHint });
   closeDriveSourcesDrawer();
   syncDriveClearButton();
   syncDriveAskButton();
+  const onCacheProgress = (cacheMeta) => {
+    const phase = cacheMeta?.normalization_phase || (cacheMeta?.normalization_pending ? "queued" : "");
+    setDriveProcessingState({
+      phase: phase || "queued",
+      step: cacheMeta?.normalization_step,
+      total: cacheMeta?.normalization_total,
+      mimeHint,
+    });
+  };
   try {
     let meta = await putDriveCache(id);
-    applyDriveProcessingPhase(1);
+    onCacheProgress(meta);
     if (meta?.normalization_pending) {
-      applyDriveProcessingPhase(2);
-      setDriveLibraryStatus(driveUiCopy().processingPhases?.[2]?.title || driveUiCopy().processingFile);
+      setDriveLibraryStatus(driveUiCopy().processingFile);
       if (typeof waitForDriveCacheNormalization === "function") {
         meta = await waitForDriveCacheNormalization({
           fileId: meta.file_id,
           cachedAt: meta.cached_at,
+          onProgress: onCacheProgress,
         });
       }
     }
@@ -790,6 +927,7 @@ async function submitDriveQuestion() {
   syncDriveAskButton();
 
   const assistantNode = appendDriveTurn(question);
+  setDriveAskProgress(assistantNode, { phase: "starting" });
   suppressWorkingResponse = true;
   requestInFlight = true;
   if (typeof renderState === "function") {
@@ -798,7 +936,15 @@ async function submitDriveQuestion() {
   syncDriveAskButton();
 
   try {
-    const answerText = await postDriveAsk(question);
+    const answerText = await postDriveAsk(question, {
+      onProgress: (status) => {
+        setDriveAskProgress(assistantNode, {
+          phase: status?.phase || status?.status,
+          step: status?.step,
+          total: status?.total,
+        });
+      },
+    });
     if (!answerText) {
       setDriveTurnAssistant(assistantNode, driveUiCopy().noAnswer);
       return;

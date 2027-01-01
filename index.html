@@ -38,7 +38,7 @@
 }
 </script>
 <script type="module" src="./static/essence_visualizer.js?v=idle-essence-5"></script>
-<script type="module" src="./static/home-entry.js?v=module-entry-32"></script>
+<script type="module" src="./static/home-entry.js?v=module-entry-34"></script>
 
 </head>
 
@@ -617,13 +617,59 @@ aria-labelledby="view-modal-title"
 
 <div id="drive-processing-overlay" class="drive-processing-overlay" hidden aria-live="polite" aria-busy="false">
 
-<div class="drive-processing-card">
+<div class="drive-processing-card" id="drive-processing-card">
 
 <div class="drive-processing-orbit" aria-hidden="true">
 
-<span class="drive-processing-orbit-core"></span>
+<svg class="drive-processing-orbit-ring" viewBox="0 0 64 64" aria-hidden="true">
+
+<circle class="drive-processing-orbit-ring-track" cx="32" cy="32" r="28"></circle>
+
+<circle class="drive-processing-orbit-ring-progress" cx="32" cy="32" r="28"></circle>
+
+</svg>
+
+<svg class="drive-processing-orbit-pcb" viewBox="0 0 32 32" aria-hidden="true">
+
+<rect class="drive-processing-pcb-board" x="2.5" y="2.5" width="27" height="27" rx="4.5"></rect>
+
+<path class="drive-processing-pcb-trace" d="M8 10h6v2H8zm10 0h6v2h-6zM8 20h4v2H8zm14 0h4v2h-4z"></path>
+
+<path class="drive-processing-pcb-trace" d="M12 10v4M12 20v-4M20 10v8"></path>
+
+<circle class="drive-processing-pcb-pad" cx="8" cy="8" r="1.4"></circle>
+
+<circle class="drive-processing-pcb-pad" cx="24" cy="8" r="1.4"></circle>
+
+<circle class="drive-processing-pcb-pad" cx="8" cy="24" r="1.4"></circle>
+
+<circle class="drive-processing-pcb-pad" cx="24" cy="24" r="1.4"></circle>
+
+<rect class="drive-processing-pcb-chip" x="11.5" y="12.5" width="9" height="7" rx="1.2"></rect>
+
+<path class="drive-processing-pcb-chip-pin" d="M10 14.5h1.5M10 17.5h1.5M20.5 14.5H22M20.5 17.5H22M14.5 11.5v1.5M17.5 11.5v1.5M14.5 19v1.5M17.5 19v1.5"></path>
+
+</svg>
 
 <span class="drive-processing-orbit-sat"></span>
+
+</div>
+
+<ol class="drive-processing-rail" id="drive-processing-rail" aria-label="Cache progress">
+
+<li class="drive-processing-rail-item" data-rail-step="transfer"><span class="drive-processing-rail-dot"></span><span class="drive-processing-rail-label">Transfer</span></li>
+
+<li class="drive-processing-rail-item" data-rail-step="structure"><span class="drive-processing-rail-dot"></span><span class="drive-processing-rail-label">Structure</span></li>
+
+<li class="drive-processing-rail-item" data-rail-step="model"><span class="drive-processing-rail-dot"></span><span class="drive-processing-rail-label">Model</span></li>
+
+<li class="drive-processing-rail-item" data-rail-step="save"><span class="drive-processing-rail-dot"></span><span class="drive-processing-rail-label">Save</span></li>
+
+</ol>
+
+<div class="drive-processing-bar" id="drive-processing-bar" hidden>
+
+<span class="drive-processing-bar-fill" id="drive-processing-bar-fill"></span>
 
 </div>
 

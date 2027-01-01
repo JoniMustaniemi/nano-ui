@@ -41,6 +41,74 @@ const DRIVE_COPY = {
     { title: "Caching on Nano", hint: "Plain text is built from the PDF or spreadsheet." },
     { title: "Caching on Nano", hint: "The Pi model arranges sections and tables. One to two minutes." },
   ],
+  processingRailSteps: [
+    { id: "transfer", label: "Transfer" },
+    { id: "structure", label: "Structure" },
+    { id: "model", label: "Model" },
+    { id: "save", label: "Save" },
+  ],
+  processingStates: {
+    transfer: {
+      title: "Caching on Nano",
+      hint: "Copying from your Nano folder to the Pi.",
+    },
+    transferPdf: {
+      title: "Caching on Nano",
+      hint: "Downloading the PDF and building plain text on the Pi.",
+    },
+    transferSheet: {
+      title: "Caching on Nano",
+      hint: "Downloading the spreadsheet and building plain text on the Pi.",
+    },
+    queued: {
+      title: "Caching on Nano",
+      hint: "Queued for formatting on your Pi.",
+    },
+    preparse: {
+      title: "Caching on Nano",
+      hint: "Expanding rows and headings before the model runs.",
+    },
+    model: {
+      title: "Caching on Nano",
+      hint: "The Pi model is arranging sections and tables.",
+    },
+    model_chunks: {
+      title: "Caching on Nano",
+      hint: "The Pi model is formatting a large file in parts.",
+    },
+    model_merge: {
+      title: "Caching on Nano",
+      hint: "Merging formatted sections into one document.",
+    },
+    model_retry: {
+      title: "Caching on Nano",
+      hint: "Retrying format with stronger structure on the Pi.",
+    },
+    saving: {
+      title: "Caching on Nano",
+      hint: "Saving the cached copy for questions.",
+    },
+  },
+  processingChunkHint: "Part {step} of {total} on your Pi.",
+  askStates: {
+    starting: {
+      title: "Starting",
+      hint: "Preparing to read the cached file on your Pi.",
+    },
+    answer_single: {
+      title: "Answering",
+      hint: "The Pi model is reading the cached file.",
+    },
+    answer_chunks: {
+      title: "Answering",
+      hint: "Working through the file in parts on your Pi.",
+    },
+    answer_reduce: {
+      title: "Answering",
+      hint: "Combining notes into one answer on your Pi.",
+    },
+  },
+  askChunkHint: "Part {step} of {total}.",
   parsedContextTidyFormatted: "Formatted (model)",
   parsedContextTidyStructured: "Structured (rules)",
   parsedContextTidyFailed: "Tidy failed",
@@ -78,6 +146,71 @@ const DRIVE_COPY = {
 
 function driveCopy() {
   return DRIVE_COPY;
+}
+
+function driveNormalizePhaseToRail(phase) {
+  const id = String(phase || "").trim();
+  if (id === "transfer") {
+    return "transfer";
+  }
+  if (id === "queued" || id === "preparse") {
+    return "structure";
+  }
+  if (id === "model" || id === "model_chunks" || id === "model_merge" || id === "model_retry") {
+    return "model";
+  }
+  if (id === "saving") {
+    return "save";
+  }
+  if (id) {
+    return "model";
+  }
+  return "structure";
+}
+
+const DRIVE_RAIL_ORDER = ["transfer", "structure", "model", "save"];
+
+function driveRailIndex(stepId) {
+  const index = DRIVE_RAIL_ORDER.indexOf(stepId);
+  return index >= 0 ? index : 0;
+}
+
+function formatDriveProgressChunk(template, step, total) {
+  const text = String(template || "");
+  const s = Number(step);
+  const t = Number(total);
+  if (!text || !Number.isFinite(s) || !Number.isFinite(t) || t < 1) {
+    return "";
+  }
+  return text.replace("{step}", String(s)).replace("{total}", String(t));
+}
+
+function resolveDriveProcessingStateCopy(phase, { mimeHint = "" } = {}) {
+  const copy = driveCopy();
+  const states = copy.processingStates || {};
+  const key = String(phase || "").trim();
+  let entry = states[key];
+  if (key === "transfer") {
+    if (mimeHint === "pdf" && states.transferPdf) {
+      entry = states.transferPdf;
+    } else if (mimeHint === "sheet" && states.transferSheet) {
+      entry = states.transferSheet;
+    }
+  }
+  if (!entry) {
+    entry = copy.processingPhases?.[2] || {
+      title: copy.processingFile,
+      hint: copy.processingHint,
+    };
+  }
+  return entry;
+}
+
+function resolveDriveAskStateCopy(phase) {
+  const copy = driveCopy();
+  const states = copy.askStates || {};
+  const key = String(phase || "").trim();
+  return states[key] || { title: copy.thinkingDrive || copy.thinking, hint: "" };
 }
 
 function parseDriveFileId(input) {
@@ -340,7 +473,11 @@ const driveSleep = (ms) => new Promise((resolve) => {
   setTimeout(resolve, ms);
 });
 
-async function waitForDriveCacheNormalization({ fileId = "", cachedAt = "" } = {}) {
+async function waitForDriveCacheNormalization({
+  fileId = "",
+  cachedAt = "",
+  onProgress = null,
+} = {}) {
   const wantId = String(fileId || "").trim();
   const wantCachedAt = String(cachedAt || "").trim();
   const deadline = Date.now() + DRIVE_CACHE_POLL_MAX_MS;
@@ -348,6 +485,9 @@ async function waitForDriveCacheNormalization({ fileId = "", cachedAt = "" } = {
     const meta = await getDriveCache();
     if (!meta) {
       throw new Error(driveCopy().cacheReadFailed);
+    }
+    if (typeof onProgress === "function") {
+      onProgress(meta);
     }
     if (wantId && String(meta.file_id || "").trim() !== wantId) {
       return meta;
@@ -423,7 +563,11 @@ async function getDriveAskStatus({ jobId = null } = {}) {
   return data;
 }
 
-async function waitForDriveAskResult({ question = "", jobId = null } = {}) {
+async function waitForDriveAskResult({
+  question = "",
+  jobId = null,
+  onProgress = null,
+} = {}) {
   const wantQuestion = String(question || "").trim();
   const wantJobId = Number(jobId);
   let pollJobId = Number.isFinite(wantJobId) && wantJobId > 0 ? wantJobId : null;
@@ -431,6 +575,9 @@ async function waitForDriveAskResult({ question = "", jobId = null } = {}) {
   const deadline = Date.now() + DRIVE_ASK_POLL_MAX_MS;
   while (Date.now() < deadline) {
     const status = await getDriveAskStatus({ jobId: pollJobId });
+    if (typeof onProgress === "function") {
+      onProgress(status);
+    }
     if (!pollJobId && status?.job_id) {
       const parsed = Number(status.job_id);
       if (Number.isFinite(parsed) && parsed > 0) {
@@ -463,7 +610,7 @@ async function waitForDriveAskResult({ question = "", jobId = null } = {}) {
   throw new Error(driveCopy().errorAskTimeout);
 }
 
-async function postDriveAsk(question) {
+async function postDriveAsk(question, options = {}) {
   const text = String(question || "").trim();
   if (!text) {
     throw new Error(driveCopy().questionRequired);
@@ -478,7 +625,11 @@ async function postDriveAsk(question) {
     throw new Error(driveAskDetailFromResponse(response, data));
   }
   if (response.status === 202 || data.status === "pending") {
-    return waitForDriveAskResult({ question: text, jobId: data.job_id });
+    return waitForDriveAskResult({
+      question: text,
+      jobId: data.job_id,
+      onProgress: options.onProgress,
+    });
   }
   return String(data.content || "").trim();
 }
@@ -505,3 +656,8 @@ window.waitForDriveAskResult = waitForDriveAskResult;
 window.postDriveAsk = postDriveAsk;
 window.driveAskDetailFromResponse = driveAskDetailFromResponse;
 window.driveCopy = driveCopy;
+window.driveNormalizePhaseToRail = driveNormalizePhaseToRail;
+window.driveRailIndex = driveRailIndex;
+window.formatDriveProgressChunk = formatDriveProgressChunk;
+window.resolveDriveProcessingStateCopy = resolveDriveProcessingStateCopy;
+window.resolveDriveAskStateCopy = resolveDriveAskStateCopy;
