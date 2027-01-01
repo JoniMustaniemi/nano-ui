@@ -199,8 +199,19 @@ const clearDriveParsedContext = () => {
     driveParsedContext.hidden = true;
     driveParsedContext.open = false;
   }
-  if (driveParsedContextBody) {
-    driveParsedContextBody.textContent = "";
+  if (driveParsedContextRawBody) {
+    driveParsedContextRawBody.textContent = "";
+  }
+  if (driveParsedContextTidyBody) {
+    driveParsedContextTidyBody.textContent = "";
+  }
+  if (driveParsedContextRawMeta) {
+    driveParsedContextRawMeta.hidden = true;
+    driveParsedContextRawMeta.textContent = "";
+  }
+  if (driveParsedContextTidyMeta) {
+    driveParsedContextTidyMeta.hidden = true;
+    driveParsedContextTidyMeta.textContent = "";
   }
   if (driveParsedContextBadge) {
     driveParsedContextBadge.hidden = true;
@@ -248,41 +259,93 @@ const syncDriveParsedContextChrome = ({
   }
 };
 
+const setDriveParsedPanelMeta = (element, charCount, copy) => {
+  if (!element) {
+    return;
+  }
+  const count = typeof charCount === "number" && Number.isFinite(charCount) ? charCount : null;
+  if (count === null) {
+    element.hidden = true;
+    element.textContent = "";
+    return;
+  }
+  element.hidden = false;
+  element.textContent = `${count.toLocaleString()} ${copy.parsedContextChars || "chars"}`;
+};
+
 const refreshDriveParsedContext = async ({ truncatedHint = null } = {}) => {
   if (!hasDriveCacheSelected()) {
     clearDriveParsedContext();
     return;
   }
-  if (typeof fetchDriveCacheContent !== "function") {
+  if (typeof fetchDriveCacheContent !== "function" || typeof fetchDriveCacheRawContent !== "function") {
     return;
   }
   if (driveParsedContext) {
     driveParsedContext.hidden = false;
   }
   const copy = driveUiCopy();
-  if (driveParsedContextBody) {
-    driveParsedContextBody.textContent = copy.parsedContextLoadFailed || "Loading…";
+  if (driveParsedContextRawLabel) {
+    driveParsedContextRawLabel.textContent = copy.parsedContextOriginalLabel || "Original extracted";
+  }
+  if (driveParsedContextTidyLabel) {
+    driveParsedContextTidyLabel.textContent = copy.parsedContextTidyLabel || "LLM tidied (Q&A)";
+  }
+  const loadingText = copy.parsedContextLoadFailed || "Loading…";
+  if (driveParsedContextRawBody) {
+    driveParsedContextRawBody.textContent = loadingText;
+  }
+  if (driveParsedContextTidyBody) {
+    driveParsedContextTidyBody.textContent = loadingText;
   }
   try {
-    const payload = await fetchDriveCacheContent();
-    if (!payload) {
+    const [rawPayload, tidyPayload] = await Promise.all([
+      fetchDriveCacheRawContent(),
+      fetchDriveCacheContent(),
+    ]);
+    if (!rawPayload || !tidyPayload) {
       clearDriveParsedContext();
       return;
     }
-    const truncated = Boolean(truncatedHint || payload.truncated || driveCachedTruncated);
+    const truncated = Boolean(
+      truncatedHint || rawPayload.truncated || tidyPayload.truncated || driveCachedTruncated,
+    );
     syncDriveParsedContextChrome({
       truncated,
-      charCount: payload.charCount,
+      charCount: tidyPayload.charCount,
       organized: driveCachedNormalizationApplied,
     });
-    if (driveParsedContextBody) {
-      const bodyText = String(payload.text || "").trim();
-      driveParsedContextBody.textContent = bodyText || copy.parsedContextEmpty || "(empty)";
+    const emptyText = copy.parsedContextEmpty || "(empty)";
+    if (driveParsedContextRawBody) {
+      const rawText = String(rawPayload.text || "").trim();
+      driveParsedContextRawBody.textContent = rawText || emptyText;
+    }
+    if (driveParsedContextTidyBody) {
+      const tidyText = String(tidyPayload.text || "").trim();
+      driveParsedContextTidyBody.textContent = tidyText || emptyText;
+    }
+    setDriveParsedPanelMeta(driveParsedContextRawMeta, rawPayload.charCount, copy);
+    if (driveParsedContextTidyMeta) {
+      const count = tidyPayload.charCount;
+      const charsLabel =
+        typeof count === "number" && Number.isFinite(count)
+          ? `${count.toLocaleString()} ${copy.parsedContextChars || "chars"}`
+          : "";
+      if (!driveCachedNormalizationApplied) {
+        const skipped = copy.parsedContextTidySkipped || "LLM tidy was not applied; same as original.";
+        driveParsedContextTidyMeta.hidden = false;
+        driveParsedContextTidyMeta.textContent = charsLabel ? `${charsLabel} — ${skipped}` : skipped;
+      } else {
+        setDriveParsedPanelMeta(driveParsedContextTidyMeta, count, copy);
+      }
     }
   } catch (loadError) {
-    if (driveParsedContextBody) {
-      driveParsedContextBody.textContent =
-        loadError.message || copy.parsedContextLoadFailed || "Could not load parsed context.";
+    const message = loadError.message || copy.parsedContextLoadFailed || "Could not load cached text.";
+    if (driveParsedContextRawBody) {
+      driveParsedContextRawBody.textContent = message;
+    }
+    if (driveParsedContextTidyBody) {
+      driveParsedContextTidyBody.textContent = message;
     }
   }
 };

@@ -2163,7 +2163,9 @@ def test_drive_integration() -> None:
     assert "postDriveAsk" in drive_core_js
     assert "deleteDriveCache" in drive_core_js
     assert "fetchDriveCacheContent" in drive_core_js
+    assert "fetchDriveCacheRawContent" in drive_core_js
     assert "/api/drive/cache/content" in drive_core_js
+    assert "/api/drive/cache/raw-content" in drive_core_js
     assert "DRIVE_COPY" in drive_core_js
     assert "function driveCopy" in drive_core_js
     assert "/api/drive/library" in drive_core_js
@@ -2172,6 +2174,8 @@ def test_drive_integration() -> None:
     assert 'id="drive-library-list"' in html_text
     assert 'id="drive-clear-cache"' in html_text
     assert 'id="drive-parsed-context"' in html_text
+    assert 'id="drive-parsed-context-raw-body"' in html_text
+    assert 'id="drive-parsed-context-tidy-body"' in html_text
     assert "refreshDriveParsedContext" in drive_ui_js
     assert "setDriveProcessingOverlay" in drive_ui_js
     assert 'id="drive-processing-overlay"' in html_text
