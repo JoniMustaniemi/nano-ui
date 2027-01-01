@@ -169,7 +169,6 @@ async function initApp() {
   void initVoiceVolumeControl();
   initVoiceModeControl();
   initDebugControl();
-  initLowSpecControl();
   void initMeetingReminders();
   restoreBaseAnswer();
   setVoiceStatus("");

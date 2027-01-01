@@ -126,6 +126,18 @@ The home screen loads classic scripts in a fixed order from [`static/home-module
 
 New feature code should add a `static/home-….js` file and a single entry in `home-modules.json` (do not duplicate script tags in `index.html`). [`tests/test_home.py`](tests/test_home.py) checks that every `home-*.js` file is listed in the manifest.
 
+### JavaScript conventions
+
+Scripts are classic globals, not bundled modules. Share behavior with `window.name = …` and respect manifest order.
+
+| Topic | Convention |
+|-------|------------|
+| **Functions** | Prefer ES6 **arrow** syntax: `const fn = () => { … }`. Avoid new `function fn() { … }` declarations except when hoisting is required. |
+| **Exports** | Assign public entry points on `window` at the end of the file (or once after definition). |
+| **New files** | One concern per `static/home-….js` / `static/nano-….js` file; register in `home-modules.json` when part of the home bundle. |
+
+Agent-facing detail: [`.cursor/rules/javascript-style.mdc`](.cursor/rules/javascript-style.mdc).
+
 ## Handoff docs (nano-core)
 
 Specs written from the UI side for backend work on the Pi:

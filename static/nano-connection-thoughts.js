@@ -11,10 +11,7 @@ function connectionThoughtsReducedMotion() {
 }
 
 function connectionThoughtsLiteMode() {
-  if (typeof isLowSpecModeEnabled === "function") {
-    return isLowSpecModeEnabled();
-  }
-  return document.documentElement.classList.contains("nano-low-spec");
+  return true;
 }
 
 function connectionThoughtLifetimeMs() {

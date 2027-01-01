@@ -1,0 +1,20 @@
+---
+description: JavaScript style for nano-ui static scripts (arrow functions, globals)
+globs: static/**/*.js,static/**/*.mjs,scripts/**/*.mjs
+alwaysApply: false
+---
+
+# JavaScript style (nano-ui)
+
+Home and `nano-*` scripts under `static/` are **classic scripts** (not bundled). They share APIs by attaching names to `window` and by relying on `home-modules.json` load order.
+
+## Functions
+
+- Prefer **arrow function** declarations: `const doThing = () => { … }` or `const add = (a, b) => a + b`.
+- Do **not** introduce new `function name() { … }` declarations in touched files unless hoisting is required (unusual in this codebase).
+- Named callbacks (`map`, `addEventListener`, `forEach`) may stay inline arrows; extract to `const` when reused or non-trivial.
+- Keep exporting to globals explicit: `window.doThing = doThing` (or assign once at the bottom of the file).
+
+## Modules map
+
+Load order and file boundaries: see README **Front-end module map** and `static/home-modules.json`. New features = one `static/home-….js` + one manifest entry (no duplicate tags in `index.html`).

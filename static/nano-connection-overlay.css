@@ -280,15 +280,15 @@ body.nano-connection-mode--restarting .nano-decode-glyph {
   }
 }
 
-html.nano-low-spec .nano-connection-headline.is-shimmer {
+.nano-connection-headline.is-shimmer {
   animation: none;
 }
 
-html.nano-low-spec :is(.nano-connection-overlay, .nano-connection-shell, .nano-connection-detail) {
+:is(.nano-connection-overlay, .nano-connection-shell, .nano-connection-detail) {
   transition: none;
 }
 
-html.nano-low-spec .connection-thought {
+.connection-thought {
   transition: opacity 240ms ease;
   will-change: opacity;
 }
