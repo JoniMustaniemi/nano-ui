@@ -142,6 +142,33 @@ function clearDriveThread() {
   driveThread.innerHTML = "";
 }
 
+function collectDriveConversationContext() {
+  if (!driveThread) {
+    return "";
+  }
+  const turns = [...driveThread.querySelectorAll(".drive-turn")];
+  const lines = [];
+  for (const turn of turns.slice(-2)) {
+    const userNode = turn.querySelector(".drive-message--user .drive-message-text");
+    const assistantNode = turn.querySelector(
+      ".drive-message--assistant .drive-message-text:not(.drive-message-text--pending)",
+    );
+    const userText = userNode?.textContent?.trim();
+    const assistantText = assistantNode?.textContent?.trim();
+    if (userText) {
+      lines.push(`User: ${userText}`);
+    }
+    if (assistantText) {
+      lines.push(`Assistant: ${assistantText}`);
+    }
+  }
+  const joined = lines.join("\n");
+  if (!joined) {
+    return "";
+  }
+  return joined.length <= 2400 ? joined : joined.slice(-2400);
+}
+
 function scrollDriveThreadToEnd() {
   const wrap = driveThread?.parentElement;
   if (!wrap) {
@@ -1054,6 +1081,7 @@ async function submitDriveQuestion() {
   driveQuestionInput.value = "";
   syncDriveAskButton();
 
+  const conversationContext = collectDriveConversationContext();
   const assistantNode = appendDriveTurn(question);
   setDriveAskProgress(assistantNode, { phase: "starting" });
   suppressWorkingResponse = true;
@@ -1065,6 +1093,7 @@ async function submitDriveQuestion() {
 
   try {
     const answerText = await postDriveAsk(question, {
+      conversationContext,
       onProgress: (status) => {
         setDriveAskProgress(assistantNode, {
           phase: status?.phase || status?.status,

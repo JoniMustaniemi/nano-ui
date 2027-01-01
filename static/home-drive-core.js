@@ -587,10 +587,15 @@ async function postDriveAsk(question, options = {}) {
   if (!text) {
     throw new Error(driveCopy().questionRequired);
   }
+  const conversationContext = String(options.conversationContext || "").trim();
+  const payload = { question: text };
+  if (conversationContext) {
+    payload.conversation_context = conversationContext.slice(0, 2400);
+  }
   const response = await nanoFetch("/api/drive/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question: text }),
+    body: JSON.stringify(payload),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
