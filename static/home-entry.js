@@ -1,4 +1,4 @@
-const homeModules = await fetch("./static/home-modules.json?v=module-entry-34").then((response) => {
+const homeModules = await fetch("./static/home-modules.json?v=module-entry-35").then((response) => {
   if (!response.ok) {
     throw new Error("Failed to load home module manifest.");
   }
@@ -35,5 +35,5 @@ for (const file of HOME_SCRIPT_ORDER) {
   ) {
     continue;
   }
-  await loadClassicScript(`./static/${file}?v=module-entry-34`);
+  await loadClassicScript(`./static/${file}?v=module-entry-35`);
 }

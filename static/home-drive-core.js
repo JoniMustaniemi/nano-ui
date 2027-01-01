@@ -34,62 +34,26 @@ const DRIVE_COPY = {
   libraryEmpty: "No readable files found.",
   libraryLoading: "Loading files…",
   libraryDownloading: "Downloading from Nano folder…",
-  processingFile: "Caching on Nano",
-  processingHint: "Working on your Pi. Questions use this cached copy.",
-  processingPhases: [
-    { title: "Caching on Nano", hint: "File leaves your Nano folder and copies to the Pi." },
-    { title: "Caching on Nano", hint: "Plain text is built from the PDF or spreadsheet." },
-    { title: "Caching on Nano", hint: "The Pi model arranges sections and tables. One to two minutes." },
-  ],
-  processingRailSteps: [
-    { id: "transfer", label: "Transfer" },
-    { id: "structure", label: "Structure" },
-    { id: "model", label: "Model" },
-    { id: "save", label: "Save" },
-  ],
+  processingFile: "Loading file",
+  processingHint: "Fetching from your Nano folder and saving on the Pi.",
   processingStates: {
     transfer: {
-      title: "Caching on Nano",
-      hint: "Copying from your Nano folder to the Pi.",
+      title: "Loading file",
+      hint: "Fetching from your Nano folder and saving on the Pi.",
     },
     transferPdf: {
-      title: "Caching on Nano",
-      hint: "Downloading the PDF and building plain text on the Pi.",
+      title: "Loading file",
+      hint: "Downloading the PDF and extracting text on the Pi.",
     },
     transferSheet: {
-      title: "Caching on Nano",
-      hint: "Downloading the spreadsheet and building plain text on the Pi.",
+      title: "Loading file",
+      hint: "Downloading the spreadsheet and extracting text on the Pi.",
     },
-    queued: {
-      title: "Caching on Nano",
-      hint: "Queued for formatting on your Pi.",
-    },
-    preparse: {
-      title: "Caching on Nano",
-      hint: "Expanding rows and headings before the model runs.",
-    },
-    model: {
-      title: "Caching on Nano",
-      hint: "The Pi model is arranging sections and tables.",
-    },
-    model_chunks: {
-      title: "Caching on Nano",
-      hint: "The Pi model is formatting a large file in parts.",
-    },
-    model_merge: {
-      title: "Caching on Nano",
-      hint: "Merging formatted sections into one document.",
-    },
-    model_retry: {
-      title: "Caching on Nano",
-      hint: "Retrying format with stronger structure on the Pi.",
-    },
-    saving: {
-      title: "Caching on Nano",
-      hint: "Saving the cached copy for questions.",
+    ready: {
+      title: "Ready",
+      hint: "You can ask questions about this file.",
     },
   },
-  processingChunkHint: "Part {step} of {total} on your Pi.",
   askStates: {
     starting: {
       title: "Starting",
@@ -109,25 +73,13 @@ const DRIVE_COPY = {
     },
   },
   askChunkHint: "Part {step} of {total}.",
-  parsedContextTidyFormatted: "Formatted (model)",
-  parsedContextTidyStructured: "Structured (rules)",
-  parsedContextTidyFailed: "Tidy failed",
   libraryLoadFailed: "Could not load Drive library.",
   cacheFailed: "Could not cache file.",
-  cacheNormalizeTimeout: "LLM tidy is taking longer than expected. Try again in a minute.",
   chooseBeforeAsk: "Choose a file before asking.",
   noAnswer: "No answer returned.",
   reachNanoFailed: "Could not reach Nano.",
   uiLoadFailed: "Drive UI failed to load. Hard-refresh the page.",
   cacheReadFailed: "Could not read Drive cache.",
-  parsedContextLabel: "Cached text (debug)",
-  parsedContextOriginalLabel: "Original extracted",
-  parsedContextTidyLabel: "LLM tidied (Q&A)",
-  parsedContextTruncated: "Truncated",
-  parsedContextChars: "chars",
-  parsedContextLoadFailed: "Could not load cached text.",
-  parsedContextEmpty: "(empty)",
-  parsedContextTidySkipped: "LLM tidy was not applied; same as original.",
   invalidFileId: "Invalid Drive file link or ID.",
   missingFileId: "Missing file id.",
   questionRequired: "Question is required.",
@@ -150,25 +102,13 @@ function driveCopy() {
 
 function driveNormalizePhaseToRail(phase) {
   const id = String(phase || "").trim();
-  if (id === "transfer") {
-    return "transfer";
+  if (id === "ready" || id === "complete") {
+    return "ready";
   }
-  if (id === "queued" || id === "preparse") {
-    return "structure";
-  }
-  if (id === "model" || id === "model_chunks" || id === "model_merge" || id === "model_retry") {
-    return "model";
-  }
-  if (id === "saving") {
-    return "save";
-  }
-  if (id) {
-    return "model";
-  }
-  return "structure";
+  return "transfer";
 }
 
-const DRIVE_RAIL_ORDER = ["transfer", "structure", "model", "save"];
+const DRIVE_RAIL_ORDER = ["transfer", "ready"];
 
 function driveRailIndex(stepId) {
   const index = DRIVE_RAIL_ORDER.indexOf(stepId);
@@ -198,7 +138,7 @@ function resolveDriveProcessingStateCopy(phase, { mimeHint = "" } = {}) {
     }
   }
   if (!entry) {
-    entry = copy.processingPhases?.[2] || {
+    entry = {
       title: copy.processingFile,
       hint: copy.processingHint,
     };
@@ -466,42 +406,9 @@ async function getDriveCache() {
   return data;
 }
 
-const DRIVE_CACHE_POLL_MS = 2000;
-const DRIVE_CACHE_POLL_MAX_MS = 10 * 60 * 1000;
-
 const driveSleep = (ms) => new Promise((resolve) => {
   setTimeout(resolve, ms);
 });
-
-async function waitForDriveCacheNormalization({
-  fileId = "",
-  cachedAt = "",
-  onProgress = null,
-} = {}) {
-  const wantId = String(fileId || "").trim();
-  const wantCachedAt = String(cachedAt || "").trim();
-  const deadline = Date.now() + DRIVE_CACHE_POLL_MAX_MS;
-  while (Date.now() < deadline) {
-    const meta = await getDriveCache();
-    if (!meta) {
-      throw new Error(driveCopy().cacheReadFailed);
-    }
-    if (typeof onProgress === "function") {
-      onProgress(meta);
-    }
-    if (wantId && String(meta.file_id || "").trim() !== wantId) {
-      return meta;
-    }
-    if (wantCachedAt && String(meta.cached_at || "").trim() !== wantCachedAt) {
-      return meta;
-    }
-    if (!meta.normalization_pending) {
-      return meta;
-    }
-    await driveSleep(DRIVE_CACHE_POLL_MS);
-  }
-  throw new Error(driveCopy().cacheNormalizeTimeout);
-}
 
 const parseDriveCachePlainResponse = async (response) => {
   const text = await response.text();
@@ -646,7 +553,6 @@ window.fetchDriveContent = fetchDriveContent;
 window.resolveDriveContextUrl = resolveDriveContextUrl;
 window.fetchDriveLibrary = fetchDriveLibrary;
 window.putDriveCache = putDriveCache;
-window.waitForDriveCacheNormalization = waitForDriveCacheNormalization;
 window.getDriveCache = getDriveCache;
 window.fetchDriveCacheContent = fetchDriveCacheContent;
 window.fetchDriveCacheRawContent = fetchDriveCacheRawContent;

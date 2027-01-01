@@ -38,7 +38,7 @@
 }
 </script>
 <script type="module" src="./static/essence_visualizer.js?v=idle-essence-5"></script>
-<script type="module" src="./static/home-entry.js?v=module-entry-34"></script>
+<script type="module" src="./static/home-entry.js?v=module-entry-35"></script>
 
 </head>
 
@@ -569,46 +569,6 @@ aria-labelledby="view-modal-title"
 
 <div id="drive-error" class="drive-error" hidden></div>
 
-<details id="drive-parsed-context" class="drive-parsed-context" hidden>
-
-<summary class="drive-parsed-context-summary">
-
-<span id="drive-parsed-context-label" class="drive-parsed-context-label">Parsed context</span>
-
-<span id="drive-parsed-context-badge" class="drive-parsed-context-badge" hidden>Truncated</span>
-
-<span id="drive-parsed-context-organized" class="drive-parsed-context-organized" hidden>Organized for Q&A</span>
-
-<span id="drive-parsed-context-meta" class="drive-parsed-context-meta" hidden></span>
-
-</summary>
-
-<div class="drive-parsed-context-panels">
-
-<section class="drive-parsed-context-panel" aria-labelledby="drive-parsed-context-raw-label">
-
-<h3 id="drive-parsed-context-raw-label" class="drive-parsed-context-panel-label">Original extracted</h3>
-
-<p id="drive-parsed-context-raw-meta" class="drive-parsed-context-panel-meta" hidden></p>
-
-<pre id="drive-parsed-context-raw-body" class="drive-parsed-context-body"></pre>
-
-</section>
-
-<section class="drive-parsed-context-panel" aria-labelledby="drive-parsed-context-tidy-label">
-
-<h3 id="drive-parsed-context-tidy-label" class="drive-parsed-context-panel-label">LLM tidied (Q&amp;A)</h3>
-
-<p id="drive-parsed-context-tidy-meta" class="drive-parsed-context-panel-meta" hidden></p>
-
-<pre id="drive-parsed-context-tidy-body" class="drive-parsed-context-body"></pre>
-
-</section>
-
-</div>
-
-</details>
-
 <div class="drive-workspace">
 
 <div class="drive-stage" aria-label="Drive Q and A">
@@ -655,29 +615,19 @@ aria-labelledby="view-modal-title"
 
 </div>
 
-<ol class="drive-processing-rail" id="drive-processing-rail" aria-label="Cache progress">
+<ol class="drive-processing-rail" id="drive-processing-rail" aria-label="Loading progress">
 
-<li class="drive-processing-rail-item" data-rail-step="transfer"><span class="drive-processing-rail-dot"></span><span class="drive-processing-rail-label">Transfer</span></li>
+<li class="drive-processing-rail-item" data-rail-step="transfer"><span class="drive-processing-rail-dot"></span><span class="drive-processing-rail-label">Download</span></li>
 
-<li class="drive-processing-rail-item" data-rail-step="structure"><span class="drive-processing-rail-dot"></span><span class="drive-processing-rail-label">Structure</span></li>
-
-<li class="drive-processing-rail-item" data-rail-step="model"><span class="drive-processing-rail-dot"></span><span class="drive-processing-rail-label">Model</span></li>
-
-<li class="drive-processing-rail-item" data-rail-step="save"><span class="drive-processing-rail-dot"></span><span class="drive-processing-rail-label">Save</span></li>
+<li class="drive-processing-rail-item" data-rail-step="ready"><span class="drive-processing-rail-dot"></span><span class="drive-processing-rail-label">Ready</span></li>
 
 </ol>
 
-<div class="drive-processing-bar" id="drive-processing-bar" hidden>
-
-<span class="drive-processing-bar-fill" id="drive-processing-bar-fill"></span>
-
-</div>
-
 <div class="drive-processing-status">
 
-<span class="drive-thinking-label drive-processing-title" id="drive-processing-title">Caching on Nano</span>
+<span class="drive-thinking-label drive-processing-title" id="drive-processing-title">Loading file</span>
 
-<p class="drive-processing-hint" id="drive-processing-hint">Working on your Pi. Questions use this cached copy.</p>
+<p class="drive-processing-hint" id="drive-processing-hint">Fetching from your Nano folder and saving on the Pi.</p>
 
 </div>
 
