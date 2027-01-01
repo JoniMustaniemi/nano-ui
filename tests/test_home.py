@@ -2174,8 +2174,11 @@ def test_drive_integration() -> None:
     assert "/api/drive/ask" in drive_core_js
     assert 'id="drive-library-list"' in html_text
     assert 'id="drive-clear-cache"' in html_text
-    assert 'id="drive-parsed-context"' not in html_text
-    assert "refreshDriveParsedContext" not in drive_ui_js
+    assert 'id="drive-parsed-context"' in html_text
+    assert "refreshDriveParsedContext" in drive_ui_js
+    assert "syncDriveParsedContextChrome" in drive_ui_js
+    assert "debug-mode-enabled" in css_text
+    assert "cachedTextDebugSummary" in drive_core_js
     assert "setDriveProcessingOverlay" in drive_ui_js
     assert 'id="drive-processing-overlay"' in html_text
     assert "drive-processing-steps" not in html_text

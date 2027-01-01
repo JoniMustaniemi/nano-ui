@@ -9,6 +9,7 @@ let driveSourcesOpen = false;
 let driveSourcesCloseTimer = null;
 let driveCachedTruncated = false;
 let driveAnswerRevealNode = null;
+let driveParsedContextLoadId = 0;
 
 const DRIVE_SOURCES_TRANSITION_MS = 260;
 const DRIVE_LIBRARY_PAGE_SIZE = 50;
@@ -417,6 +418,122 @@ const setDriveProcessingOverlay = (visible, { fileName = "", mimeHint = "" } = {
   }
 };
 
+const driveParsedContextDebugVisible = () =>
+  typeof isDebugModeEnabled === "function" && isDebugModeEnabled() && hasDriveCacheSelected();
+
+const formatDriveCachedCharCount = (template, count) =>
+  String(template || "").replace("{count}", String(Number(count) || 0));
+
+const setDriveParsedContextMetaLine = (node, text) => {
+  if (!node) {
+    return;
+  }
+  const value = String(text || "").trim();
+  if (!value) {
+    node.hidden = true;
+    node.textContent = "";
+    return;
+  }
+  node.hidden = false;
+  node.textContent = value;
+};
+
+function syncDriveParsedContextChrome() {
+  if (!driveParsedContext) {
+    return;
+  }
+  const copy = driveUiCopy();
+  if (driveParsedContextLabel) {
+    driveParsedContextLabel.textContent = copy.cachedTextDebugSummary || "Cached file text";
+  }
+  const show = driveParsedContextDebugVisible();
+  driveParsedContext.hidden = !show;
+  if (show) {
+    return;
+  }
+  driveParsedContext.removeAttribute("open");
+  if (driveParsedContextBody) {
+    driveParsedContextBody.textContent = "";
+  }
+  if (driveParsedContextRawBody) {
+    driveParsedContextRawBody.textContent = "";
+  }
+  if (driveParsedContextBadge) {
+    driveParsedContextBadge.hidden = true;
+  }
+  setDriveParsedContextMetaLine(driveParsedContextMeta, "");
+  setDriveParsedContextMetaLine(driveParsedContextQaMeta, "");
+  setDriveParsedContextMetaLine(driveParsedContextRawMeta, "");
+}
+
+async function refreshDriveParsedContext() {
+  if (!driveParsedContextDebugVisible() || !driveParsedContext?.open) {
+    return;
+  }
+  if (typeof fetchDriveCacheContent !== "function") {
+    return;
+  }
+  const loadId = ++driveParsedContextLoadId;
+  const copy = driveUiCopy();
+  if (driveParsedContextBody) {
+    driveParsedContextBody.textContent = copy.cachedTextLoading || "Loading…";
+  }
+  if (driveParsedContextRawBody) {
+    driveParsedContextRawBody.textContent = copy.cachedTextLoading || "Loading…";
+  }
+  try {
+    const [qaPayload, rawPayload] = await Promise.all([
+      fetchDriveCacheContent(),
+      typeof fetchDriveCacheRawContent === "function" ? fetchDriveCacheRawContent() : null,
+    ]);
+    if (loadId !== driveParsedContextLoadId) {
+      return;
+    }
+    const applyPayload = (bodyNode, metaNode, payload) => {
+      if (!bodyNode) {
+        return;
+      }
+      if (!payload?.text) {
+        bodyNode.textContent = copy.cachedTextEmpty || "No cached text.";
+        setDriveParsedContextMetaLine(metaNode, "");
+        return;
+      }
+      bodyNode.textContent = payload.text;
+      setDriveParsedContextMetaLine(
+        metaNode,
+        formatDriveCachedCharCount(copy.cachedTextCharCount, payload.charCount),
+      );
+    };
+    applyPayload(driveParsedContextBody, driveParsedContextQaMeta, qaPayload);
+    applyPayload(driveParsedContextRawBody, driveParsedContextRawMeta, rawPayload);
+    const truncated = Boolean(qaPayload?.truncated || rawPayload?.truncated || driveCachedTruncated);
+    if (driveParsedContextBadge) {
+      driveParsedContextBadge.hidden = !truncated;
+      if (truncated) {
+        driveParsedContextBadge.textContent = copy.cachedTextTruncatedBadge || "Truncated";
+      }
+    }
+    const summaryCount = qaPayload?.charCount || rawPayload?.charCount || 0;
+    setDriveParsedContextMetaLine(
+      driveParsedContextMeta,
+      summaryCount
+        ? formatDriveCachedCharCount(copy.cachedTextCharCount, summaryCount)
+        : "",
+    );
+  } catch (loadError) {
+    if (loadId !== driveParsedContextLoadId) {
+      return;
+    }
+    const message = loadError.message || copy.cachedTextLoadFailed || copy.cacheReadFailed;
+    if (driveParsedContextBody) {
+      driveParsedContextBody.textContent = message;
+    }
+    if (driveParsedContextRawBody) {
+      driveParsedContextRawBody.textContent = message;
+    }
+  }
+}
+
 function applyDriveCacheToTitle(meta) {
   if (!driveFileTitle) {
     return;
@@ -432,6 +549,7 @@ function applyDriveCacheToTitle(meta) {
     driveFileTitle.classList.add("drive-file-title--empty");
     syncDriveFilePickerLabel(false);
     syncDriveClearButton();
+    syncDriveParsedContextChrome();
     return;
   }
   driveCachedFileId = fileId;
@@ -441,6 +559,10 @@ function applyDriveCacheToTitle(meta) {
   driveFileTitle.classList.remove("drive-file-title--empty");
   syncDriveFilePickerLabel(true);
   syncDriveClearButton();
+  syncDriveParsedContextChrome();
+  if (driveParsedContext?.open) {
+    void refreshDriveParsedContext();
+  }
 }
 
 function formatDriveMimeLabel(mime) {
@@ -775,6 +897,14 @@ function bindDriveControls() {
     });
   }
 
+  if (driveParsedContext) {
+    driveParsedContext.addEventListener("toggle", () => {
+      if (driveParsedContext.open) {
+        void refreshDriveParsedContext();
+      }
+    });
+  }
+
   if (viewModalPanel) {
     viewModalPanel.addEventListener(
       "keydown",
@@ -859,6 +989,7 @@ async function loadDriveView() {
   driveLibraryNextToken = "";
   syncDriveAskButton();
   syncDriveClearButton();
+  syncDriveParsedContextChrome();
   await refreshDriveCacheFromServer();
   if (driveQuestionInput) {
     driveQuestionInput.focus();
@@ -870,3 +1001,5 @@ window.submitDriveQuestion = submitDriveQuestion;
 window.closeDriveSourcesDrawer = closeDriveSourcesDrawer;
 window.clearDriveSelection = clearDriveSelection;
 window.syncDriveClearButton = syncDriveClearButton;
+window.syncDriveParsedContextChrome = syncDriveParsedContextChrome;
+window.refreshDriveParsedContext = refreshDriveParsedContext;

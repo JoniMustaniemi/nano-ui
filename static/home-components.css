@@ -4947,6 +4947,10 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   display: none;
 }
 
+body:not(.debug-mode-enabled) .drive-parsed-context {
+  display: none !important;
+}
+
 .drive-parsed-context-summary {
   display: flex;
   flex-wrap: wrap;

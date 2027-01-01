@@ -512,6 +512,9 @@ function setDebugModeEnabled(enabled, { persist = true } = {}) {
   }
   syncDebugToggleUi();
   applyDebugPanelVisibility();
+  if (typeof syncDriveParsedContextChrome === "function") {
+    syncDriveParsedContextChrome();
+  }
   if (debugModeEnabled && debugPanelVisible) {
     syncDebugNanoState();
     return;
