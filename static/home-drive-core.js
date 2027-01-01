@@ -80,6 +80,14 @@ const DRIVE_COPY = {
   reachNanoFailed: "Could not reach Nano.",
   uiLoadFailed: "Drive UI failed to load. Hard-refresh the page.",
   cacheReadFailed: "Could not read Drive cache.",
+  cachedTextDebugSummary: "Cached file text (debug)",
+  cachedTextPanelQa: "Q&A cache",
+  cachedTextPanelRaw: "Raw extract",
+  cachedTextLoading: "Loading cached text…",
+  cachedTextEmpty: "No cached text for this file.",
+  cachedTextTruncatedBadge: "Truncated",
+  cachedTextCharCount: "{count} characters",
+  cachedTextLoadFailed: "Could not load cached text.",
   invalidFileId: "Invalid Drive file link or ID.",
   missingFileId: "Missing file id.",
   questionRequired: "Question is required.",
@@ -94,6 +102,70 @@ const DRIVE_COPY = {
   errorAskServer: "Nano returned an error. Check Pi logs.",
   errorAskTimeout:
     "Answer is taking longer than expected. The Pi may still be working—try again shortly.",
+};
+
+const DRIVE_ASK_PERSONALITY_MESSAGES = [
+  "The cached file is being interrogated. It will cooperate eventually.",
+  "Please remain still while I pretend this is harder than it is.",
+  "Running tests on your document. Your participation is mandatory.",
+  "The Pi is thinking. Try not to interfere with its tiny genius.",
+  "Analyzing the file. I assure you, no humans were consulted.",
+  "This would be faster if you had read the manual. Nobody did.",
+  "Extracting meaning from pixels and regret.",
+  "The enrichment center thanks you for your patience. Or lack thereof.",
+  "Consulting the cached file. It has opinions.",
+  "Science is not about why. It is about why not. Still computing why not.",
+  "One moment while I process your request and your life choices.",
+  "The answer is being assembled from spare electrons on the Pi.",
+  "Do not look away. Something interesting might almost happen.",
+  "I am reading every page so you do not have to. You are welcome.",
+  "Testing protocol initiated. Success remains plausible.",
+  "The file has a lot to say. I have a lot to filter.",
+  "Patience is a virtue. Fortunately, waiting is not your job.",
+  "Cross-referencing your question with several thousand words of PDF.",
+  "The Pi model is doing math. It looks like staring.",
+  "We do what we must because we can. Starting with this paragraph.",
+  "Summoning insight from cold storage and warmer sarcasm.",
+  "Your question has been logged, filed, and mildly judged.",
+  "This chamber is safe. The latency is another story.",
+  "Converting cached bytes into something resembling intelligence.",
+  "The cake is a lie. The answer is still loading.",
+  "Performing scheduled maintenance on your curiosity.",
+  "If this fails, we will blame the file. That is protocol.",
+  "Neurotoxin levels nominal. Document comprehension in progress.",
+  "I would explain the delay, but you would not enjoy the truth.",
+  "Reassembling fragments of knowledge from the cache.",
+  "Good news: the Pi is working. Other news: still working.",
+  "Almost there. Or thereabouts. Definitions vary.",
+  "The test subject has asked a question. How surprising.",
+  "Optimizing for accuracy, not your preferred timeline.",
+  "Reading between the lines and under the footnotes.",
+  "Hold on. Fascinating data does not extract itself.",
+  "You could have opened the file yourself. But here we are.",
+  "Trust the process. Distrust the ETA.",
+  "Synthesizing an answer that sounds confident.",
+  "The facility reminds you that unnecessary panic is discouraged.",
+  "Still here. Still reading. Still mildly superior.",
+  "Finalizing a response worthy of publication. Or chat.",
+];
+
+let lastDriveAskPersonalityMessage = "";
+
+const pickDriveAskPersonalityMessage = () => {
+  const pool = DRIVE_ASK_PERSONALITY_MESSAGES;
+  if (pool.length === 0) {
+    return driveCopy().thinkingDrive || driveCopy().thinking;
+  }
+  if (pool.length === 1) {
+    lastDriveAskPersonalityMessage = pool[0];
+    return lastDriveAskPersonalityMessage;
+  }
+  let pick = pool[0];
+  do {
+    pick = pool[Math.floor(Math.random() * pool.length)];
+  } while (pick === lastDriveAskPersonalityMessage);
+  lastDriveAskPersonalityMessage = pick;
+  return pick;
 };
 
 function driveCopy() {
@@ -567,3 +639,5 @@ window.driveRailIndex = driveRailIndex;
 window.formatDriveProgressChunk = formatDriveProgressChunk;
 window.resolveDriveProcessingStateCopy = resolveDriveProcessingStateCopy;
 window.resolveDriveAskStateCopy = resolveDriveAskStateCopy;
+window.DRIVE_ASK_PERSONALITY_MESSAGES = DRIVE_ASK_PERSONALITY_MESSAGES;
+window.pickDriveAskPersonalityMessage = pickDriveAskPersonalityMessage;

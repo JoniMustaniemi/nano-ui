@@ -9,9 +9,74 @@ let driveSourcesOpen = false;
 let driveSourcesCloseTimer = null;
 let driveCachedTruncated = false;
 let driveAnswerRevealNode = null;
+let driveParsedContextLoadId = 0;
 
 const DRIVE_SOURCES_TRANSITION_MS = 260;
 const DRIVE_LIBRARY_PAGE_SIZE = 50;
+const DRIVE_THINKING_ROTATE_MS = 5600;
+const DRIVE_THINKING_FADE_MS = 380;
+
+let driveThinkingRotateTimer = null;
+let driveThinkingFadeTimer = null;
+let driveThinkingActiveLabel = null;
+
+const pickDriveThinkingLabel = () =>
+  typeof pickDriveAskPersonalityMessage === "function"
+    ? pickDriveAskPersonalityMessage()
+    : driveUiCopy().thinkingDrive || driveUiCopy().thinking;
+
+const applyDriveThinkingLabel = (label, text) => {
+  if (!label) {
+    return;
+  }
+  label.textContent = String(text || "").trim() || pickDriveThinkingLabel();
+  label.classList.add("drive-thinking-label--personality");
+};
+
+const rotateDriveThinkingLabel = () => {
+  const label = driveThinkingActiveLabel;
+  if (!label || !label.isConnected) {
+    stopDriveThinkingRotation();
+    return;
+  }
+  label.classList.add("is-fading");
+  if (driveThinkingFadeTimer) {
+    window.clearTimeout(driveThinkingFadeTimer);
+  }
+  driveThinkingFadeTimer = window.setTimeout(() => {
+    driveThinkingFadeTimer = null;
+    if (!driveThinkingActiveLabel || driveThinkingActiveLabel !== label) {
+      return;
+    }
+    applyDriveThinkingLabel(label, pickDriveThinkingLabel());
+    label.classList.remove("is-fading");
+  }, DRIVE_THINKING_FADE_MS);
+};
+
+const startDriveThinkingRotation = (label) => {
+  stopDriveThinkingRotation();
+  if (!label) {
+    return;
+  }
+  driveThinkingActiveLabel = label;
+  applyDriveThinkingLabel(label, pickDriveThinkingLabel());
+  driveThinkingRotateTimer = window.setInterval(rotateDriveThinkingLabel, DRIVE_THINKING_ROTATE_MS);
+};
+
+const stopDriveThinkingRotation = () => {
+  if (driveThinkingRotateTimer) {
+    window.clearInterval(driveThinkingRotateTimer);
+    driveThinkingRotateTimer = null;
+  }
+  if (driveThinkingFadeTimer) {
+    window.clearTimeout(driveThinkingFadeTimer);
+    driveThinkingFadeTimer = null;
+  }
+  if (driveThinkingActiveLabel) {
+    driveThinkingActiveLabel.classList.remove("is-fading", "drive-thinking-label--personality");
+    driveThinkingActiveLabel = null;
+  }
+};
 
 function driveUiCopy() {
   return typeof driveCopy === "function" ? driveCopy() : { thinking: "Thinking" };
@@ -69,6 +134,7 @@ function clearDriveThread() {
   if (!driveThread) {
     return;
   }
+  stopDriveThinkingRotation();
   cancelDriveAnswerReveal();
   driveThread.innerHTML = "";
 }
@@ -105,8 +171,8 @@ function appendDriveTurn(question) {
   thinking.setAttribute("aria-live", "polite");
 
   const thinkingLabel = document.createElement("span");
-  thinkingLabel.className = "drive-thinking-label";
-  thinkingLabel.textContent = driveUiCopy().thinkingDrive || driveUiCopy().thinking;
+  thinkingLabel.className = "drive-thinking-label drive-thinking-label--personality";
+  thinkingLabel.textContent = pickDriveThinkingLabel();
 
   const thinkingDots = document.createElement("span");
   thinkingDots.className = "drive-thinking-dots";
@@ -137,11 +203,15 @@ function appendDriveTurn(question) {
 
   turn.append(user, assistant);
   driveThread.appendChild(turn);
+  startDriveThinkingRotation(thinkingLabel);
   scrollDriveThreadToEnd();
   return assistantText;
 }
 
 const applyDriveTurnAssistantInstant = (assistantNode, content, { isError = false } = {}) => {
+  if (assistantNode?.querySelector?.(".drive-thinking")) {
+    stopDriveThinkingRotation();
+  }
   assistantNode.textContent = content;
   assistantNode.classList.remove("drive-message-text--pending");
   if (isError) {
@@ -166,6 +236,7 @@ function setDriveTurnAssistant(assistantNode, text, { isError = false, animate =
     applyDriveTurnAssistantInstant(assistantNode, content, { isError: false });
     return;
   }
+  stopDriveThinkingRotation();
   assistantNode.classList.remove("drive-message-text--pending", "drive-message-text--error");
   driveAnswerRevealNode = assistantNode;
   revealRollingText(assistantNode, content, {
@@ -198,10 +269,6 @@ function setDriveAskProgress(assistantNode, { phase = "", step = null, total = n
       ? resolveDriveAskStateCopy(phaseId)
       : { title: driveUiCopy().thinkingDrive, hint: "" };
 
-  const label = thinking.querySelector(".drive-thinking-label");
-  if (label) {
-    label.textContent = copy.title || driveUiCopy().thinkingDrive || driveUiCopy().thinking;
-  }
   let detail = copy.hint || "";
   const chunkTemplate = driveUiCopy().askChunkHint;
   const chunkText =
@@ -351,6 +418,122 @@ const setDriveProcessingOverlay = (visible, { fileName = "", mimeHint = "" } = {
   }
 };
 
+const driveParsedContextDebugVisible = () =>
+  typeof isDebugModeEnabled === "function" && isDebugModeEnabled() && hasDriveCacheSelected();
+
+const formatDriveCachedCharCount = (template, count) =>
+  String(template || "").replace("{count}", String(Number(count) || 0));
+
+const setDriveParsedContextMetaLine = (node, text) => {
+  if (!node) {
+    return;
+  }
+  const value = String(text || "").trim();
+  if (!value) {
+    node.hidden = true;
+    node.textContent = "";
+    return;
+  }
+  node.hidden = false;
+  node.textContent = value;
+};
+
+function syncDriveParsedContextChrome() {
+  if (!driveParsedContext) {
+    return;
+  }
+  const copy = driveUiCopy();
+  if (driveParsedContextLabel) {
+    driveParsedContextLabel.textContent = copy.cachedTextDebugSummary || "Cached file text";
+  }
+  const show = driveParsedContextDebugVisible();
+  driveParsedContext.hidden = !show;
+  if (show) {
+    return;
+  }
+  driveParsedContext.removeAttribute("open");
+  if (driveParsedContextBody) {
+    driveParsedContextBody.textContent = "";
+  }
+  if (driveParsedContextRawBody) {
+    driveParsedContextRawBody.textContent = "";
+  }
+  if (driveParsedContextBadge) {
+    driveParsedContextBadge.hidden = true;
+  }
+  setDriveParsedContextMetaLine(driveParsedContextMeta, "");
+  setDriveParsedContextMetaLine(driveParsedContextQaMeta, "");
+  setDriveParsedContextMetaLine(driveParsedContextRawMeta, "");
+}
+
+async function refreshDriveParsedContext() {
+  if (!driveParsedContextDebugVisible() || !driveParsedContext?.open) {
+    return;
+  }
+  if (typeof fetchDriveCacheContent !== "function") {
+    return;
+  }
+  const loadId = ++driveParsedContextLoadId;
+  const copy = driveUiCopy();
+  if (driveParsedContextBody) {
+    driveParsedContextBody.textContent = copy.cachedTextLoading || "Loading…";
+  }
+  if (driveParsedContextRawBody) {
+    driveParsedContextRawBody.textContent = copy.cachedTextLoading || "Loading…";
+  }
+  try {
+    const [qaPayload, rawPayload] = await Promise.all([
+      fetchDriveCacheContent(),
+      typeof fetchDriveCacheRawContent === "function" ? fetchDriveCacheRawContent() : null,
+    ]);
+    if (loadId !== driveParsedContextLoadId) {
+      return;
+    }
+    const applyPayload = (bodyNode, metaNode, payload) => {
+      if (!bodyNode) {
+        return;
+      }
+      if (!payload?.text) {
+        bodyNode.textContent = copy.cachedTextEmpty || "No cached text.";
+        setDriveParsedContextMetaLine(metaNode, "");
+        return;
+      }
+      bodyNode.textContent = payload.text;
+      setDriveParsedContextMetaLine(
+        metaNode,
+        formatDriveCachedCharCount(copy.cachedTextCharCount, payload.charCount),
+      );
+    };
+    applyPayload(driveParsedContextBody, driveParsedContextQaMeta, qaPayload);
+    applyPayload(driveParsedContextRawBody, driveParsedContextRawMeta, rawPayload);
+    const truncated = Boolean(qaPayload?.truncated || rawPayload?.truncated || driveCachedTruncated);
+    if (driveParsedContextBadge) {
+      driveParsedContextBadge.hidden = !truncated;
+      if (truncated) {
+        driveParsedContextBadge.textContent = copy.cachedTextTruncatedBadge || "Truncated";
+      }
+    }
+    const summaryCount = qaPayload?.charCount || rawPayload?.charCount || 0;
+    setDriveParsedContextMetaLine(
+      driveParsedContextMeta,
+      summaryCount
+        ? formatDriveCachedCharCount(copy.cachedTextCharCount, summaryCount)
+        : "",
+    );
+  } catch (loadError) {
+    if (loadId !== driveParsedContextLoadId) {
+      return;
+    }
+    const message = loadError.message || copy.cachedTextLoadFailed || copy.cacheReadFailed;
+    if (driveParsedContextBody) {
+      driveParsedContextBody.textContent = message;
+    }
+    if (driveParsedContextRawBody) {
+      driveParsedContextRawBody.textContent = message;
+    }
+  }
+}
+
 function applyDriveCacheToTitle(meta) {
   if (!driveFileTitle) {
     return;
@@ -366,6 +549,7 @@ function applyDriveCacheToTitle(meta) {
     driveFileTitle.classList.add("drive-file-title--empty");
     syncDriveFilePickerLabel(false);
     syncDriveClearButton();
+    syncDriveParsedContextChrome();
     return;
   }
   driveCachedFileId = fileId;
@@ -375,6 +559,10 @@ function applyDriveCacheToTitle(meta) {
   driveFileTitle.classList.remove("drive-file-title--empty");
   syncDriveFilePickerLabel(true);
   syncDriveClearButton();
+  syncDriveParsedContextChrome();
+  if (driveParsedContext?.open) {
+    void refreshDriveParsedContext();
+  }
 }
 
 function formatDriveMimeLabel(mime) {
@@ -709,6 +897,14 @@ function bindDriveControls() {
     });
   }
 
+  if (driveParsedContext) {
+    driveParsedContext.addEventListener("toggle", () => {
+      if (driveParsedContext.open) {
+        void refreshDriveParsedContext();
+      }
+    });
+  }
+
   if (viewModalPanel) {
     viewModalPanel.addEventListener(
       "keydown",
@@ -793,6 +989,7 @@ async function loadDriveView() {
   driveLibraryNextToken = "";
   syncDriveAskButton();
   syncDriveClearButton();
+  syncDriveParsedContextChrome();
   await refreshDriveCacheFromServer();
   if (driveQuestionInput) {
     driveQuestionInput.focus();
@@ -804,3 +1001,5 @@ window.submitDriveQuestion = submitDriveQuestion;
 window.closeDriveSourcesDrawer = closeDriveSourcesDrawer;
 window.clearDriveSelection = clearDriveSelection;
 window.syncDriveClearButton = syncDriveClearButton;
+window.syncDriveParsedContextChrome = syncDriveParsedContextChrome;
+window.refreshDriveParsedContext = refreshDriveParsedContext;

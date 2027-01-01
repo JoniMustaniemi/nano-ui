@@ -2174,8 +2174,11 @@ def test_drive_integration() -> None:
     assert "/api/drive/ask" in drive_core_js
     assert 'id="drive-library-list"' in html_text
     assert 'id="drive-clear-cache"' in html_text
-    assert 'id="drive-parsed-context"' not in html_text
-    assert "refreshDriveParsedContext" not in drive_ui_js
+    assert 'id="drive-parsed-context"' in html_text
+    assert "refreshDriveParsedContext" in drive_ui_js
+    assert "syncDriveParsedContextChrome" in drive_ui_js
+    assert "debug-mode-enabled" in css_text
+    assert "cachedTextDebugSummary" in drive_core_js
     assert "setDriveProcessingOverlay" in drive_ui_js
     assert 'id="drive-processing-overlay"' in html_text
     assert "drive-processing-steps" not in html_text
@@ -2201,6 +2204,11 @@ def test_drive_integration() -> None:
     progress_copy = drive_core_js.split("processingStates")[1].split("askStates")[0]
     assert "\u2014" not in progress_copy
     assert "thinkingDrive" in drive_core_js
+    assert "DRIVE_ASK_PERSONALITY_MESSAGES" in drive_core_js
+    assert "pickDriveAskPersonalityMessage" in drive_core_js
+    assert "startDriveThinkingRotation" in drive_ui_js
+    personality_pool = drive_core_js.split("const DRIVE_ASK_PERSONALITY_MESSAGES = [", 1)[1].split("];", 1)[0]
+    assert personality_pool.count('",') == 42
     assert "module-entry-35" in html_text
     assert "parseDriveFileId" in drive_core_js
     assert "/api/drive/files/" in drive_core_js
