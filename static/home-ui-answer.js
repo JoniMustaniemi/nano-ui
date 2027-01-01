@@ -56,13 +56,17 @@ function stopWorkingResponse({ restore = true } = {}) {
 }
 
 function renderState() {
+  const arrivalLocked =
+    typeof isEssenceArrivalLayoutLocked === "function" && isEssenceArrivalLayoutLocked();
   const displayState = reconnectInProgress ? "reconnecting" : getDisplayState();
   if (!reconnectInProgress) {
     stateLine.textContent = displayState;
   }
-  document.body.dataset.displayState = displayState;
+  document.body.dataset.displayState = arrivalLocked ? "standby" : displayState;
   applyControlsVisibility();
-  renderActivityStatus();
+  if (!arrivalLocked) {
+    renderActivityStatus();
+  }
   if (displayState === "working") {
     if (!suppressWorkingResponse) {
       startWorkingResponse();
@@ -74,7 +78,9 @@ function renderState() {
       resumeAnswerClearAfterSpeech();
     }
   }
-  updateEssenceState();
+  if (!arrivalLocked) {
+    updateEssenceState();
+  }
   updateInputLock();
   syncInputActions();
   syncDebugNanoState();
@@ -92,7 +98,7 @@ function cancelAnswerReveal() {
     window.clearTimeout(answerRevealTimer);
     answerRevealTimer = null;
   }
-  answerOutput.classList.remove("rolling");
+  answerOutput.classList.remove("rolling", "response-headline--fading-in");
 }
 
 function computeResponseFontSize(length) {
@@ -112,7 +118,14 @@ function computeResponseFontSize(length) {
 }
 
 function applyResponseTypography(length) {
-  answerOutput.style.setProperty("--response-font-size", computeResponseFontSize(length));
+  const locked =
+    typeof isEssenceArrivalLayoutLocked === "function" && isEssenceArrivalLayoutLocked();
+  const effectiveLength =
+    locked && typeof IDLE_RESPONSE === "string" ? IDLE_RESPONSE.length : length;
+  answerOutput.style.setProperty(
+    "--response-font-size",
+    computeResponseFontSize(effectiveLength),
+  );
 }
 
 function revealAnswerRolling(content, onComplete) {
@@ -137,6 +150,38 @@ function revealAnswerRolling(content, onComplete) {
   };
 
   step();
+}
+
+function revealAnswerFade(content, onComplete) {
+  answerOutput.textContent = content;
+  answerOutput.classList.add("response-headline--fading-in");
+
+  let settled = false;
+  const settle = () => {
+    if (settled) {
+      return;
+    }
+    settled = true;
+    answerOutput.classList.remove("response-headline--fading-in");
+    answerRevealTimer = null;
+    if (typeof onComplete === "function") {
+      onComplete();
+    }
+  };
+
+  const onAnimEnd = (event) => {
+    if (event.target !== answerOutput || event.animationName !== "essenceWelcomeHeadlineIn") {
+      return;
+    }
+    answerOutput.removeEventListener("animationend", onAnimEnd);
+    settle();
+  };
+
+  answerOutput.addEventListener("animationend", onAnimEnd);
+  answerRevealTimer = window.setTimeout(() => {
+    answerOutput.removeEventListener("animationend", onAnimEnd);
+    settle();
+  }, 720);
 }
 
 function clearAnswerClearTimer() {
@@ -364,7 +409,9 @@ function setAnswer(text, options = {}) {
   applyResponseTypography(content.length);
 
   const finish = () => {
-    renderActivityStatus();
+    if (options.suppressActivityRender !== true) {
+      renderActivityStatus();
+    }
     if (typeof options.onRevealComplete === "function") {
       options.onRevealComplete();
     }
@@ -381,6 +428,12 @@ function setAnswer(text, options = {}) {
   if (!animate) {
     answerOutput.textContent = content;
     finish();
+    return;
+  }
+
+  const revealStyle = options.revealStyle === "fade" ? "fade" : "roll";
+  if (revealStyle === "fade") {
+    revealAnswerFade(content, finish);
     return;
   }
 

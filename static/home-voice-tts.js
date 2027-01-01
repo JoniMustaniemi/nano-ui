@@ -208,7 +208,12 @@ async function playVoiceNow(text, options = {}) {
   }
   clearVoiceSource();
   speakingActive = true;
-  updateEssenceState();
+  const suppressEssence =
+    options.suppressEssenceStateUpdate === true ||
+    (typeof isEssenceArrivalLayoutLocked === "function" && isEssenceArrivalLayoutLocked());
+  if (!suppressEssence) {
+    updateEssenceState();
+  }
   try {
     const blob = await fetchSpokenWavBlob(line);
     if (!blob) {
@@ -232,7 +237,12 @@ async function playVoiceNow(text, options = {}) {
   } finally {
     stopVoiceLevelMonitor();
     speakingActive = false;
-    updateEssenceState();
+    const suppressEssenceEnd =
+      options.suppressEssenceStateUpdate === true ||
+      (typeof isEssenceArrivalLayoutLocked === "function" && isEssenceArrivalLayoutLocked());
+    if (!suppressEssenceEnd) {
+      updateEssenceState();
+    }
     clearVoiceSource();
     resumeAnswerClearAfterSpeech();
     if (suspendListening) {

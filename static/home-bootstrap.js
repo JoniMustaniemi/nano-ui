@@ -170,7 +170,14 @@ async function initApp() {
   initVoiceModeControl();
   initDebugControl();
   void initMeetingReminders();
-  restoreBaseAnswer();
+  const skipIdleRestore =
+    typeof isBaseAnswerContent === "function" &&
+    typeof answerOutput !== "undefined" &&
+    answerOutput &&
+    isBaseAnswerContent((answerOutput.textContent || "").trim());
+  if (!skipIdleRestore) {
+    restoreBaseAnswer();
+  }
   setVoiceStatus("");
   syncVoiceListeningState();
   await bootstrap();
@@ -182,6 +189,9 @@ async function initAppWithEssenceArrival() {
   }
   if (typeof maybePlayNanoEssenceArrivalIntro === "function") {
     await maybePlayNanoEssenceArrivalIntro();
+  }
+  if (typeof waitForEssenceArrivalSettle === "function") {
+    await waitForEssenceArrivalSettle();
   }
   await initApp();
 }

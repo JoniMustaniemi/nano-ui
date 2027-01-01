@@ -475,9 +475,6 @@ async function openViewModalShell(view) {
     document.body.classList.add("view-modal-open", "view-hub-active");
     document.body.classList.remove("view-calendar-active");
     setViewModalExpanded(true);
-    if (viewModalClose) {
-      viewModalClose.focus();
-    }
     return true;
   }
   consumePendingViewLaunchIconRect();
@@ -535,6 +532,17 @@ async function closeViewModalShell({
     await waitHubCloseShellFadeMs();
   }
 
+  const closingHubShell =
+    hubFadeInFlight ||
+    document.body.classList.contains("view-hub-active") ||
+    viewModalPanel?.classList.contains("view-modal-panel--hub");
+  if (closingHubShell) {
+    viewModal.classList.add("view-modal--instant-dismiss");
+    viewModal.classList.remove("open");
+    viewModal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("view-modal-open");
+  }
+
   hideAllViewPanels();
   resetViewModalPanelChrome();
   if (typeof clearHubPanelChrome === "function") {
@@ -553,11 +561,14 @@ async function closeViewModalShell({
   }
   if (hubSoftSettle) {
     document.body.classList.add("view-hub-wake-settled");
+    restoreIdleEssencePresentation();
     window.requestAnimationFrame(() => {
       document.body.classList.remove("view-hub-releasing", "view-hub-wake-settled");
+      restoreIdleEssencePresentation();
     });
   } else {
     document.body.classList.remove("view-hub-releasing");
+    restoreIdleEssencePresentation();
   }
   if (!hubSoftSettle && typeof clearEssenceNanoPresent === "function") {
     clearEssenceNanoPresent();
@@ -691,6 +702,20 @@ function endViewSessionForHubRelease() {
 
 window.endViewSessionForHubRelease = endViewSessionForHubRelease;
 
+const restoreIdleEssencePresentation = () => {
+  if (document.body.classList.contains("view-hub-active")) {
+    return;
+  }
+  if (typeof setEssenceNanoPresent === "function") {
+    setEssenceNanoPresent(true);
+  }
+  if (typeof updateEssenceState === "function") {
+    updateEssenceState();
+  } else if (typeof syncEssenceAmbientParticles === "function") {
+    syncEssenceAmbientParticles("standby");
+  }
+};
+
 async function closeViewSession({ reason = "ui", restoreWake = true } = {}) {
   if (!viewSessionActive) {
     await closeViewModalShell();
@@ -699,11 +724,15 @@ async function closeViewSession({ reason = "ui", restoreWake = true } = {}) {
   }
   const closingHub =
     activeView === "hub" && document.body.classList.contains("view-hub-active");
-  if (viewSessionActive) {
+  if (closingHub && typeof beginHubCloseShellFade === "function") {
+    beginHubCloseShellFade();
+  } else if (viewSessionActive) {
     endViewSessionForHubRelease();
   }
   resetViewSessionListening();
-  if (closingHub && typeof hubCloseShellFadeActive === "function" && hubCloseShellFadeActive()) {
+  const hubReleasing =
+    typeof hubCloseShellFadeActive === "function" && hubCloseShellFadeActive();
+  if (closingHub && hubReleasing) {
     if (typeof restoreBaseAnswer === "function") {
       restoreBaseAnswer();
     } else if (typeof clearActivityStatusDisplay === "function") {
@@ -712,15 +741,12 @@ async function closeViewSession({ reason = "ui", restoreWake = true } = {}) {
     renderState();
   }
   await closeViewModalShell({
-    hubSoftSettle:
-      closingHub && typeof hubCloseShellFadeActive === "function" && hubCloseShellFadeActive(),
+    awaitHubFade: hubReleasing,
+    hubSoftSettle: hubReleasing,
   });
   controlsHidden = true;
   closeKeyboardPanel();
-  if (
-    !closingHub ||
-    !(typeof hubCloseShellFadeActive === "function" && hubCloseShellFadeActive())
-  ) {
+  if (!closingHub || !hubReleasing) {
     applyControlsVisibility();
     if (restoreWake) {
       returnToWakeDetection({ skipRenderState: false });
@@ -732,6 +758,7 @@ async function closeViewSession({ reason = "ui", restoreWake = true } = {}) {
   if (restoreWake) {
     returnToWakeDetection({ skipRenderState: true });
   }
+  restoreIdleEssencePresentation();
 }
 
 async function openHubSession({ source = "ui" } = {}) {
@@ -775,7 +802,10 @@ function initHubPanel() {
   hub.dataset.bound = "true";
   const dismiss = hub.querySelector(".hub-panel-dismiss");
   if (dismiss) {
-    dismiss.addEventListener("click", () => closeViewSession({ reason: "ui" }));
+    dismiss.addEventListener("click", (event) => {
+      event.currentTarget?.blur();
+      void closeViewSession({ reason: "ui" });
+    });
   }
   hub.addEventListener("click", (event) => {
     const row = event.target.closest(".hub-app-tile[data-hub-target]");

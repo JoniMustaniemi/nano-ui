@@ -25,6 +25,9 @@ function updateEssenceState(options = {}) {
   if (mainEssence) {
     mainEssence.setState(state);
   }
+  if (options.essenceAmbientRelease === false) {
+    return;
+  }
   if (options.essenceAmbientRelease && typeof releaseEssenceAmbientParticles === "function") {
     const delayMs = Math.max(0, Number(options.essenceAmbientReleaseDelay) || 0);
     if (delayMs > 0) {
