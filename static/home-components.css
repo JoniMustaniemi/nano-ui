@@ -2275,6 +2275,40 @@ body.view-hub-active
     box-shadow: var(--shadow);
   }
 
+  .view-modal-panel:has(.nano-panel-drive.active) {
+    max-width: min(1560px, 97vw);
+  }
+
+  .nano-panel-drive {
+    --drive-panel-pad-x: clamp(12px, 1.6vw, 22px);
+    --drive-chat-column: min(100%, 36rem);
+  }
+
+  /* Debug file text uses full modal width; chat stays in a narrower column. */
+  .nano-panel-drive .drive-parsed-context {
+    box-sizing: border-box;
+    width: calc(100% + 2 * var(--drive-panel-pad-x));
+    margin-inline: calc(-1 * var(--drive-panel-pad-x));
+    border-radius: 10px;
+  }
+
+  .nano-panel-drive .drive-parsed-context-body {
+    padding-inline: clamp(16px, 2vw, 28px);
+    font-size: 0.925rem;
+    line-height: 1.62;
+  }
+
+  .nano-panel-drive .drive-stage .drive-thread-wrap,
+  .nano-panel-drive .drive-stage .drive-composer {
+    width: 100%;
+    max-width: var(--drive-chat-column);
+    margin-inline: auto;
+  }
+
+  .nano-panel-drive .drive-stage .drive-thread-wrap {
+    padding-inline: clamp(8px, 1.2vw, 16px);
+  }
+
   body.view-hub-active .view-modal {
     padding: 0;
     align-items: stretch;
@@ -4885,13 +4919,15 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   --drive-accent-rgb: 78, 205, 196;
   --drive-scroll-thumb: rgba(var(--drive-accent-rgb), 0.14);
   --drive-scroll-thumb-hover: rgba(var(--drive-accent-rgb), 0.26);
+  --drive-panel-pad-x: clamp(10px, 2.2vw, 28px);
+  --drive-chat-column: min(100%, 38rem);
   position: relative;
   flex-direction: column;
   gap: 0;
   width: 100%;
   max-width: none;
   min-height: 0;
-  padding: 4px clamp(10px, 2.2vw, 28px) 20px;
+  padding: 4px var(--drive-panel-pad-x) 20px;
   background: transparent;
   overflow: visible;
 }
@@ -4933,14 +4969,38 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
 }
 
 .drive-parsed-context {
-  flex-shrink: 0;
+  flex: 0 0 auto;
   width: 100%;
-  max-width: 42rem;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0 0 10px;
   border: 1px solid rgba(var(--drive-accent-rgb), 0.18);
   border-radius: 12px;
   background: rgba(6, 14, 20, 0.55);
   overflow: hidden;
+}
+
+/* Debug: expanded file text gets most of the panel height for reading long extracts. */
+.nano-panel-drive:has(.drive-parsed-context[open]) .drive-parsed-context {
+  display: flex;
+  flex: 1 1 62%;
+  flex-direction: column;
+  min-height: 0;
+  margin-bottom: 8px;
+}
+
+.nano-panel-drive:has(.drive-parsed-context[open]) .drive-workspace {
+  flex: 1 1 38%;
+  min-height: 9.5rem;
+}
+
+@media (min-height: 640px) {
+  .nano-panel-drive:has(.drive-parsed-context[open]) .drive-parsed-context {
+    flex-basis: 68%;
+  }
+
+  .nano-panel-drive:has(.drive-parsed-context[open]) .drive-workspace {
+    flex-basis: 32%;
+  }
 }
 
 .drive-parsed-context[hidden] {
@@ -4953,6 +5013,7 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
 
 .drive-parsed-context-summary {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
@@ -4999,7 +5060,14 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
   display: flex;
   flex-direction: column;
   gap: 0;
+  min-height: 0;
   border-top: 1px solid rgba(var(--drive-accent-rgb), 0.12);
+}
+
+.drive-parsed-context[open] .drive-parsed-context-panels {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .drive-parsed-context-panel + .drive-parsed-context-panel {
@@ -5028,13 +5096,30 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
 
 .drive-parsed-context-body {
   margin: 0;
-  padding: 8px 14px 12px;
-  max-height: min(28vh, 240px);
+  padding: 12px 14px 14px;
+  min-height: 10rem;
+  max-height: min(38vh, 22rem);
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
-  font: 400 0.75rem/1.45 "Cascadia Mono", Consolas, monospace;
-  color: rgba(200, 230, 225, 0.88);
+  font: 400 0.875rem/1.6 "Cascadia Mono", Consolas, monospace;
+  color: rgba(200, 230, 225, 0.92);
+}
+
+.drive-parsed-context[open] .drive-parsed-context-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  height: 100%;
+}
+
+.drive-parsed-context[open] .drive-parsed-context-body {
+  scrollbar-width: auto;
+}
+
+.drive-parsed-context[open] .drive-parsed-context-body::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
 .drive-workspace {

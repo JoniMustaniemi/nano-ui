@@ -80,9 +80,7 @@ const DRIVE_COPY = {
   reachNanoFailed: "Could not reach Nano.",
   uiLoadFailed: "Drive UI failed to load. Hard-refresh the page.",
   cacheReadFailed: "Could not read Drive cache.",
-  cachedTextDebugSummary: "Cached file text (debug)",
-  cachedTextPanelQa: "Q&A cache",
-  cachedTextPanelRaw: "Raw extract",
+  cachedTextDebugSummary: "Text used for questions (debug)",
   cachedTextLoading: "Loading cached text…",
   cachedTextEmpty: "No cached text for this file.",
   cachedTextTruncatedBadge: "Truncated",
@@ -511,14 +509,6 @@ async function fetchDriveCacheContent() {
   return parseDriveCachePlainResponse(response);
 }
 
-async function fetchDriveCacheRawContent() {
-  const response = await nanoFetch("/api/drive/cache/raw-content");
-  if (response.status === 404) {
-    return null;
-  }
-  return parseDriveCachePlainResponse(response);
-}
-
 async function deleteDriveCache() {
   const response = await nanoFetch("/api/drive/cache", { method: "DELETE" });
   if (response.status === 204 || response.ok) {
@@ -627,7 +617,6 @@ window.fetchDriveLibrary = fetchDriveLibrary;
 window.putDriveCache = putDriveCache;
 window.getDriveCache = getDriveCache;
 window.fetchDriveCacheContent = fetchDriveCacheContent;
-window.fetchDriveCacheRawContent = fetchDriveCacheRawContent;
 window.deleteDriveCache = deleteDriveCache;
 window.getDriveAskStatus = getDriveAskStatus;
 window.waitForDriveAskResult = waitForDriveAskResult;
