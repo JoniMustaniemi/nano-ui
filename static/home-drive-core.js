@@ -65,7 +65,10 @@ const DRIVE_COPY = {
   errorNotConnected:
     "Google is not connected on the Pi. Enable the Drive API in GCP, then run `nano-core auth-google`.",
   errorForbidden: "File not found or not shared with the Pi Google account.",
-  errorDefault: "Could not load Drive file.",
+  errorLoadFailed: "Could not load Drive file.",
+  errorAskFailed: "Could not answer from the cached file.",
+  errorAskTimeout:
+    "Answer is taking longer than expected. The Pi may still be working—try again shortly.",
 };
 
 function driveCopy() {
@@ -192,7 +195,29 @@ function mapDriveApiError(status, detail) {
   if (status === 404 || status === 403) {
     return copy.errorForbidden;
   }
-  return copy.errorDefault;
+  return copy.errorLoadFailed;
+}
+
+function mapDriveAskApiError(status) {
+  const copy = driveCopy();
+  if (status === 524 || status === 502) {
+    return copy.errorAskTimeout;
+  }
+  if (status === 503) {
+    return copy.errorNotConnected;
+  }
+  if (status === 404 || status === 403) {
+    return copy.errorForbidden;
+  }
+  return copy.errorAskFailed;
+}
+
+function driveAskDetailFromResponse(response, data) {
+  const detail = data?.detail;
+  if (typeof detail === "string" && detail.trim()) {
+    return detail.trim();
+  }
+  return mapDriveAskApiError(response.status);
 }
 
 async function fetchDriveMetadata(fileId) {
@@ -373,6 +398,43 @@ async function deleteDriveCache() {
   throw new Error(driveDetailFromResponse(response, data));
 }
 
+const DRIVE_ASK_POLL_MS = 2000;
+const DRIVE_ASK_POLL_MAX_MS = 10 * 60 * 1000;
+
+async function getDriveAskStatus() {
+  const response = await nanoFetch("/api/drive/ask");
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(driveAskDetailFromResponse(response, data));
+  }
+  return data;
+}
+
+async function waitForDriveAskResult({ question = "" } = {}) {
+  const wantQuestion = String(question || "").trim();
+  const deadline = Date.now() + DRIVE_ASK_POLL_MAX_MS;
+  while (Date.now() < deadline) {
+    const status = await getDriveAskStatus();
+    const jobQuestion = String(status?.question || "").trim();
+    if (wantQuestion && jobQuestion && jobQuestion !== wantQuestion) {
+      await driveSleep(DRIVE_ASK_POLL_MS);
+      continue;
+    }
+    if (status?.status === "ready") {
+      return String(status.content || "").trim();
+    }
+    if (status?.status === "error") {
+      const detail = String(status.detail || "").trim();
+      throw new Error(detail || driveCopy().errorAskFailed);
+    }
+    if (status?.status === "idle") {
+      throw new Error(driveCopy().errorAskFailed);
+    }
+    await driveSleep(DRIVE_ASK_POLL_MS);
+  }
+  throw new Error(driveCopy().errorAskTimeout);
+}
+
 async function postDriveAsk(question) {
   const text = String(question || "").trim();
   if (!text) {
@@ -385,7 +447,10 @@ async function postDriveAsk(question) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(driveDetailFromResponse(response, data));
+    throw new Error(driveAskDetailFromResponse(response, data));
+  }
+  if (response.status === 202 || data.status === "pending") {
+    return waitForDriveAskResult({ question: text });
   }
   return String(data.content || "").trim();
 }
@@ -407,5 +472,8 @@ window.getDriveCache = getDriveCache;
 window.fetchDriveCacheContent = fetchDriveCacheContent;
 window.fetchDriveCacheRawContent = fetchDriveCacheRawContent;
 window.deleteDriveCache = deleteDriveCache;
+window.getDriveAskStatus = getDriveAskStatus;
+window.waitForDriveAskResult = waitForDriveAskResult;
 window.postDriveAsk = postDriveAsk;
+window.driveAskDetailFromResponse = driveAskDetailFromResponse;
 window.driveCopy = driveCopy;
