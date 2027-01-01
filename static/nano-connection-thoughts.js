@@ -159,13 +159,16 @@ function pickProbeThoughtLine(message, attempt) {
   if (attempt <= 1) {
     return lines[0];
   }
+  if (attempt % 3 === 0) {
+    return `Still trying… (attempt ${attempt})`;
+  }
   if (typeof connectionReachabilityHintLine === "function") {
     const hint = connectionReachabilityHintLine();
     if (hint) {
       return hint;
     }
   }
-  return lines[Math.min(attempt - 1, lines.length - 1)];
+  return lines[Math.min(attempt - 1, lines.length - 1)] || "Still waiting for the Pi…";
 }
 
 function surfaceOverlayProbeThought(message, attempt, variant = "error") {
@@ -175,7 +178,11 @@ function surfaceOverlayProbeThought(message, attempt, variant = "error") {
     return;
   }
   const line = pickProbeThoughtLine(message, attempt);
-  pushConnectionThought(host, line, variant, { probe: true });
+  pushConnectionThought(host, line, variant, {
+    probe: true,
+    dedupe: false,
+    dedupeKey: `probe:${attempt}:${line}`,
+  });
 }
 
 window.parseConnectionThoughtLines = parseConnectionThoughtLines;

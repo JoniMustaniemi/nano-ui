@@ -216,8 +216,13 @@ async function recoverAfterReconnect() {
 }
 
 function showConnectionRecoveryFailure(message) {
+  reconnectInProgress = false;
+  connectionRecoveryStartedAt = 0;
   if (typeof showConnectionOverlayFailure === "function") {
     showConnectionOverlayFailure(message);
+  }
+  if (typeof startConnectionPoll === "function") {
+    startConnectionPoll();
   }
 }
 

@@ -417,4 +417,5 @@ window.hideConnectionOverlay = hideConnectionOverlay;
 window.updateConnectionOverlayDetail = updateConnectionOverlayDetail;
 window.showConnectionOverlayFailure = showConnectionOverlayFailure;
 window.playConnectionOverlaySuccess = playConnectionOverlaySuccess;
+window.startConnectionOverlayMessages = startConnectionOverlayMessages;
 window.decodeConnectionText = decodeConnectionText;
