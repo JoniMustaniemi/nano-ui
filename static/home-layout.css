@@ -1693,7 +1693,8 @@ body[data-display-state="reconnecting"] .essence-zone::before {
   opacity: 0.72;
 }
 
-body[data-display-state="rebooting"] .essence-zone::before {
+body[data-display-state="rebooting"] .essence-zone::before,
+body.nano-connection-mode--connecting .essence-zone::before {
   background: radial-gradient(
     circle,
     rgba(255, 180, 70, 0.14) 0%,

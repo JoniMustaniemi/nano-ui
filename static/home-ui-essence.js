@@ -11,9 +11,16 @@ function resolveEssenceAmbientEssenceState() {
   if (speakingActive) {
     state = "speaking";
   }
-  if (stateLine.textContent === "reconnecting" || reconnectInProgress) {
+  if (
+    (document.body.classList.contains("nano-connection-active") &&
+      connectionOverlayMode === "connecting") ||
+    stateLine.textContent === "reconnecting" ||
+    reconnectInProgress
+  ) {
     state =
-      connectionOverlayMode === "rebooting" || connectionOverlayMode === "restarting"
+      connectionOverlayMode === "rebooting" ||
+      connectionOverlayMode === "restarting" ||
+      connectionOverlayMode === "connecting"
         ? "rebooting"
         : "reconnecting";
   }

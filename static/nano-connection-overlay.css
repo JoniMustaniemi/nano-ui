@@ -194,6 +194,7 @@
   animation: nano-connection-shimmer 1.4s cubic-bezier(0.33, 0, 0.2, 1) 1 forwards;
 }
 
+body.nano-connection-mode--connecting .nano-connection-headline,
 body.nano-connection-mode--rebooting .nano-connection-headline,
 body.nano-connection-mode--restarting .nano-connection-headline {
   color: rgba(254, 243, 199, 0.95);
@@ -224,6 +225,7 @@ body.nano-connection-mode--restarting .nano-connection-headline {
     filter 420ms ease-in-out;
 }
 
+body.nano-connection-mode--connecting .nano-connection-detail,
 body.nano-connection-mode--rebooting .nano-connection-detail,
 body.nano-connection-mode--restarting .nano-connection-detail {
   color: rgba(254, 215, 170, 0.7);
@@ -251,6 +253,7 @@ body.nano-connection-mode--restarting .nano-connection-detail {
   font-weight: 500;
 }
 
+body.nano-connection-mode--connecting .nano-decode-glyph,
 body.nano-connection-mode--rebooting .nano-decode-glyph,
 body.nano-connection-mode--restarting .nano-decode-glyph {
   color: rgba(251, 191, 36, 0.5);
