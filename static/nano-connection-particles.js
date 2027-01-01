@@ -75,7 +75,10 @@ function prefersReducedConnectionMotion() {
 }
 
 function paletteForConnectionMode(mode) {
-  return mode === "rebooting" || mode === "restarting" || mode === "working"
+  return mode === "connecting" ||
+    mode === "rebooting" ||
+    mode === "restarting" ||
+    mode === "working"
     ? CONNECTION_PALETTES.amber
     : CONNECTION_PALETTES.connecting;
 }
@@ -624,6 +627,7 @@ function resizeConnectionParticles(state) {
 
 function cycleDurationForConnectionMode(mode) {
   const slow =
+    mode === "connecting" ||
     mode === "rebooting" ||
     mode === "restarting" ||
     mode === "standby" ||

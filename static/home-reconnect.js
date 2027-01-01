@@ -146,7 +146,11 @@ async function captureRebootBaselineBootId() {
 }
 
 function resolveConnectionRecoveryDisplayState(overlayMode) {
-  if (overlayMode === "rebooting" || overlayMode === "restarting") {
+  if (
+    overlayMode === "connecting" ||
+    overlayMode === "rebooting" ||
+    overlayMode === "restarting"
+  ) {
     return "rebooting";
   }
   return "reconnecting";
