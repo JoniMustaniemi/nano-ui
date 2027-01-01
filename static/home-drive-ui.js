@@ -637,7 +637,9 @@ async function refreshDriveParsedContext() {
       setDriveParsedContextMetaLine(driveParsedContextMeta, "");
       return;
     }
-    driveParsedContextBody.textContent = formatDriveDebugDisplayText(payload.text);
+    const rawText = String(payload.text || "");
+    const formatted = formatDriveDebugDisplayText(rawText);
+    driveParsedContextBody.textContent = formatted || rawText.trim() || rawText;
     const truncated = Boolean(payload.truncated || driveCachedTruncated);
     setDriveParsedContextMetaLine(
       driveParsedContextMeta,

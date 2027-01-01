@@ -5086,7 +5086,14 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
 
 .drive-parsed-context-panels:not([hidden]) {
   display: flex;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: clamp(12rem, 38vh, 32rem);
   overflow: hidden;
+}
+
+.drive-shell--debug-expanded .drive-parsed-context-panels:not([hidden]) {
+  min-height: 0;
 }
 
 .drive-parsed-context-panel + .drive-parsed-context-panel {
@@ -5125,6 +5132,11 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   scrollbar-width: auto;
+}
+
+.drive-parsed-context-panels:not([hidden]) .drive-parsed-context-scroll {
+  position: absolute;
+  inset: 0;
 }
 
 .drive-shell--debug-expanded .drive-parsed-context-scroll {
