@@ -15,9 +15,9 @@ Nano Core exposes read-only Google Drive access (library, cache on Pi, Q&A). Nan
 ## How users ask (cache flow)
 
 1. Open **Choose file** → library from `GET /api/drive/library` (paginate with `page_token`).
-2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, replaces prior cache). Raw extract is available immediately; LLM tidy runs on the Pi in the background (`normalization_pending: true`). The UI keeps the processing overlay and polls `GET /api/drive/cache` until `normalization_pending` is false, then shows `normalization_applied` when tidy succeeded.
+2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, replaces prior cache). Raw extract is available immediately; LLM tidy runs on the Pi in the background (`normalization_pending: true`). The UI keeps the processing overlay and polls `GET /api/drive/cache` until `normalization_pending` is false, then reads `normalization_applied`, `normalization_method` (`llm_document`, `rules_only`, `failed`), and optional `normalization_error`.
 3. Header shows `name` from cache response. Expand **Cached text (debug)** to compare **Original extracted** (`GET /api/drive/cache/raw-content`) and **LLM tidied (Q&A)** (`GET /api/drive/cache/content`).
-4. Send questions via `POST /api/drive/ask` with `{ "question": "…" }` only. The Pi returns **202** quickly and answers in the background; the UI polls `GET /api/drive/ask` until `status` is `ready` (thread stays on “Thinking”). Answer language comes from nano-core (`content` shown as returned).
+4. Send questions via `POST /api/drive/ask` with `{ "question": "…" }` only. The Pi returns **202** quickly with `{ status: pending, question, job_id }` and answers in the background; the UI polls `GET /api/drive/ask?job_id=<id>` until `status` is `ready` or `error` (thread shows “Answering from the cached file on your Pi.”). Answer language comes from nano-core (`content` shown as returned).
 5. **Change file** → pick another row (`PUT` replaces cache); thread clears on file change.
 6. **Clear** (header **Clear** when a file is selected) → `DELETE /api/drive/cache` (204); clears title, thread, and library row highlight.
 
@@ -30,13 +30,13 @@ The library list omits blank/untitled placeholders (e.g. *Untitled document*, *n
 | Step | Method | Path | Body / notes |
 |------|--------|------|----------------|
 | Library | GET | `/api/drive/library?page_size=50&page_token=…` | `{ files: [{ id, name, mime_type, modified_time }], next_page_token? }` |
-| Select | PUT | `/api/drive/cache` | `{ "file_id": "<id>" }` → meta incl. `name`, `truncated`, `normalization_pending`, `normalization_applied` |
+| Select | PUT | `/api/drive/cache` | `{ "file_id": "<id>" }` → meta incl. `name`, `truncated`, `normalization_pending`, `normalization_applied`, `normalization_method?`, `normalization_error?` |
 | Current | GET | `/api/drive/cache` | 404 if none selected |
 | Q&A text (tidy) | GET | `/api/drive/cache/content` | `text/plain`; headers `X-File-Name`, `X-Char-Count`, `X-Content-Truncated` when clipped; 404 if no cache |
 | Raw extract | GET | `/api/drive/cache/raw-content` | Pre-normalize text from Pi cache; `X-Cache-Layer: raw`; 404 if no cache |
 | Clear | DELETE | `/api/drive/cache` | 204 |
-| Ask | POST | `/api/drive/ask` | `{ "question": "…" }` → **202** `{ status: pending, question }` or **200** `{ content, speak: false }` when background disabled |
-| Ask status | GET | `/api/drive/ask` | `{ status, question?, content?, detail? }` — poll until `ready` or `error` |
+| Ask | POST | `/api/drive/ask` | `{ "question": "…" }` → **202** `{ status: pending, question, job_id }` or **200** `{ content, speak: false }` when background disabled |
+| Ask status | GET | `/api/drive/ask?job_id=…` | `{ status, job_id?, question?, content?, detail? }` — poll until `ready` or `error` |
 
 Legacy (still on Pi, not used by Drive panel): `GET /api/drive/files/{id}`, `…/content`, `POST /api/chat` with `url\n\nquestion`.
 
@@ -51,6 +51,21 @@ API error responses include JSON `detail` when present. The UI shows `detail` as
 | 404 | No cache on ask, or file missing |
 | 403 | Not shared with Pi Google account |
 | 503 | Missing/invalid Google token → `nano-core auth-google` |
+| 405 | Pi too old (no `GET /api/drive/ask`) — deploy nano-core and restart |
+| 500 | Server error without `detail` — check Pi logs (`journalctl -u nano-core`) |
+
+## Smoke checks (after deploy)
+
+From a host that can reach the Pi API (replace base URL):
+
+```bash
+curl -sS "$BASE/api/health"
+curl -sS -X POST "$BASE/api/drive/ask" -H "Content-Type: application/json" -d '{"question":"what is this file about"}' -w "\n%{http_code}\n"
+# Expect 202 and JSON with status pending (requires an existing cache from PUT /api/drive/cache).
+curl -sS "$BASE/api/drive/ask?job_id=1"
+```
+
+Confirm `GOOGLE_DRIVE_CACHE_NORMALIZE_BACKGROUND`, `GOOGLE_DRIVE_CACHE_NORMALIZE_ENABLED`, and `GOOGLE_DRIVE_ASK_BACKGROUND` are `true` on the Pi `.env`.
 
 ## Client code
 
