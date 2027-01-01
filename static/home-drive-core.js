@@ -24,6 +24,7 @@ const DRIVE_COPY = {
   libraryListAria: "Google Drive files",
   loadMore: "Load more",
   thinking: "Thinking",
+  thinkingDrive: "Answering from the cached file on your Pi.",
   mimeFile: "File",
   mimeSpreadsheet: "Spreadsheet",
   mimeDocument: "Document",
@@ -32,15 +33,17 @@ const DRIVE_COPY = {
   mimeText: "Text",
   libraryEmpty: "No readable files found.",
   libraryLoading: "Loading files…",
-  libraryDownloading: "Downloading to Pi…",
-  processingFile: "Processing file…",
-  processingHint: "Download and organize content for questions.",
+  libraryDownloading: "Downloading from Nano folder…",
+  processingFile: "Caching on Nano",
+  processingHint: "Working on your Pi. Questions use this cached copy.",
   processingPhases: [
-    { title: "Fetching from Drive…", hint: "Nano folder → your Pi" },
-    { title: "Reading the file…", hint: "Text, tables, numbers—nothing invented" },
-    { title: "Tidying for questions…", hint: "Headings and rows you can actually query" },
+    { title: "Caching on Nano", hint: "File leaves your Nano folder and copies to the Pi." },
+    { title: "Caching on Nano", hint: "Plain text is built from the PDF or spreadsheet." },
+    { title: "Caching on Nano", hint: "The Pi model arranges sections and tables. One to two minutes." },
   ],
-  parsedContextOrganized: "Organized for Q&A",
+  parsedContextTidyFormatted: "Formatted (model)",
+  parsedContextTidyStructured: "Structured (rules)",
+  parsedContextTidyFailed: "Tidy failed",
   libraryLoadFailed: "Could not load Drive library.",
   cacheFailed: "Could not cache file.",
   cacheNormalizeTimeout: "LLM tidy is taking longer than expected. Try again in a minute.",
@@ -67,6 +70,8 @@ const DRIVE_COPY = {
   errorForbidden: "File not found or not shared with the Pi Google account.",
   errorLoadFailed: "Could not load Drive file.",
   errorAskFailed: "Could not answer from the cached file.",
+  errorAskApiOld: "Pi API is too old for Drive ask. Update nano-core and restart.",
+  errorAskServer: "Nano returned an error. Check Pi logs.",
   errorAskTimeout:
     "Answer is taking longer than expected. The Pi may still be working—try again shortly.",
 };
@@ -202,6 +207,12 @@ function mapDriveAskApiError(status) {
   const copy = driveCopy();
   if (status === 524 || status === 502) {
     return copy.errorAskTimeout;
+  }
+  if (status === 405) {
+    return copy.errorAskApiOld;
+  }
+  if (status === 500) {
+    return copy.errorAskServer;
   }
   if (status === 503) {
     return copy.errorNotConnected;
@@ -401,8 +412,10 @@ async function deleteDriveCache() {
 const DRIVE_ASK_POLL_MS = 2000;
 const DRIVE_ASK_POLL_MAX_MS = 10 * 60 * 1000;
 
-async function getDriveAskStatus() {
-  const response = await nanoFetch("/api/drive/ask");
+async function getDriveAskStatus({ jobId = null } = {}) {
+  const id = Number(jobId);
+  const query = Number.isFinite(id) && id > 0 ? `?job_id=${encodeURIComponent(String(id))}` : "";
+  const response = await nanoFetch(`/api/drive/ask${query}`);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(driveAskDetailFromResponse(response, data));
@@ -410,11 +423,20 @@ async function getDriveAskStatus() {
   return data;
 }
 
-async function waitForDriveAskResult({ question = "" } = {}) {
+async function waitForDriveAskResult({ question = "", jobId = null } = {}) {
   const wantQuestion = String(question || "").trim();
+  const wantJobId = Number(jobId);
+  let pollJobId = Number.isFinite(wantJobId) && wantJobId > 0 ? wantJobId : null;
+  let idleGracePolls = 3;
   const deadline = Date.now() + DRIVE_ASK_POLL_MAX_MS;
   while (Date.now() < deadline) {
-    const status = await getDriveAskStatus();
+    const status = await getDriveAskStatus({ jobId: pollJobId });
+    if (!pollJobId && status?.job_id) {
+      const parsed = Number(status.job_id);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        pollJobId = parsed;
+      }
+    }
     const jobQuestion = String(status?.question || "").trim();
     if (wantQuestion && jobQuestion && jobQuestion !== wantQuestion) {
       await driveSleep(DRIVE_ASK_POLL_MS);
@@ -428,8 +450,14 @@ async function waitForDriveAskResult({ question = "" } = {}) {
       throw new Error(detail || driveCopy().errorAskFailed);
     }
     if (status?.status === "idle") {
+      if (idleGracePolls > 0) {
+        idleGracePolls -= 1;
+        await driveSleep(DRIVE_ASK_POLL_MS);
+        continue;
+      }
       throw new Error(driveCopy().errorAskFailed);
     }
+    idleGracePolls = 3;
     await driveSleep(DRIVE_ASK_POLL_MS);
   }
   throw new Error(driveCopy().errorAskTimeout);
@@ -450,7 +478,7 @@ async function postDriveAsk(question) {
     throw new Error(driveAskDetailFromResponse(response, data));
   }
   if (response.status === 202 || data.status === "pending") {
-    return waitForDriveAskResult({ question: text });
+    return waitForDriveAskResult({ question: text, jobId: data.job_id });
   }
   return String(data.content || "").trim();
 }

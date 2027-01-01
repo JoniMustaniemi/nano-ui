@@ -9,6 +9,8 @@ let driveSourcesOpen = false;
 let driveSourcesCloseTimer = null;
 let driveCachedTruncated = false;
 let driveCachedNormalizationApplied = false;
+let driveCachedNormalizationMethod = "";
+let driveCachedNormalizationError = "";
 
 const DRIVE_SOURCES_TRANSITION_MS = 260;
 const DRIVE_LIBRARY_PAGE_SIZE = 50;
@@ -94,7 +96,7 @@ function appendDriveTurn(question) {
 
   const thinkingLabel = document.createElement("span");
   thinkingLabel.className = "drive-thinking-label";
-  thinkingLabel.textContent = driveUiCopy().thinking;
+  thinkingLabel.textContent = driveUiCopy().thinkingDrive || driveUiCopy().thinking;
 
   const thinkingDots = document.createElement("span");
   thinkingDots.className = "drive-thinking-dots";
@@ -165,23 +167,13 @@ function syncDriveAskButton() {
     !question || !hasDriveCacheSelected() || busy || reconnectInProgress || driveClearInFlight;
 }
 
-let driveProcessingPhaseTimer = null;
-const DRIVE_PROCESSING_PHASE_MS = 2800;
-
-const stopDriveProcessingPhaseCycle = () => {
-  if (driveProcessingPhaseTimer) {
-    clearInterval(driveProcessingPhaseTimer);
-    driveProcessingPhaseTimer = null;
-  }
-};
-
 const applyDriveProcessingPhase = (phase) => {
   const copy = driveUiCopy();
   const phases = Array.isArray(copy.processingPhases) ? copy.processingPhases : [];
   const entry = phases[phase] || null;
-  const fallbackTitle = copy.processingFile || "Processing file…";
+  const fallbackTitle = copy.processingFile || "Caching on Nano";
   const fallbackHint =
-    copy.processingHint || "Download and organize content for questions.";
+    copy.processingHint || "Working on your Pi. Questions use this cached copy.";
   if (driveProcessingTitle) {
     driveProcessingTitle.textContent = entry?.title || fallbackTitle;
   }
@@ -191,8 +183,6 @@ const applyDriveProcessingPhase = (phase) => {
 };
 
 const setDriveProcessingOverlay = (visible, { fileName = "" } = {}) => {
-  const copy = driveUiCopy();
-  stopDriveProcessingPhaseCycle();
   applyDriveProcessingPhase(0);
   const name = String(fileName || "").trim();
   if (driveProcessingFile) {
@@ -211,21 +201,13 @@ const setDriveProcessingOverlay = (visible, { fileName = "" } = {}) => {
     driveProcessingOverlay.hidden = !visible;
     driveProcessingOverlay.setAttribute("aria-busy", visible ? "true" : "false");
   }
-  if (visible) {
-    let phase = 0;
-    const phases = Array.isArray(copy.processingPhases) ? copy.processingPhases : [];
-    if (phases.length > 1) {
-      driveProcessingPhaseTimer = setInterval(() => {
-        phase = (phase + 1) % phases.length;
-        applyDriveProcessingPhase(phase);
-      }, DRIVE_PROCESSING_PHASE_MS);
-    }
-  }
 };
 
 const clearDriveParsedContext = () => {
   driveCachedTruncated = false;
   driveCachedNormalizationApplied = false;
+  driveCachedNormalizationMethod = "";
+  driveCachedNormalizationError = "";
   if (driveParsedContext) {
     driveParsedContext.hidden = true;
     driveParsedContext.open = false;
@@ -256,10 +238,26 @@ const clearDriveParsedContext = () => {
   }
 };
 
+function formatDriveTidyStatus(copy) {
+  const method = String(driveCachedNormalizationMethod || "").trim();
+  const err = String(driveCachedNormalizationError || "").trim();
+  if (method === "llm_document" && driveCachedNormalizationApplied) {
+    return copy.parsedContextTidyFormatted || "Formatted (model)";
+  }
+  if (method === "rules_only") {
+    const base = copy.parsedContextTidyStructured || "Structured (rules)";
+    return err ? `${base}: ${err}` : base;
+  }
+  if (!driveCachedNormalizationApplied) {
+    const base = copy.parsedContextTidyFailed || "Tidy failed";
+    return err ? `${base}: ${err}` : copy.parsedContextTidySkipped || base;
+  }
+  return "";
+}
+
 const syncDriveParsedContextChrome = ({
   truncated = false,
   charCount = null,
-  organized = false,
 } = {}) => {
   const copy = driveUiCopy();
   if (driveParsedContextLabel) {
@@ -282,10 +280,11 @@ const syncDriveParsedContextChrome = ({
     }
   }
   if (driveParsedContextOrganized) {
-    const showOrganized = Boolean(organized);
-    driveParsedContextOrganized.hidden = !showOrganized;
-    if (showOrganized) {
-      driveParsedContextOrganized.textContent = copy.parsedContextOrganized || "Organized for Q&A";
+    const statusText = formatDriveTidyStatus(copy);
+    driveParsedContextOrganized.hidden = !statusText;
+    if (statusText) {
+      driveParsedContextOrganized.textContent = statusText;
+      driveParsedContextOrganized.classList.remove("drive-parsed-context-organized--pill");
     }
   }
 };
@@ -344,7 +343,6 @@ const refreshDriveParsedContext = async ({ truncatedHint = null } = {}) => {
     syncDriveParsedContextChrome({
       truncated,
       charCount: tidyPayload.charCount,
-      organized: driveCachedNormalizationApplied,
     });
     const emptyText = copy.parsedContextEmpty || "(empty)";
     if (driveParsedContextRawBody) {
@@ -363,9 +361,10 @@ const refreshDriveParsedContext = async ({ truncatedHint = null } = {}) => {
           ? `${count.toLocaleString()} ${copy.parsedContextChars || "chars"}`
           : "";
       if (!driveCachedNormalizationApplied) {
-        const skipped = copy.parsedContextTidySkipped || "LLM tidy was not applied; same as original.";
+        const statusText = formatDriveTidyStatus(copy);
+        const skipped = statusText || copy.parsedContextTidySkipped || "LLM tidy was not applied; same as original.";
         driveParsedContextTidyMeta.hidden = false;
-        driveParsedContextTidyMeta.textContent = charsLabel ? `${charsLabel} — ${skipped}` : skipped;
+        driveParsedContextTidyMeta.textContent = charsLabel ? `${charsLabel}. ${skipped}` : skipped;
       } else {
         setDriveParsedPanelMeta(driveParsedContextTidyMeta, count, copy);
       }
@@ -393,6 +392,8 @@ function applyDriveCacheToTitle(meta) {
     driveCachedFileName = "";
     driveCachedTruncated = false;
     driveCachedNormalizationApplied = false;
+    driveCachedNormalizationMethod = "";
+    driveCachedNormalizationError = "";
     driveFileTitle.textContent = copy.noFileSelected;
     driveFileTitle.classList.add("drive-file-title--empty");
     syncDriveFilePickerLabel(false);
@@ -404,6 +405,8 @@ function applyDriveCacheToTitle(meta) {
   driveCachedFileName = name || copy.selectedFile;
   driveCachedTruncated = Boolean(meta?.truncated);
   driveCachedNormalizationApplied = Boolean(meta?.normalization_applied);
+  driveCachedNormalizationMethod = String(meta?.normalization_method || "").trim();
+  driveCachedNormalizationError = String(meta?.normalization_error || "").trim();
   driveFileTitle.textContent = driveCachedFileName;
   driveFileTitle.classList.remove("drive-file-title--empty");
   syncDriveFilePickerLabel(true);
@@ -545,6 +548,7 @@ async function selectDriveLibraryFile(fileId) {
   syncDriveAskButton();
   try {
     let meta = await putDriveCache(id);
+    applyDriveProcessingPhase(1);
     if (meta?.normalization_pending) {
       applyDriveProcessingPhase(2);
       setDriveLibraryStatus(driveUiCopy().processingPhases?.[2]?.title || driveUiCopy().processingFile);
