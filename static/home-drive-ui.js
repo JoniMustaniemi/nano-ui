@@ -165,14 +165,35 @@ function syncDriveAskButton() {
     !question || !hasDriveCacheSelected() || busy || reconnectInProgress || driveClearInFlight;
 }
 
-const setDriveProcessingOverlay = (visible, { fileName = "" } = {}) => {
+let driveProcessingPhaseTimer = null;
+const DRIVE_PROCESSING_PHASE_MS = 2800;
+
+const stopDriveProcessingPhaseCycle = () => {
+  if (driveProcessingPhaseTimer) {
+    clearInterval(driveProcessingPhaseTimer);
+    driveProcessingPhaseTimer = null;
+  }
+};
+
+const applyDriveProcessingPhase = (phase) => {
   const copy = driveUiCopy();
+  const phases = Array.isArray(copy.processingPhases) ? copy.processingPhases : [];
+  const entry = phases[phase] || null;
+  const fallbackTitle = copy.processingFile || "Processing file…";
+  const fallbackHint =
+    copy.processingHint || "Download and organize content for questions.";
   if (driveProcessingTitle) {
-    driveProcessingTitle.textContent = copy.processingFile || "Processing file…";
+    driveProcessingTitle.textContent = entry?.title || fallbackTitle;
   }
   if (driveProcessingHint) {
-    driveProcessingHint.textContent = copy.processingHint || "Download and organize content for questions.";
+    driveProcessingHint.textContent = entry?.hint || fallbackHint;
   }
+};
+
+const setDriveProcessingOverlay = (visible, { fileName = "" } = {}) => {
+  const copy = driveUiCopy();
+  stopDriveProcessingPhaseCycle();
+  applyDriveProcessingPhase(0);
   const name = String(fileName || "").trim();
   if (driveProcessingFile) {
     if (name) {
@@ -189,6 +210,16 @@ const setDriveProcessingOverlay = (visible, { fileName = "" } = {}) => {
   if (driveProcessingOverlay) {
     driveProcessingOverlay.hidden = !visible;
     driveProcessingOverlay.setAttribute("aria-busy", visible ? "true" : "false");
+  }
+  if (visible) {
+    let phase = 0;
+    const phases = Array.isArray(copy.processingPhases) ? copy.processingPhases : [];
+    if (phases.length > 1) {
+      driveProcessingPhaseTimer = setInterval(() => {
+        phase = (phase + 1) % phases.length;
+        applyDriveProcessingPhase(phase);
+      }, DRIVE_PROCESSING_PHASE_MS);
+    }
   }
 };
 
@@ -483,6 +514,24 @@ async function selectDriveLibraryFile(fileId) {
     return;
   }
   const changed = id !== driveCachedFileId;
+  const pendingName =
+    driveLibraryList
+      ?.querySelector(`[data-drive-file-id="${id}"]`)
+      ?.querySelector(".drive-library-item-name")
+      ?.textContent?.trim() || "";
+  if (changed) {
+    clearDriveThread();
+    clearDriveParsedContext();
+    setDriveError("");
+    if (driveQuestionInput) {
+      driveQuestionInput.value = "";
+    }
+    syncDriveAskButton();
+    if (driveFileTitle && pendingName) {
+      driveFileTitle.textContent = pendingName;
+      driveFileTitle.classList.remove("drive-file-title--empty");
+    }
+  }
   driveLibrarySelectingId = id;
   if (driveLibraryList) {
     driveLibraryList.querySelectorAll("[data-drive-file-id]").forEach((node) => {
@@ -490,27 +539,37 @@ async function selectDriveLibraryFile(fileId) {
     });
   }
   setDriveLibraryStatus(driveUiCopy().libraryDownloading);
-  setDriveProcessingOverlay(true, { fileName: driveLibraryList?.querySelector(`[data-drive-file-id="${id}"]`)?.querySelector(".drive-library-item-name")?.textContent || "" });
+  setDriveProcessingOverlay(true, { fileName: pendingName });
+  closeDriveSourcesDrawer();
   syncDriveClearButton();
   syncDriveAskButton();
   try {
-    const meta = await putDriveCache(id);
+    let meta = await putDriveCache(id);
+    if (meta?.normalization_pending) {
+      applyDriveProcessingPhase(2);
+      setDriveLibraryStatus(driveUiCopy().processingPhases?.[2]?.title || driveUiCopy().processingFile);
+      if (typeof waitForDriveCacheNormalization === "function") {
+        meta = await waitForDriveCacheNormalization({
+          fileId: meta.file_id,
+          cachedAt: meta.cached_at,
+        });
+      }
+    }
     setDriveError("");
     applyDriveCacheToTitle(meta);
     await refreshDriveParsedContext({ truncatedHint: meta?.truncated });
-    if (changed) {
-      clearDriveThread();
-    }
-    closeDriveSourcesDrawer();
     if (driveQuestionInput) {
       driveQuestionInput.focus();
     }
   } catch (cacheError) {
     setDriveLibraryStatusError(cacheError.message || driveUiCopy().cacheFailed);
+    if (changed) {
+      void refreshDriveCacheFromServer();
+    }
   } finally {
     setDriveProcessingOverlay(false);
     driveLibrarySelectingId = null;
-    if (driveSourcesOpen && driveLibraryList) {
+    if (driveLibraryList) {
       driveLibraryList.querySelectorAll("[data-drive-file-id]").forEach((node) => {
         node.disabled = false;
         node.classList.toggle("active", node.dataset.driveFileId === driveCachedFileId);

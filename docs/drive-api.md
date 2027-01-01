@@ -15,7 +15,7 @@ Nano Core exposes read-only Google Drive access (library, cache on Pi, Q&A). Nan
 ## How users ask (cache flow)
 
 1. Open **Choose file** → library from `GET /api/drive/library` (paginate with `page_token`).
-2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, optional LLM tidy for large/messy extracts, replaces prior cache). Response includes `normalization_applied` when tidy succeeded.
+2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, replaces prior cache). Raw extract is available immediately; LLM tidy runs on the Pi in the background (`normalization_pending: true`). The UI keeps the processing overlay and polls `GET /api/drive/cache` until `normalization_pending` is false, then shows `normalization_applied` when tidy succeeded.
 3. Header shows `name` from cache response. Expand **Cached text (debug)** to compare **Original extracted** (`GET /api/drive/cache/raw-content`) and **LLM tidied (Q&A)** (`GET /api/drive/cache/content`).
 4. Send questions via `POST /api/drive/ask` with `{ "question": "…" }` only (no URL in body). Answer language comes from nano-core (`content` shown as returned).
 5. **Change file** → pick another row (`PUT` replaces cache); thread clears on file change.
@@ -30,7 +30,7 @@ The library list omits blank/untitled placeholders (e.g. *Untitled document*, *n
 | Step | Method | Path | Body / notes |
 |------|--------|------|----------------|
 | Library | GET | `/api/drive/library?page_size=50&page_token=…` | `{ files: [{ id, name, mime_type, modified_time }], next_page_token? }` |
-| Select | PUT | `/api/drive/cache` | `{ "file_id": "<id>" }` → meta incl. `name`, `truncated` |
+| Select | PUT | `/api/drive/cache` | `{ "file_id": "<id>" }` → meta incl. `name`, `truncated`, `normalization_pending`, `normalization_applied` |
 | Current | GET | `/api/drive/cache` | 404 if none selected |
 | Q&A text (tidy) | GET | `/api/drive/cache/content` | `text/plain`; headers `X-File-Name`, `X-Char-Count`, `X-Content-Truncated` when clipped; 404 if no cache |
 | Raw extract | GET | `/api/drive/cache/raw-content` | Pre-normalize text from Pi cache; `X-Cache-Layer: raw`; 404 if no cache |
@@ -53,5 +53,5 @@ API error responses include JSON `detail` when present. The UI shows `detail` as
 
 ## Client code
 
-- [`static/home-drive-core.js`](../static/home-drive-core.js) — `fetchDriveLibrary`, `putDriveCache`, `getDriveCache`, `deleteDriveCache`, `postDriveAsk`, `DRIVE_COPY` / `driveCopy` (English UI strings only)
+- [`static/home-drive-core.js`](../static/home-drive-core.js) — `fetchDriveLibrary`, `putDriveCache`, `getDriveCache`, `waitForDriveCacheNormalization`, `deleteDriveCache`, `postDriveAsk`, `DRIVE_COPY` / `driveCopy` (English UI strings only)
 - [`static/home-drive-ui.js`](../static/home-drive-ui.js) — library drawer, thread, `clearDriveSelection`, `submitDriveQuestion`

@@ -5072,12 +5072,14 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
 }
 
 .drive-processing-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
   max-width: 20rem;
-  padding: 20px 22px;
+  padding: 20px 22px 18px;
+  overflow: hidden;
   border-radius: 14px;
   border: 1px solid rgba(var(--drive-accent-rgb), 0.28);
   background: rgba(8, 20, 28, 0.92);
@@ -5085,6 +5087,147 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
     0 12px 40px rgba(0, 0, 0, 0.45),
     0 0 32px rgba(var(--drive-accent-rgb), 0.12);
   text-align: center;
+}
+
+.drive-processing-card::after {
+  content: "";
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(var(--drive-accent-rgb), 0.15),
+    rgba(var(--drive-accent-rgb), 0.75),
+    rgba(var(--drive-accent-rgb), 0.15),
+    transparent
+  );
+  opacity: 0.85;
+  pointer-events: none;
+  animation: drive-processing-scan 2.6s ease-in-out infinite;
+}
+
+.drive-processing-orbit {
+  position: relative;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 2px;
+}
+
+.drive-processing-orbit-core {
+  position: absolute;
+  inset: 0.55rem;
+  border-radius: 6px;
+  border: 1px solid rgba(var(--drive-accent-rgb), 0.45);
+  background: rgba(var(--drive-accent-rgb), 0.08);
+  box-shadow: 0 0 18px rgba(var(--drive-accent-rgb), 0.2);
+  animation: drive-processing-core-pulse 2s ease-in-out infinite;
+}
+
+.drive-processing-orbit-sat {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px dashed rgba(var(--drive-accent-rgb), 0.22);
+  animation: drive-processing-orbit-spin 5.5s linear infinite;
+}
+
+.drive-processing-orbit-sat::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: rgba(var(--drive-accent-rgb), 0.95);
+  box-shadow: 0 0 10px rgba(var(--drive-accent-rgb), 0.65);
+}
+
+.drive-processing-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.drive-processing-step {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--drive-accent-rgb), 0.22);
+  font: 600 0.62rem/1.2 "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(150, 195, 190, 0.55);
+  animation: drive-processing-step-pulse 8.4s ease-in-out infinite;
+}
+
+.drive-processing-step:nth-child(2) {
+  animation-delay: 2.8s;
+}
+
+.drive-processing-step:nth-child(3) {
+  animation-delay: 5.6s;
+}
+
+@keyframes drive-processing-scan {
+  0% {
+    top: 18%;
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 0.9;
+  }
+
+  50% {
+    top: 82%;
+    opacity: 0.75;
+  }
+
+  100% {
+    top: 18%;
+    opacity: 0;
+  }
+}
+
+@keyframes drive-processing-core-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+@keyframes drive-processing-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes drive-processing-step-pulse {
+  0%,
+  18%,
+  100% {
+    color: rgba(150, 195, 190, 0.5);
+    border-color: rgba(var(--drive-accent-rgb), 0.22);
+    box-shadow: none;
+    transform: scale(1);
+  }
+
+  8% {
+    color: rgba(210, 255, 250, 0.98);
+    border-color: rgba(var(--drive-accent-rgb), 0.55);
+    box-shadow: 0 0 14px rgba(var(--drive-accent-rgb), 0.25);
+    transform: scale(1.03);
+  }
 }
 
 .drive-processing-title {
@@ -5136,6 +5279,18 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   .drive-processing-overlay .drive-thinking-dots span {
     animation: none;
     opacity: 0.65;
+  }
+
+  .drive-processing-card::after,
+  .drive-processing-orbit-core,
+  .drive-processing-orbit-sat,
+  .drive-processing-step {
+    animation: none;
+  }
+
+  .drive-processing-step:nth-child(1) {
+    color: rgba(210, 255, 250, 0.95);
+    border-color: rgba(var(--drive-accent-rgb), 0.45);
   }
 }
 

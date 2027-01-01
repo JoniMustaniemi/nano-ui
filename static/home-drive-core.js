@@ -35,9 +35,15 @@ const DRIVE_COPY = {
   libraryDownloading: "Downloading to Pi…",
   processingFile: "Processing file…",
   processingHint: "Download and organize content for questions.",
+  processingPhases: [
+    { title: "Fetching from Drive…", hint: "Nano folder → your Pi" },
+    { title: "Reading the file…", hint: "Text, tables, numbers—nothing invented" },
+    { title: "Tidying for questions…", hint: "Headings and rows you can actually query" },
+  ],
   parsedContextOrganized: "Organized for Q&A",
   libraryLoadFailed: "Could not load Drive library.",
   cacheFailed: "Could not cache file.",
+  cacheNormalizeTimeout: "LLM tidy is taking longer than expected. Try again in a minute.",
   chooseBeforeAsk: "Choose a file before asking.",
   noAnswer: "No answer returned.",
   reachNanoFailed: "Could not reach Nano.",
@@ -291,6 +297,36 @@ async function getDriveCache() {
   return data;
 }
 
+const DRIVE_CACHE_POLL_MS = 2000;
+const DRIVE_CACHE_POLL_MAX_MS = 10 * 60 * 1000;
+
+const driveSleep = (ms) => new Promise((resolve) => {
+  setTimeout(resolve, ms);
+});
+
+async function waitForDriveCacheNormalization({ fileId = "", cachedAt = "" } = {}) {
+  const wantId = String(fileId || "").trim();
+  const wantCachedAt = String(cachedAt || "").trim();
+  const deadline = Date.now() + DRIVE_CACHE_POLL_MAX_MS;
+  while (Date.now() < deadline) {
+    const meta = await getDriveCache();
+    if (!meta) {
+      throw new Error(driveCopy().cacheReadFailed);
+    }
+    if (wantId && String(meta.file_id || "").trim() !== wantId) {
+      return meta;
+    }
+    if (wantCachedAt && String(meta.cached_at || "").trim() !== wantCachedAt) {
+      return meta;
+    }
+    if (!meta.normalization_pending) {
+      return meta;
+    }
+    await driveSleep(DRIVE_CACHE_POLL_MS);
+  }
+  throw new Error(driveCopy().cacheNormalizeTimeout);
+}
+
 const parseDriveCachePlainResponse = async (response) => {
   const text = await response.text();
   if (!response.ok) {
@@ -366,6 +402,7 @@ window.fetchDriveContent = fetchDriveContent;
 window.resolveDriveContextUrl = resolveDriveContextUrl;
 window.fetchDriveLibrary = fetchDriveLibrary;
 window.putDriveCache = putDriveCache;
+window.waitForDriveCacheNormalization = waitForDriveCacheNormalization;
 window.getDriveCache = getDriveCache;
 window.fetchDriveCacheContent = fetchDriveCacheContent;
 window.fetchDriveCacheRawContent = fetchDriveCacheRawContent;
