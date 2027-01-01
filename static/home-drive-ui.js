@@ -349,11 +349,23 @@ const driveUiSnapshot = () => ({
   debugOpen: Boolean(driveParsedContext?.open),
 });
 
+const syncDriveThreadEmptyHint = () => {
+  if (!driveThread) {
+    return;
+  }
+  const copy = driveUiCopy();
+  const hint = hasDriveCacheSelected()
+    ? copy.threadEmpty || "What would you like to know about this file?"
+    : copy.threadEmptyNoFile || "Choose a file to start chatting about it.";
+  driveThread.dataset.emptyHint = hint;
+};
+
 const syncDriveChrome = () => {
   syncDriveFilePickerLabel(hasDriveCacheSelected());
   syncDriveClearButton();
   syncDriveAskButton();
   syncDriveParsedContextChrome();
+  syncDriveThreadEmptyHint();
   if (viewPanelDrive) {
     viewPanelDrive.classList.toggle("drive--no-file", !hasDriveCacheSelected());
   }

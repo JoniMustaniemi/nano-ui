@@ -14,6 +14,8 @@ const DRIVE_COPY = {
   clear: "Clear",
   stageAria: "Drive Q and A",
   threadAria: "Conversation",
+  threadEmpty: "What would you like to know about this file?",
+  threadEmptyNoFile: "Choose a file to start chatting about it.",
   composerAria: "Ask about this file",
   questionPlaceholder: "Ask about this file…",
   questionAria: "Question",
