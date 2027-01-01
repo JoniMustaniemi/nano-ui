@@ -2164,9 +2164,9 @@ def test_drive_integration() -> None:
     assert "postDriveAsk" in drive_core_js
     assert "deleteDriveCache" in drive_core_js
     assert "fetchDriveCacheContent" in drive_core_js
-    assert "fetchDriveCacheRawContent" in drive_core_js
     assert "/api/drive/cache/content" in drive_core_js
-    assert "/api/drive/cache/raw-content" in drive_core_js
+    assert "fetchDriveCacheRawContent" not in drive_core_js
+    assert "/api/drive/cache/raw-content" not in drive_core_js
     assert "DRIVE_COPY" in drive_core_js
     assert "function driveCopy" in drive_core_js
     assert "/api/drive/library" in drive_core_js

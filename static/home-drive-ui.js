@@ -455,15 +455,10 @@ function syncDriveParsedContextChrome() {
   if (driveParsedContextBody) {
     driveParsedContextBody.textContent = "";
   }
-  if (driveParsedContextRawBody) {
-    driveParsedContextRawBody.textContent = "";
-  }
   if (driveParsedContextBadge) {
     driveParsedContextBadge.hidden = true;
   }
   setDriveParsedContextMetaLine(driveParsedContextMeta, "");
-  setDriveParsedContextMetaLine(driveParsedContextQaMeta, "");
-  setDriveParsedContextMetaLine(driveParsedContextRawMeta, "");
 }
 
 async function refreshDriveParsedContext() {
@@ -478,46 +473,34 @@ async function refreshDriveParsedContext() {
   if (driveParsedContextBody) {
     driveParsedContextBody.textContent = copy.cachedTextLoading || "Loading…";
   }
-  if (driveParsedContextRawBody) {
-    driveParsedContextRawBody.textContent = copy.cachedTextLoading || "Loading…";
-  }
   try {
-    const [qaPayload, rawPayload] = await Promise.all([
-      fetchDriveCacheContent(),
-      typeof fetchDriveCacheRawContent === "function" ? fetchDriveCacheRawContent() : null,
-    ]);
+    const payload = await fetchDriveCacheContent();
     if (loadId !== driveParsedContextLoadId) {
       return;
     }
-    const applyPayload = (bodyNode, metaNode, payload) => {
-      if (!bodyNode) {
-        return;
+    if (!driveParsedContextBody) {
+      return;
+    }
+    if (!payload?.text) {
+      driveParsedContextBody.textContent = copy.cachedTextEmpty || "No cached text.";
+      setDriveParsedContextMetaLine(driveParsedContextMeta, "");
+      if (driveParsedContextBadge) {
+        driveParsedContextBadge.hidden = true;
       }
-      if (!payload?.text) {
-        bodyNode.textContent = copy.cachedTextEmpty || "No cached text.";
-        setDriveParsedContextMetaLine(metaNode, "");
-        return;
-      }
-      bodyNode.textContent = payload.text;
-      setDriveParsedContextMetaLine(
-        metaNode,
-        formatDriveCachedCharCount(copy.cachedTextCharCount, payload.charCount),
-      );
-    };
-    applyPayload(driveParsedContextBody, driveParsedContextQaMeta, qaPayload);
-    applyPayload(driveParsedContextRawBody, driveParsedContextRawMeta, rawPayload);
-    const truncated = Boolean(qaPayload?.truncated || rawPayload?.truncated || driveCachedTruncated);
+      return;
+    }
+    driveParsedContextBody.textContent = payload.text;
+    const truncated = Boolean(payload.truncated || driveCachedTruncated);
     if (driveParsedContextBadge) {
       driveParsedContextBadge.hidden = !truncated;
       if (truncated) {
         driveParsedContextBadge.textContent = copy.cachedTextTruncatedBadge || "Truncated";
       }
     }
-    const summaryCount = qaPayload?.charCount || rawPayload?.charCount || 0;
     setDriveParsedContextMetaLine(
       driveParsedContextMeta,
-      summaryCount
-        ? formatDriveCachedCharCount(copy.cachedTextCharCount, summaryCount)
+      payload.charCount
+        ? formatDriveCachedCharCount(copy.cachedTextCharCount, payload.charCount)
         : "",
     );
   } catch (loadError) {
@@ -528,8 +511,9 @@ async function refreshDriveParsedContext() {
     if (driveParsedContextBody) {
       driveParsedContextBody.textContent = message;
     }
-    if (driveParsedContextRawBody) {
-      driveParsedContextRawBody.textContent = message;
+    setDriveParsedContextMetaLine(driveParsedContextMeta, "");
+    if (driveParsedContextBadge) {
+      driveParsedContextBadge.hidden = true;
     }
   }
 }
