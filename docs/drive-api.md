@@ -15,7 +15,7 @@ Nano Core exposes read-only Google Drive access (library, cache on Pi, Q&A). Nan
 ## How users ask (cache flow)
 
 1. Open **Choose file** → library from `GET /api/drive/library` (paginate with `page_token`).
-2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, replaces prior cache). Raw extract is available immediately; LLM tidy runs on the Pi in the background (`normalization_pending: true`). The UI keeps the processing overlay and polls `GET /api/drive/cache` until `normalization_pending` is false, then reads `normalization_applied`, `normalization_method` (`llm_document`, `rules_only`, `failed`), and optional `normalization_error`.
+2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, replaces prior cache). Raw extract is available immediately; LLM tidy runs on the Pi in the background (`normalization_pending: true`). While pending, poll `GET /api/drive/cache` for `normalization_phase` (`queued`, `preparse`, `model_chunks`, …) and optional `normalization_step` / `normalization_total` for chunk progress. The overlay maps these to Transfer → Structure → Model → Save. When `normalization_pending` is false, read `normalization_applied`, `normalization_method`, and optional `normalization_error`.
 3. Header shows `name` from cache response. Expand **Cached text (debug)** to compare **Original extracted** (`GET /api/drive/cache/raw-content`) and **LLM tidied (Q&A)** (`GET /api/drive/cache/content`).
 4. Send questions via `POST /api/drive/ask` with `{ "question": "…" }` only. The Pi returns **202** quickly with `{ status: pending, question, job_id }` and answers in the background; the UI polls `GET /api/drive/ask?job_id=<id>` until `status` is `ready` or `error` (thread shows “Answering from the cached file on your Pi.”). Answer language comes from nano-core (`content` shown as returned).
 5. **Change file** → pick another row (`PUT` replaces cache); thread clears on file change.
@@ -30,13 +30,13 @@ The library list omits blank/untitled placeholders (e.g. *Untitled document*, *n
 | Step | Method | Path | Body / notes |
 |------|--------|------|----------------|
 | Library | GET | `/api/drive/library?page_size=50&page_token=…` | `{ files: [{ id, name, mime_type, modified_time }], next_page_token? }` |
-| Select | PUT | `/api/drive/cache` | `{ "file_id": "<id>" }` → meta incl. `name`, `truncated`, `normalization_pending`, `normalization_applied`, `normalization_method?`, `normalization_error?` |
+| Select | PUT | `/api/drive/cache` | `{ "file_id": "<id>" }` → meta incl. `normalization_pending`, `normalization_phase?`, `normalization_step?`, `normalization_total?`, `normalization_applied`, `normalization_method?`, `normalization_error?` |
 | Current | GET | `/api/drive/cache` | 404 if none selected |
 | Q&A text (tidy) | GET | `/api/drive/cache/content` | `text/plain`; headers `X-File-Name`, `X-Char-Count`, `X-Content-Truncated` when clipped; 404 if no cache |
 | Raw extract | GET | `/api/drive/cache/raw-content` | Pre-normalize text from Pi cache; `X-Cache-Layer: raw`; 404 if no cache |
 | Clear | DELETE | `/api/drive/cache` | 204 |
 | Ask | POST | `/api/drive/ask` | `{ "question": "…" }` → **202** `{ status: pending, question, job_id }` or **200** `{ content, speak: false }` when background disabled |
-| Ask status | GET | `/api/drive/ask?job_id=…` | `{ status, job_id?, question?, content?, detail? }` — poll until `ready` or `error` |
+| Ask status | GET | `/api/drive/ask?job_id=…` | `{ status, job_id?, phase?, step?, total?, question?, content?, detail? }` — poll until `ready` or `error` |
 
 Legacy (still on Pi, not used by Drive panel): `GET /api/drive/files/{id}`, `…/content`, `POST /api/chat` with `url\n\nquestion`.
 
