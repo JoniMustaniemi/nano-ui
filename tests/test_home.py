@@ -2201,6 +2201,11 @@ def test_drive_integration() -> None:
     progress_copy = drive_core_js.split("processingStates")[1].split("askStates")[0]
     assert "\u2014" not in progress_copy
     assert "thinkingDrive" in drive_core_js
+    assert "DRIVE_ASK_PERSONALITY_MESSAGES" in drive_core_js
+    assert "pickDriveAskPersonalityMessage" in drive_core_js
+    assert "startDriveThinkingRotation" in drive_ui_js
+    personality_pool = drive_core_js.split("const DRIVE_ASK_PERSONALITY_MESSAGES = [", 1)[1].split("];", 1)[0]
+    assert personality_pool.count('",') == 42
     assert "module-entry-35" in html_text
     assert "parseDriveFileId" in drive_core_js
     assert "/api/drive/files/" in drive_core_js

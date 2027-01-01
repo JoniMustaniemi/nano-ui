@@ -12,6 +12,70 @@ let driveAnswerRevealNode = null;
 
 const DRIVE_SOURCES_TRANSITION_MS = 260;
 const DRIVE_LIBRARY_PAGE_SIZE = 50;
+const DRIVE_THINKING_ROTATE_MS = 5600;
+const DRIVE_THINKING_FADE_MS = 380;
+
+let driveThinkingRotateTimer = null;
+let driveThinkingFadeTimer = null;
+let driveThinkingActiveLabel = null;
+
+const pickDriveThinkingLabel = () =>
+  typeof pickDriveAskPersonalityMessage === "function"
+    ? pickDriveAskPersonalityMessage()
+    : driveUiCopy().thinkingDrive || driveUiCopy().thinking;
+
+const applyDriveThinkingLabel = (label, text) => {
+  if (!label) {
+    return;
+  }
+  label.textContent = String(text || "").trim() || pickDriveThinkingLabel();
+  label.classList.add("drive-thinking-label--personality");
+};
+
+const rotateDriveThinkingLabel = () => {
+  const label = driveThinkingActiveLabel;
+  if (!label || !label.isConnected) {
+    stopDriveThinkingRotation();
+    return;
+  }
+  label.classList.add("is-fading");
+  if (driveThinkingFadeTimer) {
+    window.clearTimeout(driveThinkingFadeTimer);
+  }
+  driveThinkingFadeTimer = window.setTimeout(() => {
+    driveThinkingFadeTimer = null;
+    if (!driveThinkingActiveLabel || driveThinkingActiveLabel !== label) {
+      return;
+    }
+    applyDriveThinkingLabel(label, pickDriveThinkingLabel());
+    label.classList.remove("is-fading");
+  }, DRIVE_THINKING_FADE_MS);
+};
+
+const startDriveThinkingRotation = (label) => {
+  stopDriveThinkingRotation();
+  if (!label) {
+    return;
+  }
+  driveThinkingActiveLabel = label;
+  applyDriveThinkingLabel(label, pickDriveThinkingLabel());
+  driveThinkingRotateTimer = window.setInterval(rotateDriveThinkingLabel, DRIVE_THINKING_ROTATE_MS);
+};
+
+const stopDriveThinkingRotation = () => {
+  if (driveThinkingRotateTimer) {
+    window.clearInterval(driveThinkingRotateTimer);
+    driveThinkingRotateTimer = null;
+  }
+  if (driveThinkingFadeTimer) {
+    window.clearTimeout(driveThinkingFadeTimer);
+    driveThinkingFadeTimer = null;
+  }
+  if (driveThinkingActiveLabel) {
+    driveThinkingActiveLabel.classList.remove("is-fading", "drive-thinking-label--personality");
+    driveThinkingActiveLabel = null;
+  }
+};
 
 function driveUiCopy() {
   return typeof driveCopy === "function" ? driveCopy() : { thinking: "Thinking" };
@@ -69,6 +133,7 @@ function clearDriveThread() {
   if (!driveThread) {
     return;
   }
+  stopDriveThinkingRotation();
   cancelDriveAnswerReveal();
   driveThread.innerHTML = "";
 }
@@ -105,8 +170,8 @@ function appendDriveTurn(question) {
   thinking.setAttribute("aria-live", "polite");
 
   const thinkingLabel = document.createElement("span");
-  thinkingLabel.className = "drive-thinking-label";
-  thinkingLabel.textContent = driveUiCopy().thinkingDrive || driveUiCopy().thinking;
+  thinkingLabel.className = "drive-thinking-label drive-thinking-label--personality";
+  thinkingLabel.textContent = pickDriveThinkingLabel();
 
   const thinkingDots = document.createElement("span");
   thinkingDots.className = "drive-thinking-dots";
@@ -137,11 +202,15 @@ function appendDriveTurn(question) {
 
   turn.append(user, assistant);
   driveThread.appendChild(turn);
+  startDriveThinkingRotation(thinkingLabel);
   scrollDriveThreadToEnd();
   return assistantText;
 }
 
 const applyDriveTurnAssistantInstant = (assistantNode, content, { isError = false } = {}) => {
+  if (assistantNode?.querySelector?.(".drive-thinking")) {
+    stopDriveThinkingRotation();
+  }
   assistantNode.textContent = content;
   assistantNode.classList.remove("drive-message-text--pending");
   if (isError) {
@@ -166,6 +235,7 @@ function setDriveTurnAssistant(assistantNode, text, { isError = false, animate =
     applyDriveTurnAssistantInstant(assistantNode, content, { isError: false });
     return;
   }
+  stopDriveThinkingRotation();
   assistantNode.classList.remove("drive-message-text--pending", "drive-message-text--error");
   driveAnswerRevealNode = assistantNode;
   revealRollingText(assistantNode, content, {
@@ -198,10 +268,6 @@ function setDriveAskProgress(assistantNode, { phase = "", step = null, total = n
       ? resolveDriveAskStateCopy(phaseId)
       : { title: driveUiCopy().thinkingDrive, hint: "" };
 
-  const label = thinking.querySelector(".drive-thinking-label");
-  if (label) {
-    label.textContent = copy.title || driveUiCopy().thinkingDrive || driveUiCopy().thinking;
-  }
   let detail = copy.hint || "";
   const chunkTemplate = driveUiCopy().askChunkHint;
   const chunkText =
