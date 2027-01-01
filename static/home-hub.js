@@ -65,8 +65,11 @@ const beginHubCloseShellFade = () => {
     endViewSessionForHubRelease();
   }
   hideHubAppsGridForCloseOutro();
-  document.body.classList.add("view-hub-releasing");
+  viewModal.classList.add("view-modal--instant-dismiss");
+  viewModal.classList.remove("open");
   viewModal.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("view-modal-open");
+  document.body.classList.add("view-hub-releasing");
   return true;
 };
 

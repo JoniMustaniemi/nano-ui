@@ -657,6 +657,8 @@ def test_connection_settings_in_commands_panel() -> None:
     assert "waitConnectionParticleCycleComplete" in particles_js
     assert "setConnectionParticlesFailed" in particles_js
     assert "syncEssenceAmbientParticles" in particles_js
+    assert "isEssenceAmbientLivePhase" in particles_js
+    assert "canUpdateEssenceAmbientInPlace" in particles_js
     assert "collapseEssenceAmbientParticles" in particles_js
     assert "releaseEssenceAmbientParticles" in particles_js
     assert "seedEssenceIdleParticle" in particles_js
@@ -1053,7 +1055,8 @@ def test_keyboard_compose_gesture() -> None:
     arrival_js = (STATIC_DIR / "home-nano-arrival.js").read_text(encoding="utf-8")
     assert "maybePlayNanoEssenceArrivalIntro" in arrival_js
     assert "Here I am." in arrival_js
-    assert "How can I be of assistance?" in arrival_js
+    assert "getEssenceArrivalFollowUpLine" in arrival_js
+    assert "How can I help?" in arrival_js
     assert "finishEssenceArrivalCopy" in arrival_js
     assert "nano-essence-welcome-visible" in arrival_js
     assert "isEssenceArrivalSuppressingCopy" in arrival_js
@@ -1131,6 +1134,8 @@ def test_keyboard_compose_gesture() -> None:
     assert "runHubTileMaterializeBloomBatch" not in materialize_js
     assert "essence-zone--nano-present" in layout_css
     assert "body.view-hub-active .top-zone .response-zone" in layout_css
+    assert "Phone: orb first" in layout_css
+    assert ".essence-zone {\n    order: 1;" in layout_css
     assert "view-modal--composing" in components_css
     assert ".essence-zone" in gesture_js
     assert "dismissHubFromEssenceClick" in gesture_js
@@ -1150,8 +1155,9 @@ def test_keyboard_compose_gesture() -> None:
         1,
     )[0]
     assert "messageBox.focus" in open_keyboard_fn
-    assert "isCoarsePointerDevice" in open_keyboard_fn
-    assert "skipMaterialize" in open_keyboard_fn
+    assert "playKeyboardComposeEffect" not in open_keyboard_fn
+    assert "--home-user-speech-slot-height" in layout_css
+    assert "--home-essence-slot-height" in layout_css
     assert "keyboard-composer" in layout_css
     assert "keyboard-panel--handoff" in layout_css
     assert 'class="keyboard-composer-input"' in html_text
@@ -1159,7 +1165,6 @@ def test_keyboard_compose_gesture() -> None:
     assert "keyboard-composer-input" in layout_css
     assert "var(--font-display)" in layout_css.split("keyboard-composer-input", 1)[1].split(".keyboard-composer-send", 1)[0]
     assert 'placeholder=' not in html_text.split('id="message"')[1].split("></textarea>", 1)[0]
-    assert "playKeyboardComposeEffect" in chrome_js
     assert "You can type now." in chrome_js
     assert "announceKeyboardReady" in chrome_js
     assert 'await submitMessage(message, "text")' in chat_js
@@ -1502,6 +1507,7 @@ def test_room_light_tool_commands_wiring() -> None:
     render_js = (STATIC_DIR / "home-tool-commands-render.js").read_text(encoding="utf-8")
     view_session_js = (STATIC_DIR / "home-view-session.js").read_text(encoding="utf-8")
     components_css = (STATIC_DIR / "home-components.css").read_text(encoding="utf-8")
+    console_app_css = (STATIC_DIR / "home-console-app.css").read_text(encoding="utf-8")
     room_light_js = (STATIC_DIR / "home-room-light.js").read_text(encoding="utf-8")
     modules = json.loads((STATIC_DIR / "home-modules.json").read_text(encoding="utf-8"))
 
@@ -1532,6 +1538,8 @@ def test_room_light_tool_commands_wiring() -> None:
     assert "syncToolCategoryPanelHostVisibility" in view_session_js
     assert "toolCategoryPanelNeedsRender" in render_js
     assert "console-app--home" in render_js
+    assert "#tool-category-panel-host:not([hidden])" in console_app_css
+    assert "console-app__layout--home" in console_app_css
     assert "ensureHubCategoryTile" in view_session_js
     assert "HUB_APP_TARGETS.add(sectionId)" in view_session_js
     assert "registerDynamicToolCategoryView(sectionId, category, meta.subtitle, meta.icon)" in render_js
@@ -1998,8 +2006,10 @@ def test_hub_responsive_layout() -> None:
     assert "--hub-essence-reserve: 0px" in layout_css
     assert "body.view-hub-active .status-meta-stack" in layout_css
     assert "body.view-hub-active .hub-apps-grid" in components_css
-    assert "repeat(3, minmax(0, 1fr))" in components_css
-    assert "body.view-hub-active .hub-apps-grid" in components_css
+    assert "repeat(3, var(--hub-tile))" in components_css
+    assert "repeat(var(--hub-columns), var(--hub-tile))" in components_css
+    assert "--hub-columns: 5" in components_css
+    assert "width: fit-content" in components_css
     assert "button.hub-app-tile" in components_css
     assert "--hub-essence-reserve: 0px" in layout_css
     assert "max-height: calc(100dvh" in components_css

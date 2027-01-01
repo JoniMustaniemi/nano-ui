@@ -71,46 +71,14 @@ async function openKeyboardPanel() {
   }
   keyboardOpen = true;
   keyboardPanel.hidden = false;
-  keyboardPanel.classList.add("keyboard-panel--composing");
+  keyboardPanel.classList.remove(
+    "keyboard-panel--composing",
+    "keyboard-panel--handoff",
+    "keyboard-panel--handoff-ready",
+  );
   document.body.classList.add("keyboard-open");
   bloomEssenceForKeyboard();
   messageBox.focus({ preventScroll: true });
-
-  const orb = measureOrbForKeyboard();
-  const composerEl = keyboardPanel.querySelector(".keyboard-composer");
-  const panelRect = composerEl
-    ? composerEl.getBoundingClientRect()
-    : keyboardPanel.getBoundingClientRect();
-
-  const beginKeyboardHandoff = () => {
-    keyboardPanel.classList.remove("keyboard-panel--composing");
-    keyboardPanel.classList.add("keyboard-panel--handoff");
-    requestAnimationFrame(() => {
-      keyboardPanel.classList.add("keyboard-panel--handoff-ready");
-    });
-  };
-
-  const skipMaterialize =
-    typeof isCoarsePointerDevice === "function" && isCoarsePointerDevice();
-
-  if (skipMaterialize) {
-    beginKeyboardHandoff();
-    keyboardPanel.classList.remove("keyboard-panel--handoff", "keyboard-panel--handoff-ready");
-    messageBox.focus({ preventScroll: true });
-    void announceKeyboardReady();
-    return;
-  }
-
-  if (typeof playKeyboardComposeEffect === "function") {
-    await playKeyboardComposeEffect(orb, panelRect, { onHandoff: beginKeyboardHandoff });
-  } else {
-    beginKeyboardHandoff();
-    await new Promise((resolve) => window.setTimeout(resolve, 480));
-  }
-
-  await new Promise((resolve) => window.setTimeout(resolve, 720));
-  keyboardPanel.classList.remove("keyboard-panel--handoff", "keyboard-panel--handoff-ready");
-  messageBox.focus();
   void announceKeyboardReady();
 }
 

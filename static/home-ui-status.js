@@ -295,6 +295,10 @@ function clearActivityStatusDisplay() {
 }
 
 function renderActivityStatus(options = {}) {
+  if (typeof isEssenceArrivalLayoutLocked === "function" && isEssenceArrivalLayoutLocked()) {
+    clearActivityStatusDisplay();
+    return;
+  }
   if (
     typeof isEssenceArrivalSuppressingCopy === "function" &&
     isEssenceArrivalSuppressingCopy()

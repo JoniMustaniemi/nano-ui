@@ -28,8 +28,27 @@ let essenceAmbientParticles = null;
 let particleEngineListenerCount = 0;
 let essenceAmbientSyncRetry = null;
 let essenceAmbientWrapObserver = null;
+let essenceAmbientSettled = false;
 const ESSENCE_AMBIENT_SYNC_RETRY_MS = 320;
 const ESSENCE_AMBIENT_SYNC_MAX_RETRIES = 30;
+
+function isEssenceAmbientLivePhase(phase) {
+  return phase === "loop" || phase === "burst" || phase === "burst-settle";
+}
+
+function ensureEssenceAmbientFrame() {
+  const state = essenceAmbientParticles;
+  if (!state?.running || state.reducedMotion || state.frame) {
+    return;
+  }
+  scheduleConnectionFrame(state);
+}
+
+function canUpdateEssenceAmbientInPlace(state, canvas) {
+  return Boolean(
+    state?.running && state.canvas === canvas && isEssenceAmbientLivePhase(state.phase),
+  );
+}
 
 function connectionEase(t) {
   const x = Math.min(1, Math.max(0, t));
@@ -61,16 +80,41 @@ function paletteForConnectionMode(mode) {
     : CONNECTION_PALETTES.connecting;
 }
 
+function measureEssenceParticleCore(state) {
+  const width = state.width;
+  const height = state.height;
+  const base = Math.min(width, height);
+  const canvas = state.canvas;
+  const canvasRect = canvas?.getBoundingClientRect?.();
+  const orbEl = document.getElementById("essence-canvas");
+  const orbRect = orbEl?.getBoundingClientRect?.();
+  if (canvasRect && orbRect && canvasRect.width > 0 && orbRect.width > 0) {
+    const scaleX = width / canvasRect.width;
+    const scaleY = height / canvasRect.height;
+    const orbCx = orbRect.left + orbRect.width / 2;
+    const orbCy = orbRect.top + orbRect.height / 2;
+    const x = (orbCx - canvasRect.left) * scaleX;
+    const y = (orbCy - canvasRect.top) * scaleY;
+    const orbR = (Math.min(orbRect.width, orbRect.height) / 2) * ((scaleX + scaleY) / 2);
+    return {
+      x,
+      y,
+      radius: Math.max(20, orbR * 0.4),
+    };
+  }
+  return {
+    x: width / 2,
+    y: height / 2,
+    radius: Math.max(32, base * 0.24),
+  };
+}
+
 function measureConnectionCore(state) {
   const width = state.width;
   const height = state.height;
   const base = Math.min(width, height);
   if (state.mount === "essence") {
-    return {
-      x: width / 2,
-      y: height / 2,
-      radius: Math.max(32, base * 0.24),
-    };
+    return measureEssenceParticleCore(state);
   }
 
   const wrap = document.querySelector(".essence-canvas-wrap");
@@ -198,6 +242,7 @@ function finalizeEssenceBurstToIdle(state) {
   }
   state.phase = "loop";
   state.lastFrame = 0;
+  essenceAmbientSettled = true;
   const resolve = state.burstResolve;
   state.burstResolve = null;
   state.burstPromise = null;
@@ -975,15 +1020,42 @@ function setEssenceAmbientMode(mode) {
   }
 }
 
-function startEssenceAmbientParticles(canvas, { mode = "standby" } = {}) {
+function seedEssenceAmbientBurst(state) {
+  state.phase = "burst";
+  state.particles.length = 0;
+  for (let index = 0; index < ESSENCE_AMBIENT_PARTICLE_COUNT; index += 1) {
+    const particle = {};
+    prepareEssenceBurstParticle(particle, state);
+    state.particles.push(particle);
+  }
+  state.burstStart = performance.now();
+}
+
+function attachEssenceAmbientBurstTimeout(state) {
+  state.burstPromise = new Promise((resolve) => {
+    state.burstResolve = resolve;
+    window.setTimeout(() => {
+      if (state.phase === "burst" || state.phase === "burst-settle") {
+        finalizeEssenceBurstToIdle(state);
+      } else {
+        resolve();
+      }
+    }, ESSENCE_AMBIENT_BURST_MS + ESSENCE_AMBIENT_BURST_SETTLE_MS + 520);
+  });
+  return state.burstPromise;
+}
+
+function startEssenceAmbientParticles(canvas, { mode = "standby", emerge = true } = {}) {
   if (!canvas) {
     return;
   }
   if (essenceAmbientParticles?.canvas === canvas && essenceAmbientParticles.running) {
     setEssenceAmbientMode(mode);
-    if (essenceAmbientParticles.phase !== "loop") {
+    if (essenceAmbientParticles.phase !== "loop" && essenceAmbientParticles.phase !== "burst" && essenceAmbientParticles.phase !== "burst-settle") {
       essenceAmbientParticles.phase = "loop";
       essenceAmbientParticles.cycleStart = performance.now() - essenceAmbientParticles.cycleMs;
+      scheduleConnectionFrame(essenceAmbientParticles);
+    } else if (!essenceAmbientParticles.frame) {
       scheduleConnectionFrame(essenceAmbientParticles);
     }
     return;
@@ -995,6 +1067,7 @@ function startEssenceAmbientParticles(canvas, { mode = "standby" } = {}) {
     return;
   }
 
+  const reducedMotion = prefersReducedConnectionMotion();
   const state = {
     canvas,
     ctx,
@@ -1003,13 +1076,16 @@ function startEssenceAmbientParticles(canvas, { mode = "standby" } = {}) {
     mode,
     palette: paletteForConnectionMode(mode),
     particles: [],
-    phase: "loop",
+    phase: reducedMotion || !emerge ? "loop" : "burst",
     running: true,
-    reducedMotion: prefersReducedConnectionMotion(),
+    reducedMotion,
     intensityScale: 0.68,
     frame: null,
     lastFrame: 0,
     time: 0,
+    burstStart: 0,
+    burstPromise: null,
+    burstResolve: null,
     cycleStart: 0,
     cycleMs: cycleDurationForConnectionMode(mode),
     collapseResolve: null,
@@ -1017,12 +1093,26 @@ function startEssenceAmbientParticles(canvas, { mode = "standby" } = {}) {
   essenceAmbientParticles = state;
   resizeConnectionParticles(state);
 
-  for (let index = 0; index < ESSENCE_AMBIENT_PARTICLE_COUNT; index += 1) {
-    const particle = {};
-    seedEssenceIdleParticle(particle, state);
-    state.particles.push(particle);
+  if (state.phase === "burst") {
+    seedEssenceAmbientBurst(state);
+    attachEssenceAmbientBurstTimeout(state);
+  } else {
+    for (let index = 0; index < ESSENCE_AMBIENT_PARTICLE_COUNT; index += 1) {
+      const particle = {};
+      prepareEssenceBurstParticle(particle, state);
+      particle.burstShoot = 1;
+      const angle = particle.burstAngle;
+      const dist = particle.burstRadius;
+      particle.x = state.core.x + Math.cos(angle) * dist;
+      particle.y = state.core.y + Math.sin(angle) * dist;
+      particle.alpha = 0.28 + Math.random() * 0.14;
+      particle.vx = Math.cos(angle) * (0.07 + Math.random() * 0.08);
+      particle.vy = Math.sin(angle) * (0.07 + Math.random() * 0.08);
+      state.particles.push(particle);
+    }
+    state.cycleStart = performance.now();
+    essenceAmbientSettled = true;
   }
-  state.cycleStart = performance.now();
 
   attachParticleEngineListeners();
 
@@ -1107,11 +1197,9 @@ function releaseEssenceAmbientParticles(essenceState = "standby") {
   }
 
   const mode = resolveEssenceAmbientMode(essenceState);
-  if (
-    essenceAmbientParticles?.canvas === canvas &&
-    essenceAmbientParticles.running &&
-    essenceAmbientParticles.phase === "burst"
-  ) {
+  if (canUpdateEssenceAmbientInPlace(essenceAmbientParticles, canvas)) {
+    setEssenceAmbientMode(mode);
+    ensureEssenceAmbientFrame();
     return essenceAmbientParticles.burstPromise ?? Promise.resolve();
   }
 
@@ -1146,23 +1234,8 @@ function releaseEssenceAmbientParticles(essenceState = "standby") {
   };
   essenceAmbientParticles = state;
   resizeConnectionParticles(state);
-
-  for (let index = 0; index < ESSENCE_AMBIENT_PARTICLE_COUNT; index += 1) {
-    const particle = {};
-    prepareEssenceBurstParticle(particle, state);
-    state.particles.push(particle);
-  }
-  state.burstStart = performance.now();
-  state.burstPromise = new Promise((resolve) => {
-    state.burstResolve = resolve;
-    window.setTimeout(() => {
-      if (state.phase === "burst" || state.phase === "burst-settle") {
-        finalizeEssenceBurstToIdle(state);
-      } else {
-        resolve();
-      }
-    }, ESSENCE_AMBIENT_BURST_MS + ESSENCE_AMBIENT_BURST_SETTLE_MS + 520);
-  });
+  seedEssenceAmbientBurst(state);
+  attachEssenceAmbientBurstTimeout(state);
 
   attachParticleEngineListeners();
   scheduleConnectionFrame(state);
@@ -1223,12 +1296,27 @@ function ensureEssenceAmbientWrapObserver() {
   essenceAmbientWrapObserver.observe(wrap);
 }
 
+function isEssenceArrivalTransitionActive() {
+  return (
+    document.body.classList.contains("nano-essence-welcome-visible") ||
+    document.body.classList.contains("nano-essence-arrival-settling")
+  );
+}
+
 function syncEssenceAmbientParticles(essenceState = "standby", retryAttempt = 0) {
   const canvas = document.getElementById("essence-particles-canvas");
   if (!canvas) {
     return;
   }
   ensureEssenceAmbientWrapObserver();
+  const mode = resolveEssenceAmbientMode(essenceState);
+  if (isEssenceArrivalTransitionActive()) {
+    if (canUpdateEssenceAmbientInPlace(essenceAmbientParticles, canvas)) {
+      setEssenceAmbientMode(mode);
+      ensureEssenceAmbientFrame();
+    }
+    return;
+  }
   if (!shouldRunEssenceAmbientParticles()) {
     stopEssenceAmbientParticles();
     if (shouldRetryEssenceAmbientSync()) {
@@ -1239,8 +1327,16 @@ function syncEssenceAmbientParticles(essenceState = "standby", retryAttempt = 0)
     return;
   }
   clearEssenceAmbientSyncRetry();
-  const mode = resolveEssenceAmbientMode(essenceState);
-  startEssenceAmbientParticles(canvas, { mode });
+  if (canUpdateEssenceAmbientInPlace(essenceAmbientParticles, canvas)) {
+    setEssenceAmbientMode(mode);
+    ensureEssenceAmbientFrame();
+    return;
+  }
+  if (essenceAmbientSettled || prefersReducedConnectionMotion()) {
+    startEssenceAmbientParticles(canvas, { mode, emerge: false });
+    return;
+  }
+  releaseEssenceAmbientParticles(essenceState);
 }
 
 window.startConnectionParticles = startConnectionParticles;

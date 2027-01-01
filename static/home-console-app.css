@@ -645,14 +645,39 @@
   line-height: 1.45;
 }
 
-/* Home / room light app */
+/* Dynamic category panels (Home, etc.) mount outside inline view panels */
+
+#tool-category-panel-host:not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+#tool-category-panel-host > .view-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+/* Home / room light app (same shell pattern as System) */
 
 .view-modal-panel--home-app .view-modal-body {
   overflow: hidden;
   background:
     radial-gradient(ellipse 100% 70% at 50% 8%, rgba(240, 192, 90, 0.14), transparent 56%),
     radial-gradient(ellipse 58% 46% at 8% 82%, rgba(var(--accent-secondary-rgb), 0.08), transparent 54%),
+    radial-gradient(ellipse 55% 42% at 92% 72%, rgba(240, 192, 90, 0.07), transparent 52%),
     rgba(4, 8, 16, 0.98);
+}
+
+.view-modal-panel--home-app .console-app {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
 }
 
 .view-modal-panel--home-app .view-modal-subtitle {
@@ -662,7 +687,30 @@
 .console-app--home .console-app__scene {
   position: relative;
   isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  width: 100%;
+  min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+}
+
+.console-app--home .console-app__scene::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: min(88%, 28rem);
+  height: min(55%, 22rem);
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(240, 192, 90, 0.12), transparent 68%);
+  filter: blur(22px);
 }
 
 .console-app--home .console-app__layout--home {
@@ -675,7 +723,7 @@
   gap: clamp(18px, 3.5vh, 28px);
   width: min(100%, 44rem);
   max-width: 100%;
-  margin: 0 auto;
+  margin: auto;
   padding: clamp(12px, 2.5vh, 24px) clamp(16px, 4vw, 32px);
   box-sizing: border-box;
 }
@@ -687,11 +735,27 @@
   padding: 0;
 }
 
+.console-app--home .console-app__hero--compact .console-app__glyph-ring {
+  width: clamp(4.25rem, 12vmin, 5.25rem);
+  height: clamp(4.25rem, 12vmin, 5.25rem);
+}
+
 .console-app--home .console-app__glow {
   width: 28%;
   height: 28%;
   filter: blur(9px);
   background: radial-gradient(circle, rgba(240, 192, 90, 0.2), transparent 72%);
+}
+
+.console-app--home .console-app__glyph {
+  box-shadow:
+    0 0 10px rgba(240, 192, 90, 0.16),
+    inset 0 0 12px rgba(0, 0, 0, 0.38);
+}
+
+.console-app--home .console-app__glyph svg {
+  width: clamp(1.35rem, 3.5vw, 1.75rem);
+  height: clamp(1.35rem, 3.5vw, 1.75rem);
 }
 
 .console-app--home .console-app__deck {
@@ -707,7 +771,43 @@
 .console-app--home .console-app__surfaces {
   width: 100%;
   max-width: none;
-  gap: clamp(12px, 2vh, 16px);
+  gap: clamp(10px, 1.8vh, 14px);
+}
+
+.console-app--home .room-light-controls {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.8vh, 14px);
+}
+
+.console-app--home .room-light-controls .voice-app-volume-panel {
+  gap: clamp(10px, 1.6vh, 12px);
+  min-height: clamp(4.5rem, 10vh, 5.5rem);
+  padding: clamp(16px, 2.2vh, 20px) clamp(18px, 3vw, 22px);
+  border-radius: 16px;
+  border: 1px solid rgba(240, 192, 90, 0.18);
+  background: linear-gradient(165deg, rgba(22, 18, 14, 0.92) 0%, rgba(8, 10, 18, 0.96) 100%);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.console-app--home .room-light-controls .voice-app-volume-panel__label {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+.console-app--home .room-light-controls .voice-app-volume-panel__value {
+  min-width: 3.75rem;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+}
+
+.console-app--home .room-light-controls .voice-app-volume {
+  height: 6px;
 }
 
 .console-app--home .console-app__deck .commands-action-grid,
@@ -723,13 +823,37 @@
 
 .console-app--home .command-button.commands-action-card {
   min-height: clamp(4.5rem, 10vh, 5.5rem);
+  padding: clamp(16px, 2.2vh, 20px) clamp(18px, 3vw, 22px);
+  align-items: center;
+  border-radius: 16px;
+  border: 1px solid rgba(240, 192, 90, 0.18);
+  background: linear-gradient(165deg, rgba(22, 18, 14, 0.9) 0%, rgba(8, 10, 18, 0.96) 100%);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
-.console-app--home .room-light-controls {
-  margin-bottom: 0;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(10px, 1.8vh, 14px);
+.console-app--home .commands-action-card__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border-color: rgba(240, 192, 90, 0.22);
+  background: rgba(240, 192, 90, 0.08);
+}
+
+.console-app--home .command-button-label {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 0.98rem;
+  letter-spacing: 0.01em;
+}
+
+.console-app--home .command-button-description {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
 /* Connection app */
