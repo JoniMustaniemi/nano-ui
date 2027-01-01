@@ -8,6 +8,7 @@ let driveControlsBound = false;
 let driveSourcesOpen = false;
 let driveSourcesCloseTimer = null;
 let driveCachedTruncated = false;
+let driveCachedNormalizationApplied = false;
 
 const DRIVE_SOURCES_TRANSITION_MS = 260;
 const DRIVE_LIBRARY_PAGE_SIZE = 50;
@@ -164,8 +165,36 @@ function syncDriveAskButton() {
     !question || !hasDriveCacheSelected() || busy || reconnectInProgress || driveClearInFlight;
 }
 
+const setDriveProcessingOverlay = (visible, { fileName = "" } = {}) => {
+  const copy = driveUiCopy();
+  if (driveProcessingTitle) {
+    driveProcessingTitle.textContent = copy.processingFile || "Processing file…";
+  }
+  if (driveProcessingHint) {
+    driveProcessingHint.textContent = copy.processingHint || "Download and organize content for questions.";
+  }
+  const name = String(fileName || "").trim();
+  if (driveProcessingFile) {
+    if (name) {
+      driveProcessingFile.hidden = false;
+      driveProcessingFile.textContent = name;
+    } else {
+      driveProcessingFile.hidden = true;
+      driveProcessingFile.textContent = "";
+    }
+  }
+  if (viewPanelDrive) {
+    viewPanelDrive.classList.toggle("drive-file-processing", Boolean(visible));
+  }
+  if (driveProcessingOverlay) {
+    driveProcessingOverlay.hidden = !visible;
+    driveProcessingOverlay.setAttribute("aria-busy", visible ? "true" : "false");
+  }
+};
+
 const clearDriveParsedContext = () => {
   driveCachedTruncated = false;
+  driveCachedNormalizationApplied = false;
   if (driveParsedContext) {
     driveParsedContext.hidden = true;
     driveParsedContext.open = false;
@@ -180,9 +209,16 @@ const clearDriveParsedContext = () => {
     driveParsedContextMeta.hidden = true;
     driveParsedContextMeta.textContent = "";
   }
+  if (driveParsedContextOrganized) {
+    driveParsedContextOrganized.hidden = true;
+  }
 };
 
-const syncDriveParsedContextChrome = ({ truncated = false, charCount = null } = {}) => {
+const syncDriveParsedContextChrome = ({
+  truncated = false,
+  charCount = null,
+  organized = false,
+} = {}) => {
   const copy = driveUiCopy();
   if (driveParsedContextLabel) {
     driveParsedContextLabel.textContent = copy.parsedContextLabel || "Parsed context";
@@ -201,6 +237,13 @@ const syncDriveParsedContextChrome = ({ truncated = false, charCount = null } = 
     } else {
       driveParsedContextMeta.hidden = false;
       driveParsedContextMeta.textContent = `${count.toLocaleString()} ${copy.parsedContextChars || "chars"}`;
+    }
+  }
+  if (driveParsedContextOrganized) {
+    const showOrganized = Boolean(organized);
+    driveParsedContextOrganized.hidden = !showOrganized;
+    if (showOrganized) {
+      driveParsedContextOrganized.textContent = copy.parsedContextOrganized || "Organized for Q&A";
     }
   }
 };
@@ -227,7 +270,11 @@ const refreshDriveParsedContext = async ({ truncatedHint = null } = {}) => {
       return;
     }
     const truncated = Boolean(truncatedHint || payload.truncated || driveCachedTruncated);
-    syncDriveParsedContextChrome({ truncated, charCount: payload.charCount });
+    syncDriveParsedContextChrome({
+      truncated,
+      charCount: payload.charCount,
+      organized: driveCachedNormalizationApplied,
+    });
     if (driveParsedContextBody) {
       const bodyText = String(payload.text || "").trim();
       driveParsedContextBody.textContent = bodyText || copy.parsedContextEmpty || "(empty)";
@@ -251,6 +298,7 @@ function applyDriveCacheToTitle(meta) {
     driveCachedFileId = null;
     driveCachedFileName = "";
     driveCachedTruncated = false;
+    driveCachedNormalizationApplied = false;
     driveFileTitle.textContent = copy.noFileSelected;
     driveFileTitle.classList.add("drive-file-title--empty");
     syncDriveFilePickerLabel(false);
@@ -261,6 +309,7 @@ function applyDriveCacheToTitle(meta) {
   driveCachedFileId = fileId;
   driveCachedFileName = name || copy.selectedFile;
   driveCachedTruncated = Boolean(meta?.truncated);
+  driveCachedNormalizationApplied = Boolean(meta?.normalization_applied);
   driveFileTitle.textContent = driveCachedFileName;
   driveFileTitle.classList.remove("drive-file-title--empty");
   syncDriveFilePickerLabel(true);
@@ -378,7 +427,9 @@ async function selectDriveLibraryFile(fileId) {
     });
   }
   setDriveLibraryStatus(driveUiCopy().libraryDownloading);
+  setDriveProcessingOverlay(true, { fileName: driveLibraryList?.querySelector(`[data-drive-file-id="${id}"]`)?.querySelector(".drive-library-item-name")?.textContent || "" });
   syncDriveClearButton();
+  syncDriveAskButton();
   try {
     const meta = await putDriveCache(id);
     setDriveError("");
@@ -394,6 +445,7 @@ async function selectDriveLibraryFile(fileId) {
   } catch (cacheError) {
     setDriveLibraryStatusError(cacheError.message || driveUiCopy().cacheFailed);
   } finally {
+    setDriveProcessingOverlay(false);
     driveLibrarySelectingId = null;
     if (driveSourcesOpen && driveLibraryList) {
       driveLibraryList.querySelectorAll("[data-drive-file-id]").forEach((node) => {

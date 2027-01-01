@@ -5019,6 +5019,111 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   color: rgba(176, 214, 210, 0.72);
 }
 
+.nano-panel-drive.drive-file-processing .drive-composer,
+.nano-panel-drive.drive-file-processing .drive-thread-wrap {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+.drive-processing-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(4, 12, 18, 0.62);
+  backdrop-filter: blur(6px);
+}
+
+.drive-processing-overlay[hidden] {
+  display: none;
+}
+
+.drive-processing-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 20rem;
+  padding: 20px 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(var(--drive-accent-rgb), 0.28);
+  background: rgba(8, 20, 28, 0.92);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.45),
+    0 0 32px rgba(var(--drive-accent-rgb), 0.12);
+  text-align: center;
+}
+
+.drive-processing-title {
+  display: block;
+  margin-bottom: 4px;
+  font: 600 0.9rem/1.3 system-ui, sans-serif;
+  color: rgba(230, 248, 246, 0.95);
+}
+
+.drive-processing-hint {
+  margin: 0;
+  font: 500 0.78rem/1.45 system-ui, sans-serif;
+  color: rgba(160, 200, 195, 0.85);
+}
+
+.drive-processing-file {
+  margin: 0;
+  font: 500 0.72rem/1.35 "Cascadia Mono", Consolas, monospace;
+  color: rgba(var(--drive-accent-rgb), 0.92);
+  word-break: break-word;
+}
+
+.drive-processing-file[hidden] {
+  display: none;
+}
+
+.nano-panel-drive.drive-file-processing .drive-stage-aura {
+  animation: drive-processing-aura 2.2s ease-in-out infinite;
+}
+
+@keyframes drive-processing-aura {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nano-panel-drive.drive-file-processing .drive-stage-aura {
+    animation: none;
+  }
+
+  .drive-processing-overlay .drive-thinking-dots span {
+    animation: none;
+    opacity: 0.65;
+  }
+}
+
+.drive-parsed-context-organized {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--drive-accent-rgb), 0.35);
+  background: rgba(var(--drive-accent-rgb), 0.12);
+  color: rgba(180, 245, 238, 0.95);
+  font: 600 0.68rem/1.2 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.drive-parsed-context-organized[hidden] {
+  display: none;
+}
+
 .drive-stage {
   position: relative;
   display: flex;

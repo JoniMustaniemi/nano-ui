@@ -577,6 +577,8 @@ aria-labelledby="view-modal-title"
 
 <span id="drive-parsed-context-badge" class="drive-parsed-context-badge" hidden>Truncated</span>
 
+<span id="drive-parsed-context-organized" class="drive-parsed-context-organized" hidden>Organized for Q&A</span>
+
 <span id="drive-parsed-context-meta" class="drive-parsed-context-meta" hidden></span>
 
 </summary>
@@ -590,6 +592,26 @@ aria-labelledby="view-modal-title"
 <div class="drive-stage" aria-label="Drive Q and A">
 
 <div class="drive-stage-aura" aria-hidden="true"></div>
+
+<div id="drive-processing-overlay" class="drive-processing-overlay" hidden aria-live="polite" aria-busy="false">
+
+<div class="drive-processing-card">
+
+<span class="drive-processing-thinking drive-thinking" aria-hidden="true">
+
+<span class="drive-thinking-label drive-processing-title" id="drive-processing-title">Processing file…</span>
+
+<span class="drive-thinking-dots"><span></span><span></span><span></span></span>
+
+</span>
+
+<p class="drive-processing-hint" id="drive-processing-hint">Download and organize content for questions.</p>
+
+<p class="drive-processing-file" id="drive-processing-file" hidden></p>
+
+</div>
+
+</div>
 
 <div class="drive-thread-wrap" aria-label="Conversation">
 
