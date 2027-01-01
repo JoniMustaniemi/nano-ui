@@ -2146,6 +2146,7 @@ def test_drive_integration() -> None:
     modules = json.loads((STATIC_DIR / "home-modules.json").read_text(encoding="utf-8"))
     drive_core_js = (STATIC_DIR / "home-drive-core.js").read_text(encoding="utf-8")
     drive_ui_js = (STATIC_DIR / "home-drive-ui.js").read_text(encoding="utf-8")
+    ui_answer_js = (STATIC_DIR / "home-ui-answer.js").read_text(encoding="utf-8")
     view_session_js = (STATIC_DIR / "home-view-session.js").read_text(encoding="utf-8")
     tool_commands_js = _load_tool_commands_js()
     ui_commands_js = _load_ui_commands_js()
@@ -2187,6 +2188,10 @@ def test_drive_integration() -> None:
     assert "askStates" in drive_core_js
     assert "setDriveProcessingState" in drive_ui_js
     assert "setDriveAskProgress" in drive_ui_js
+    assert "revealRollingText" in drive_ui_js
+    assert "cancelDriveAnswerReveal" in drive_ui_js
+    assert "window.revealRollingText" in ui_answer_js
+    assert "window.cancelRollingTextReveal" in ui_answer_js
     assert "onProgress" in drive_core_js
     assert 'data-rail-step="ready"' in html_text
     assert ".drive-processing-overlay" in css_text
