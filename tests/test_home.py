@@ -2173,7 +2173,10 @@ def test_drive_integration() -> None:
     assert 'id="drive-clear-cache"' in html_text
     assert 'id="drive-parsed-context"' in html_text
     assert "refreshDriveParsedContext" in drive_ui_js
+    assert "setDriveProcessingOverlay" in drive_ui_js
+    assert 'id="drive-processing-overlay"' in html_text
     assert ".drive-parsed-context" in css_text
+    assert ".drive-processing-overlay" in css_text
     assert "parseDriveFileId" in drive_core_js
     assert "/api/drive/files/" in drive_core_js
     assert "Context file" not in drive_core_js

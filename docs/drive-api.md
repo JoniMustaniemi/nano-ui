@@ -15,7 +15,7 @@ Nano Core exposes read-only Google Drive access (library, cache on Pi, Q&A). Nan
 ## How users ask (cache flow)
 
 1. Open **Choose file** → library from `GET /api/drive/library` (paginate with `page_token`).
-2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, replaces prior cache).
+2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, optional LLM tidy for large/messy extracts, replaces prior cache). Response includes `normalization_applied` when tidy succeeded.
 3. Header shows `name` from cache response. Expand **Parsed context** to inspect the cached text Nano uses for answers (`GET /api/drive/cache/content`).
 4. Send questions via `POST /api/drive/ask` with `{ "question": "…" }` only (no URL in body). Answer language comes from nano-core (`content` shown as returned).
 5. **Change file** → pick another row (`PUT` replaces cache); thread clears on file change.
