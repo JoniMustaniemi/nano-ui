@@ -722,6 +722,8 @@ def test_connection_hardening() -> None:
     assert "classifyConnectionError" in settings_js
     assert "CONNECTION_PROBE_INTERVAL_MS" in settings_js
     assert "CONNECTION_PROBE_FAILS_FOR_DIAGNOSIS" in settings_js
+    assert "CONNECTION_RECOVERY_POLL_INTERVAL_MS = 10_000" in settings_js
+    assert "window.startConnectionPoll = startConnectionPoll" in settings_js
     assert "surfaceOverlayProbeThought" in thoughts_js
     assert "presentConnectionProbeDiagnosis" in settings_js
     assert "isUnauthorizedResponse(response)" in activity_js

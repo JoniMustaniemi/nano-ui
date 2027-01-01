@@ -1,7 +1,7 @@
 const CONNECTION_PROBE_INTERVAL_MS = 1_800;
 const CONNECTION_PROBE_TIMEOUT_MS = 6_500;
 const CONNECTION_PROBE_FAILS_FOR_DIAGNOSIS = 2;
-const CONNECTION_RECOVERY_POLL_INTERVAL_MS = 5_000;
+const CONNECTION_RECOVERY_POLL_INTERVAL_MS = 10_000;
 
 let connectionSettingsInitialized = false;
 const connectionStatusBadge = document.getElementById("connection-status-badge");
@@ -208,10 +208,6 @@ function presentConnectionProbeDiagnosis(resolved) {
   }
   connectionProbeDiagnosed = true;
 
-  if (typeof stopConnectionOverlayMessages === "function") {
-    stopConnectionOverlayMessages();
-  }
-
   const overlay = document.getElementById("nano-connection-overlay");
   if (overlay) {
     overlay.classList.add("is-failed");
@@ -238,7 +234,15 @@ function presentConnectionProbeDiagnosis(resolved) {
     }
   }
 
-  setConnectionStatusPresentation("error", "Can't reach Pi", resolved.message);
+  if (typeof startConnectionOverlayMessages === "function") {
+    startConnectionOverlayMessages();
+  }
+
+  setConnectionStatusPresentation(
+    "pending",
+    "Can't reach Pi",
+    `${resolved.message} Retrying every ${Math.round(CONNECTION_RECOVERY_POLL_INTERVAL_MS / 1000)}s…`,
+  );
 }
 
 function delayConnectionProbe(ms) {
@@ -406,7 +410,7 @@ function startConnectionPoll() {
         return;
       } catch (error) {
         const resolved = classifyConnectionError(error);
-        if (resolved.kind === "auth" || resolved.kind === "unhealthy") {
+        if (resolved.kind === "auth") {
           handleConnectionFailure(resolved.message, {
             headline: resolved.headline,
             kind: resolved.kind,
@@ -465,7 +469,7 @@ async function ensureApiConnection() {
       return true;
     } catch (error) {
       const resolved = classifyConnectionError(error);
-      if (resolved.kind === "auth" || resolved.kind === "unhealthy") {
+      if (resolved.kind === "auth") {
         handleConnectionFailure(resolved.message, {
           headline: resolved.headline,
           kind: resolved.kind,
@@ -473,7 +477,7 @@ async function ensureApiConnection() {
         });
         return false;
       }
-      // Fall through to waiting overlay.
+      // Unreachable or blocking health issues: keep probing (e.g. after pip install or service restart).
     }
   }
 
@@ -493,3 +497,4 @@ window.ensureApiConnection = ensureApiConnection;
 window.initConnectionSettings = initConnectionSettings;
 window.openConnectionSettings = openConnectionSettings;
 window.refreshConnectionStatusBadge = refreshConnectionStatusBadge;
+window.startConnectionPoll = startConnectionPoll;
