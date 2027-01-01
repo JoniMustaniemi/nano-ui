@@ -16,7 +16,7 @@ Nano Core exposes read-only Google Drive access (library, cache on Pi, Q&A). Nan
 
 1. Open **Choose file** → library from `GET /api/drive/library` (paginate with `page_token`).
 2. Tap a file → `PUT /api/drive/cache` with `{ "file_id": "<id>" }` (downloads text on Pi, replaces prior cache).
-3. Header shows `name` from cache response.
+3. Header shows `name` from cache response. Expand **Parsed context** to inspect the cached text Nano uses for answers (`GET /api/drive/cache/content`).
 4. Send questions via `POST /api/drive/ask` with `{ "question": "…" }` only (no URL in body). Answer language comes from nano-core (`content` shown as returned).
 5. **Change file** → pick another row (`PUT` replaces cache); thread clears on file change.
 6. **Clear** (header **Clear** when a file is selected) → `DELETE /api/drive/cache` (204); clears title, thread, and library row highlight.
@@ -32,6 +32,7 @@ The library list omits blank/untitled placeholders (e.g. *Untitled document*, *n
 | Library | GET | `/api/drive/library?page_size=50&page_token=…` | `{ files: [{ id, name, mime_type, modified_time }], next_page_token? }` |
 | Select | PUT | `/api/drive/cache` | `{ "file_id": "<id>" }` → meta incl. `name`, `truncated` |
 | Current | GET | `/api/drive/cache` | 404 if none selected |
+| Parsed text | GET | `/api/drive/cache/content` | `text/plain`; headers `X-File-Name`, `X-Char-Count`, `X-Content-Truncated` when clipped; 404 if no cache |
 | Clear | DELETE | `/api/drive/cache` | 204 |
 | Ask | POST | `/api/drive/ask` | `{ "question": "…" }` → `{ content, speak: false }` |
 
