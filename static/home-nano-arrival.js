@@ -249,7 +249,7 @@ async function runNanoEssenceArrivalIntro() {
     return;
   }
 
-  if (typeof prefersReducedNanoMotion === "function" && prefersReducedNanoMotion()) {
+  if (shouldReduceHeavyMotion()) {
     finishNanoEssenceArrivalChrome();
     markNanoEssenceArrivalPlayed();
     await speakNanoEssenceArrivalWelcome();

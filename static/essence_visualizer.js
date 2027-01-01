@@ -375,7 +375,7 @@ class EssenceVisualizer {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
     this.mini = Boolean(options.mini);
-    this.lowPower = document.documentElement.classList.contains("nano-low-spec");
+    this.lowPower = true;
     this.minFrameIntervalMs = this.lowPower ? 1000 / 30 : 0;
     this.lastPresentTs = 0;
     this.state = "standby";
@@ -454,18 +454,6 @@ class EssenceVisualizer {
 
   _applyRendererPixelRatio() {
     this.renderer.setPixelRatio(this._maxPixelRatio());
-  }
-
-  setLowPower(enabled) {
-    const next = Boolean(enabled);
-    if (this.lowPower === next) {
-      return;
-    }
-    this.lowPower = next;
-    this.minFrameIntervalMs = next ? 1000 / 30 : 0;
-    this.bloomMesh.visible = !next;
-    this._applyRendererPixelRatio();
-    this.resize();
   }
 
   resize() {

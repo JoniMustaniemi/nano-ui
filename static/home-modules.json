@@ -9,6 +9,7 @@
   "home-drive-ui.js",
   "home-nano-materialize.js",
   "home-nano-arrival.js",
+  "home-hub.js",
   "home-view-session.js",
   "home-tool-commands-data.js",
   "home-tool-commands-render.js",

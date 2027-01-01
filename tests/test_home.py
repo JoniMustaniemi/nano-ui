@@ -217,8 +217,8 @@ def test_homepage_uses_remote_api_client() -> None:
     assert "./static/nano-connection-overlay.css" in html_text
     assert 'type="importmap"' in html_text
     assert "three.module.min.js" in html_text
-    assert "./static/nano-low-spec.js" in html_text
-    assert html_text.index("nano-low-spec.js") < html_text.index("essence_visualizer.js")
+    assert "./static/nano-motion.js" in html_text
+    assert html_text.index("nano-motion.js") < html_text.index("essence_visualizer.js")
     assert 'type="module" src="./static/essence_visualizer.js' in html_text
     assert "three.min.js" not in html_text
     assert "./static/home-entry.js" in html_text
@@ -1008,13 +1008,16 @@ def test_keyboard_compose_gesture() -> None:
 
     materialize_js = (STATIC_DIR / "home-nano-materialize.js").read_text(encoding="utf-8")
     view_session_js = (STATIC_DIR / "home-view-session.js").read_text(encoding="utf-8")
+    hub_js = (STATIC_DIR / "home-hub.js").read_text(encoding="utf-8")
     components_css = (STATIC_DIR / "home-components.css").read_text(encoding="utf-8")
     html_text = _load_index_html()
 
     assert "home-nano-materialize.js" in modules
     assert "home-nano-arrival.js" in modules
     assert modules.index("home-nano-materialize.js") < modules.index("home-nano-arrival.js")
-    assert modules.index("home-nano-arrival.js") < modules.index("home-view-session.js")
+    assert "home-hub.js" in modules
+    assert modules.index("home-nano-arrival.js") < modules.index("home-hub.js")
+    assert modules.index("home-hub.js") < modules.index("home-view-session.js")
     assert "home-keyboard-gesture.js" in modules
     assert 'id="nano-materialize-canvas"' in html_text
     assert "NANO_MATERIALIZE_PRESETS" in materialize_js
@@ -1024,21 +1027,10 @@ def test_keyboard_compose_gesture() -> None:
     assert "playNanoMaterializeEffect" in materialize_js
     assert "playKeyboardComposeEffect" in materialize_js
     assert '"keyboard-compose"' in materialize_js
-    assert '"hub-sequence"' in materialize_js
-    assert '"hub-tile-compose"' in materialize_js
-    assert "hubComposeSustain" in materialize_js
-    assert "HUB_TILE_DECOMPOSE_JITTER_LANES" in materialize_js
-    assert "HUB_TILE_DECOMPOSE_STAGGER_STEP" in materialize_js
-    assert "shuffleHubComposeTiles" in materialize_js
-    assert "applyHubDecomposeTimingJitter" in materialize_js
-    assert "HUB_TILE_COMPOSE_MAX_ACTIVE" in materialize_js
-    assert "HUB_TILE_COMPOSE_MIN_CADENCE_MS" in materialize_js
-    assert "resolveHubComposeCadenceMs" in materialize_js
-    assert "assignHubComposeStartMs" in materialize_js
-    assert "createHubComposeJobs" in materialize_js
-    assert "drawHubTileComposeFrame" in materialize_js
-    assert "resolveHubComposeForwardProgress" in materialize_js
-    assert "hubTileComposeShouldUnveil" in materialize_js
+    assert '"hub-sequence"' not in materialize_js
+    assert '"hub-tile-compose"' not in materialize_js
+    assert "playHubTileComposeSequence" not in materialize_js
+    assert "playHubTileDecomposeSequence" not in materialize_js
     assert "for (const entry of tileOrder)" not in materialize_js
     assert "HUB_TILE_COMPOSE_BATCH_SIZE" not in materialize_js
     assert "hubComposeIconRevealReady" not in materialize_js
@@ -1084,17 +1076,11 @@ def test_keyboard_compose_gesture() -> None:
     assert "nano-essence-arriving" in layout_css
     assert '"slot"' in materialize_js
     assert "unifiedStream" in materialize_js
-    assert "hubOrbitForm" in materialize_js
-    assert "computeHubOrbitFormKinematics" in materialize_js
     assert "streamChaos" in materialize_js
-    assert "hubOrbitHandoff" in materialize_js
     assert "hubContinuousStream" in materialize_js
-    assert "HUB_ORBIT_LEFT_ANGLE" in materialize_js
-    assert "HUB_ORBIT_ATTACH_ANGLE" in materialize_js
-    assert "hubEssenceOccludeFactor" in materialize_js
-    assert "anchorHubEmitToNanoCore" in materialize_js
     assert "hubEmitFromCore" in materialize_js
-    assert '"bearing"' in materialize_js.split('"hub-tile-compose"', 1)[1]
+    assert "computeHubOrbitFormKinematics" not in materialize_js
+    assert "HUB_ORBIT_LEFT_ANGLE" not in materialize_js
     assert "MATERIALIZE_PARTICLE_COUNT" in materialize_js
     assert "consumePendingViewLaunchIconRect" in view_session_js
     assert "playAppSectionCloseSequence" in materialize_js
@@ -1114,60 +1100,33 @@ def test_keyboard_compose_gesture() -> None:
     assert "view-section-opening" in layout_css
     assert "view-section-closing" in layout_css
     assert "hub-apps-stage--switching" in components_css
-    assert "playHubTileComposeSequence" in materialize_js
-    assert "playHubTileDecomposeSequence" in materialize_js
-    assert "drawHubTileDecomposeFrame" in materialize_js
-    assert "HUB_TILE_DECOMPOSE_STAGGER_SPAN_MS" in materialize_js
-    assert "assignHubDecomposeDelays" in materialize_js
-    assert "createHubDecomposeJobs" in materialize_js
-    assert "hubTileDecomposeFlashProgress" in materialize_js
-    assert "hubReturnToNanoCore" in materialize_js
-    assert "hubReturnOrbitWhirl" in materialize_js
-    assert "resolveHubReturnOrbitSpin" in materialize_js
-    assert "resolveHubReturnRingSpinAngle" in materialize_js
-    assert "hubDecomposeOrbitSpin" in materialize_js
-    assert "softenHubDecomposeTileConfig" not in materialize_js
-    assert "HUB_DECOMPOSE_NANO_CORE_PULL" in materialize_js
-    assert "HUB_OPEN_LINE" in view_session_js
-    assert "Regenerating user interface." in view_session_js
-    assert "announceHubOpenLine" in view_session_js
-    assert "shouldSuppressMenuOpenSpeech" in view_session_js
-    assert "shouldSkipHubTileComposeAnimation" in view_session_js
-    assert "isLowSpecModeEnabled" in view_session_js
-    assert "playHubTileComposeSequence" in view_session_js
-    assert "playHubTileDecomposeSequence" in view_session_js
-    assert "dissolveHubMaterializeTile" in view_session_js
+    assert "Regenerating user interface." not in view_session_js
+    assert "presentHubShellInstantly" not in view_session_js
     assert "collapseHubMaterializeTile" not in view_session_js
-    assert "runHubCloseDecomposeIfNeeded" in view_session_js
-    assert "view-hub-closing" in components_css
+    assert "view-hub-closing" not in components_css
     assert "view-hub-releasing" in components_css
-    assert "view-modal--hub-closing" in view_session_js
-    assert "hideHubAppsGridForCloseOutro" in view_session_js
-    assert "beginHubCloseShellFade" in view_session_js
+    assert "view-modal--hub-closing" not in view_session_js
+    assert "view-modal--hub-visible" in components_css
+    assert "showHubPanel" in hub_js
+    assert "hideHubAppsGridForCloseOutro" in hub_js
+    assert "beginHubCloseShellFade" in hub_js
     assert "endViewSessionForHubRelease" in view_session_js
-    assert "view-hub-releasing" in view_session_js
     assert "preserveLastFrame" in materialize_js
     particles_js = (STATIC_DIR / "nano-connection-particles.js").read_text(encoding="utf-8")
     assert "view-hub-releasing" in particles_js
     assert "hub-apps-stage--particles-only" in components_css
     assert "view-modal--instant-dismiss" in components_css
-    assert "collectHubTileTargetRects" in view_session_js
-    assert "hub-materialize-target--departed" in components_css
+    assert "hub-materialize-target--departed" not in components_css
     assert "hub-materialize-target--revealed" not in components_css
     assert "essence-zone--nano-present" in materialize_js
     assert "clearEssenceNanoPresent" in materialize_js
     assert "essence-zone--nano-recessed" in materialize_js
     assert "orb-form" in materialize_js
     assert "drawOrbMaterializeBloom" in materialize_js
-    assert "hub-app-icon--formed" in view_session_js
-    assert "unveilHubMaterializeTile" in view_session_js
-    assert "hub-icon-commit" in components_css
+    assert "hub-app-icon--formed" in hub_js
+    assert "unveilHubMaterializeTile" not in view_session_js
+    assert "hub-icon-commit" not in components_css
     assert "hub-compose-ring-spin" not in components_css
-    assert 'ghost: { style: "ring"' in materialize_js.split('"hub-tile-compose"', 1)[1]
-    bloom_idx = materialize_js.index("async function runHubTileMaterializeBloom")
-    assert "drawOrbMaterializeBloom" in materialize_js[bloom_idx : bloom_idx + 2200]
-    decompose_draw_idx = materialize_js.index("function drawHubTileDecomposeFrame")
-    assert "drawOrbMaterializeBloom" in materialize_js[decompose_draw_idx : decompose_draw_idx + 1600]
     assert "HUB_STREAM_VISIBILITY_BOOST" in materialize_js
     assert "runHubTileMaterializeBloomBatch" not in materialize_js
     assert "essence-zone--nano-present" in layout_css
@@ -1177,8 +1136,7 @@ def test_keyboard_compose_gesture() -> None:
     assert "dismissHubFromEssenceClick" in gesture_js
     assert "dismissHubFromEssenceClick" in view_session_js
     assert "handleViewModalCloseRequest" in view_session_js
-    assert "presentHubShellInstantly" in view_session_js
-    assert 'showViewPanel("hub")' in view_session_js
+    assert 'showViewPanel("hub")' in hub_js
     assert "resetViewModalPanelChrome" in view_session_js
     assert "body.view-hub-active .view-modal.open .hub-panel" in components_css
     assert "openKeyboardPanel" in gesture_js
@@ -2018,39 +1976,28 @@ def test_debug_panel_integration() -> None:
     assert "debug_mode_off" in tool_commands_js
 
 
-def test_low_spec_mode_and_hub_responsive_layout() -> None:
-    html_text = _load_index_html()
-    low_spec_js = (STATIC_DIR / "nano-low-spec.js").read_text(encoding="utf-8")
-    dom_js = (STATIC_DIR / "home-dom.js").read_text(encoding="utf-8")
-    state_js = (STATIC_DIR / "home-state.js").read_text(encoding="utf-8")
-    bootstrap_js = (STATIC_DIR / "home-bootstrap.js").read_text(encoding="utf-8")
+def test_hub_responsive_layout() -> None:
+    motion_js = (STATIC_DIR / "nano-motion.js").read_text(encoding="utf-8")
     materialize_js = (STATIC_DIR / "home-nano-materialize.js").read_text(encoding="utf-8")
     particles_js = (STATIC_DIR / "nano-connection-particles.js").read_text(encoding="utf-8")
     essence_js = (STATIC_DIR / "essence_visualizer.js").read_text(encoding="utf-8")
     essence_ui_js = (STATIC_DIR / "home-ui-essence.js").read_text(encoding="utf-8")
-    ui_commands_js = _load_ui_commands_js()
     layout_css = (STATIC_DIR / "home-layout.css").read_text(encoding="utf-8")
     components_css = (STATIC_DIR / "home-components.css").read_text(encoding="utf-8")
 
-    assert 'id="low-spec-mode-toggle"' in html_text
-    assert "lowSpecModeToggle" in dom_js
-    assert "LOW_SPEC_MODE_STORAGE_KEY" in state_js
-    assert "lowSpecModeEnabled" in state_js
-    assert "initLowSpecControl" in low_spec_js
-    assert "shouldReduceHeavyMotion" in low_spec_js
-    assert "initLowSpecControl" in bootstrap_js
+    assert "shouldReduceHeavyMotion" in motion_js
     assert "shouldReduceHeavyMotion" in materialize_js
     assert "shouldReduceHeavyMotion" in particles_js
-    assert "setLowPower" in essence_js
+    assert "this.lowPower = true" in essence_js
     assert "syncEssenceAmbientParticles" in essence_ui_js
-    assert "LOW_SPEC_MODE_ON_PATTERNS" in ui_commands_js
-    assert '"low_spec_mode"' in ui_commands_js
-    assert "html.nano-low-spec" in layout_css
-    assert "html.nano-low-spec .hub-app-ring__band" in components_css
-    assert "html.nano-low-spec .hub-app-ring__glow" in components_css
-    assert "--hub-essence-reserve" in layout_css
+    assert "html.nano-low-spec" not in layout_css
+    assert "html.nano-low-spec" not in components_css
+    assert ".hub-app-ring__band" in components_css
+    assert ".hub-app-ring__glow" in components_css
+    assert "body.view-hub-active" in layout_css
+    assert "--hub-essence-reserve: 0px" in layout_css
     assert "body.view-hub-active .status-meta-stack" in layout_css
-    assert "repeat(4, var(--hub-tile))" in components_css
+    assert "body.view-hub-active .hub-apps-grid" in components_css
     assert "repeat(3, minmax(0, 1fr))" in components_css
     assert "body.view-hub-active .hub-apps-grid" in components_css
     assert "button.hub-app-tile" in components_css

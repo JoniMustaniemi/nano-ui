@@ -159,119 +159,6 @@ const NANO_MATERIALIZE_PRESETS = {
       branchLengthScale: 0.78,
     },
   },
-  "hub-sequence": {
-    mode: "sequence",
-    handoffProgress: 1,
-    particleCount: 380,
-    target: {
-      distribution: "bottom-band",
-      flow: "down",
-      particlesPerTargetMin: 40,
-      particlesPerTargetMax: 48,
-    },
-    ghost: { style: "line", showTileOutline: true },
-    timing: {
-      introRatio: 0.26,
-      introEmitFactor: 0.2,
-      outroRatio: 0.015,
-      perTargetMs: 6200,
-      sectionHandoff: 0.86,
-      slotFill: 0.98,
-      pathEase: "linear",
-      emitDelayMax: 0.28,
-      slotEmitStagger: 0.72,
-      ghostLineStart: 0.4,
-      orbBurstRatio: 0.24,
-    },
-    motion: {
-      continuousFlow: true,
-      uniformPath: true,
-      follow: 0.22,
-      pathCurvature: 1.55,
-      pathSplit: 0.36,
-    },
-    emit: {
-      directionMode: "tri",
-      sectorSpread: Math.PI / 4.2,
-      fromCenter: true,
-      burstRadiusMin: 0.12,
-      burstRadiusMax: 0.48,
-    },
-    visual: {
-      alphaScale: 0.52,
-      strandScale: 5.4,
-      lineScale: 0.4,
-      headScale: 0.46,
-      strokeAlpha: 0.68,
-      headAlpha: 0.42,
-      softHead: true,
-      trailPoints: 18,
-      useRibbonTrail: true,
-      branchCount: 3,
-      branchSpread: 3.2,
-      branchAlpha: 0.4,
-      branchLengthScale: 0.78,
-    },
-  },
-  "hub-tile-compose": {
-    durationMs: 3000,
-    handoffProgress: 1,
-    particleCount: 420,
-    target: { distribution: "orb-form", flow: "down" },
-    ghost: { style: "ring", showTileOutline: false },
-    timing: {
-      emitDelayMax: 0.2,
-      emitTravelRatio: 0.1,
-      pathEase: "linear",
-      travelFadeIn: 0.14,
-      travelFadeOutStart: 1,
-      hubTravelPhaseRatio: 0.3,
-      hubOrbitHandoff: 0,
-      hubPathLagScale: 2.15,
-      hubStreamSustainRatio: 0.62,
-      ghostLineStart: 0.55,
-      orbBurstRatio: 0.24,
-    },
-    motion: {
-      continuousFlow: true,
-      uniformPath: true,
-      hubOrbitForm: true,
-      hubEmitFromCore: true,
-      hubOrbitChaos: 1.18,
-      hubOrbitFollow: 0.34,
-      follow: 0.26,
-      followSettleFrom: 0.9,
-      hubStreamSustain: true,
-      hubComposeSustain: true,
-      holdTrailOnFade: true,
-      pathCurvature: 1.55,
-      pathSplit: 0.36,
-      pathMessiness: 1.38,
-      wanderScale: 1.05,
-    },
-    emit: {
-      directionMode: "bearing",
-      sectorSpread: Math.PI / 4.2,
-      fromCenter: true,
-      burstRadiusMin: 0.12,
-      burstRadiusMax: 0.48,
-    },
-    visual: {
-      alphaScale: 0.52,
-      strandScale: 5.4,
-      lineScale: 0.4,
-      headScale: 0.46,
-      strokeAlpha: 0.68,
-      headAlpha: 0.42,
-      softHead: true,
-      trailPoints: 18,
-      useRibbonTrail: true,
-      branchCount: 3,
-      branchSpread: 3.2,
-      branchAlpha: 0.4,
-      branchLengthScale: 0.78,
-    },
-  },
   "app-section-open": {
     durationMs: 2160,
     handoffProgress: 0.74,
@@ -435,23 +322,7 @@ const MATERIALIZE_DURATION_MS = NANO_MATERIALIZE_DEFAULTS.durationMs;
 const KEYBOARD_COMPOSE_DURATION_MS = NANO_MATERIALIZE_PRESETS["keyboard-compose"].durationMs;
 const MATERIALIZE_EMIT_END = NANO_MATERIALIZE_DEFAULTS.timing.orbBurstRatio;
 const MATERIALIZE_EMIT_TRAVEL_RATIO = NANO_MATERIALIZE_DEFAULTS.timing.emitTravelRatio;
-const HUB_COMPOSE_ORB_TETHER_TARGET = 0.48;
-
-let hubComposeOrbTether = 0;
-
-function resetHubComposeOrbTether() {
-  hubComposeOrbTether = 0;
-}
-
-function tickHubComposeOrbTether(target, ease = 0.16) {
-  hubComposeOrbTether += (target - hubComposeOrbTether) * ease;
-  return hubComposeOrbTether;
-}
-
-function drawHubComposeOrbTether(ctx, width, height, orb, target = HUB_COMPOSE_ORB_TETHER_TARGET) {
-  const strength = tickHubComposeOrbTether(target);
-  drawOrbBurst(ctx, width, height, 1, orb, 1, { sustainStrength: strength });
-}
+const HUB_STREAM_VISIBILITY_BOOST = 1.08;
 
 function getNanoMaterializeEase(name) {
   if (name === "linear") {
@@ -617,10 +488,7 @@ function sampleEmitAngle(materializeConfig, flowDown) {
 }
 
 function prefersReducedNanoMotion() {
-  if (typeof shouldReduceHeavyMotion === "function") {
-    return shouldReduceHeavyMotion();
-  }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return shouldReduceHeavyMotion();
 }
 
 function easeOutQuart(t) {
@@ -1807,138 +1675,6 @@ function resolveMaterializeParticleFactory(distribution) {
   return createBottomBandParticle;
 }
 
-const HUB_ORBIT_LEFT_ANGLE = Math.PI;
-/** Orbit attach on the icon top so essence streams can ease into the ring tangent. */
-const HUB_ORBIT_ATTACH_ANGLE = -Math.PI / 2;
-const HUB_ORBIT_SWEEP = Math.PI * 1.94;
-
-function anchorHubEmitToNanoCore(particle, orb) {
-  particle.emitX = orb.x;
-  particle.emitY = orb.y;
-  particle.originX = orb.x;
-  particle.originY = orb.y;
-  particle.x = orb.x;
-  particle.y = orb.y;
-  particle.prevX = orb.x;
-  particle.prevY = orb.y;
-  particle.fromCenter = true;
-}
-
-function hubEssenceOccludeFactor(x, y, orb) {
-  const dist = Math.hypot(x - orb.x, y - orb.y);
-  const maskR = orb.radius * 0.94;
-  if (dist >= maskR) {
-    return 1;
-  }
-  return smoothstep(dist / Math.max(1, maskR));
-}
-
-function patchHubStreamTravelPath(particle, orb, targetRect, config) {
-  const rebuilt = createDownFlowMaterializeParticle(
-    orb,
-    targetRect,
-    particle.targetX,
-    particle.targetY,
-    { emitDelay: particle.emitDelay },
-    config,
-  );
-  particle.emitX = rebuilt.emitX;
-  particle.emitY = rebuilt.emitY;
-  particle.cp1x = rebuilt.cp1x;
-  particle.cp1y = rebuilt.cp1y;
-  particle.cp2x = rebuilt.cp2x;
-  particle.cp2y = rebuilt.cp2y;
-  particle.pathSway = rebuilt.pathSway;
-  particle.pathPerpX = rebuilt.pathPerpX;
-  particle.pathPerpY = rebuilt.pathPerpY;
-  particle.emitAngle = rebuilt.emitAngle;
-}
-
-function resolveHubAttachAngle(particle, outer) {
-  if (particle.hubAttachAngle != null) {
-    return particle.hubAttachAngle;
-  }
-  const sweep = particle.hubOrbitSweep ?? HUB_ORBIT_SWEEP;
-  return HUB_ORBIT_ATTACH_ANGLE + Math.random() * sweep * 0.98;
-}
-
-function tuneHubTravelApproach(particle, outer) {
-  const lane = particle.hubOrbitLane ?? 1;
-  const arriveR = outer * lane * 1.04;
-  const cx = particle.hubCx;
-  const cy = particle.hubCy;
-  const attachAngle = resolveHubAttachAngle(particle, outer);
-  const sweep = particle.hubOrbitSweep ?? HUB_ORBIT_SWEEP;
-  const tanX = -Math.sin(attachAngle);
-  const tanY = Math.cos(attachAngle);
-  const tx = cx + Math.cos(attachAngle) * arriveR;
-  const ty = cy + Math.sin(attachAngle) * arriveR;
-  const lead = outer * (0.24 + Math.random() * 0.12);
-  const arcLead = sweep * (0.06 + Math.random() * 0.1);
-  const approachR = arriveR * (1.22 + Math.random() * 0.28);
-  const approachAngle = attachAngle - arcLead * (0.35 + Math.random() * 0.55);
-
-  particle.hubArriveR = arriveR;
-  particle.hubAttachAngle = attachAngle;
-  particle.targetX = tx;
-  particle.targetY = ty;
-  particle.cp2x = tx + tanX * lead;
-  particle.cp2y = ty + tanY * lead;
-
-  const emitX = particle.emitX ?? cx;
-  const emitY = particle.emitY ?? cy + outer * 2.2;
-  particle.cp1x = cx + Math.cos(approachAngle) * approachR;
-  particle.cp1y = cy + Math.sin(approachAngle) * approachR;
-  particle.pathSway *= 0.58;
-}
-
-function attachHubOrbitMetadata(particles, targetRect, orb, config) {
-  const { cx, cy, outer } = hubOrbMetrics(targetRect);
-  const count = particles.length;
-  for (let index = 0; index < count; index += 1) {
-    const particle = particles[index];
-    particle.formTargetX = particle.targetX;
-    particle.formTargetY = particle.targetY;
-    particle.hubOrbit = true;
-    particle.hubCx = cx;
-    particle.hubCy = cy;
-    particle.hubOuter = outer;
-    particle.hubStreamBand = (Math.random() - 0.5) * outer * 0.1;
-    particle.hubOrbitLane = 1.0 + (Math.random() - 0.5) * 0.12;
-    particle.hubOrbitWobble = 0.2 + Math.random() * 0.32;
-    const sweepSpan = HUB_ORBIT_SWEEP * (0.9 + Math.random() * 0.18);
-    particle.hubOrbitSweep = sweepSpan;
-    particle.hubOrbitAngleLag = (Math.random() - 0.5) * 0.35;
-    particle.hubOrbitTangle = 0.55 + Math.random() * 1.85;
-    particle.hubOrbitRadialGain = 0.7 + Math.random() * 0.85;
-    const along = count > 1 ? index / (count - 1) : 0;
-    const band = sweepSpan / Math.max(12, Math.sqrt(count));
-    particle.hubAttachAngle =
-      HUB_ORBIT_ATTACH_ANGLE + along * sweepSpan * 0.94 + (Math.random() - 0.5) * band;
-    const baseDelay = particle.emitDelay ?? 0;
-    particle.emitDelay = baseDelay + along * 0.11 + Math.random() * 0.05;
-    particle.streamChaos = 0.72 + Math.random() * 0.55;
-    tuneHubTravelApproach(particle, outer);
-    patchHubStreamTravelPath(particle, orb, targetRect, config);
-    if (config.motion?.hubEmitFromCore !== false) {
-      anchorHubEmitToNanoCore(particle, orb);
-    }
-  }
-}
-
-function resolveHubMotionProgress(progress, particle, config) {
-  if (progress < particle.emitDelay) {
-    return null;
-  }
-  const lagScale = config.timing.hubPathLagScale ?? 0.38;
-  const lag = (particle.emitDelay ?? 0) * lagScale;
-  const motionProgress = Math.max(0, progress - lag);
-  if (config.motion?.hubStreamSustain) {
-    return motionProgress;
-  }
-  return Math.min(1, motionProgress);
-}
-
 function createMaterializeParticles(orb, targetRect, config) {
   const particles = [];
   const factory = resolveMaterializeParticleFactory(config.target.distribution);
@@ -1947,9 +1683,6 @@ function createMaterializeParticles(orb, targetRect, config) {
     particles.push(factory(orb, targetRect, {}, config));
   }
 
-  if (config.motion?.hubOrbitForm) {
-    attachHubOrbitMetadata(particles, targetRect, orb, config);
-  }
   if (config.motion?.essenceCoreSpin) {
     attachEssenceCoreSpinMetadata(particles, targetRect);
   }
@@ -2040,242 +1773,6 @@ function particleProgressForSequence(progress, particle, config) {
   return { phase: "done", t: 1 };
 }
 
-function particleProgressForPhase(progress, particle, config) {
-  const emitTravelRatio = config.timing.emitTravelRatio;
-  const windowStart = particle.emitDelay;
-  if (progress <= windowStart) {
-    return { phase: "emit", t: 0 };
-  }
-
-  const windowSpan = 1 - windowStart;
-  const raw = Math.min(1, (progress - windowStart) / Math.max(0.001, windowSpan));
-  const eased = config.pathEaseFn(raw);
-
-  if (eased < emitTravelRatio) {
-    return { phase: "emit", t: eased / emitTravelRatio };
-  }
-
-  return {
-    phase: "merge",
-    t: (eased - emitTravelRatio) / (1 - emitTravelRatio),
-  };
-}
-
-function lerpMaterializeKin(a, b, t) {
-  const mix = Math.max(0, Math.min(1, t));
-  return {
-    x: a.x + (b.x - a.x) * mix,
-    y: a.y + (b.y - a.y) * mix,
-    alpha: a.alpha + (b.alpha - a.alpha) * mix,
-    travelU: 1,
-  };
-}
-
-function computeHubOrbitSpinAt(particle, formT, config = {}, angleOffset = 0) {
-  const cx = particle.hubCx;
-  const cy = particle.hubCy;
-  const formX = particle.formTargetX ?? particle.targetX;
-  const formY = particle.formTargetY ?? particle.targetY;
-  const outer = particle.hubOuter ?? particle.hubArriveR ?? 1;
-  const lane = particle.hubOrbitLane ?? 1;
-  const orbitR0 = outer * lane * 1.03;
-  const orbitR1 = Math.hypot(formX - cx, formY - cy);
-  const band = particle.hubStreamBand ?? 0;
-  const t = Math.max(0, Math.min(1, formT));
-  const sweep = particle.hubOrbitSweep ?? HUB_ORBIT_SWEEP;
-  const chaos = config.motion?.hubOrbitChaos ?? 0;
-  const chaosHold = chaos > 0 ? 1 - smoothstep(Math.max(0, t - 0.72) / 0.28) : 0;
-
-  let tAngle = t;
-  if (chaos > 0) {
-    const tangle = particle.hubOrbitTangle ?? 1;
-    const angleWobble =
-      Math.sin(particle.phase + t * tangle * Math.PI * 2.2) * 0.09 +
-      Math.sin(particle.phase * 1.63 + t * 7.4) * 0.04;
-    tAngle = clamp01(t + angleWobble * chaos * chaosHold);
-  }
-
-  const angleLag = (particle.hubOrbitAngleLag ?? 0) * (1 - t * 0.42) * (0.35 + chaos * 0.65);
-  const attachAngle = particle.hubAttachAngle ?? HUB_ORBIT_ATTACH_ANGLE;
-  const angle = attachAngle + tAngle * sweep + angleLag + angleOffset;
-  const radialT = easeInOutCubic(Math.min(1, t / 0.9));
-  let ringR = orbitR0 + (orbitR1 - orbitR0) * radialT;
-
-  if (chaos > 0) {
-    const radialGain = particle.hubOrbitRadialGain ?? 1;
-    const radialRipple =
-      Math.sin(particle.phase * 1.35 + t * 6.6 * radialGain) * outer * 0.056 * chaos * chaosHold +
-      Math.sin(particle.phase * 0.81 + t * 12.5) * outer * 0.03 * chaos * chaosHold;
-    ringR += radialRipple;
-  }
-
-  let x = cx + Math.cos(angle) * ringR;
-  let y = cy + Math.sin(angle) * ringR + band * (1 - t * 0.4);
-
-  const wobbleAmp = outer * (particle.hubOrbitWobble ?? 0.1) * (0.016 + chaos * 0.014) * (1 - t * 0.42);
-  const soft =
-    Math.sin(particle.phase + t * 3.6) * wobbleAmp +
-    Math.sin(particle.phase * 1.47 + t * 9.1) * wobbleAmp * 0.45;
-  x += soft;
-  y += soft * 0.72;
-
-  if (chaos > 0) {
-    const tangentX = -Math.sin(angle);
-    const tangentY = Math.cos(angle);
-    const normalX = Math.cos(angle);
-    const normalY = Math.sin(angle);
-    const scatter =
-      (Math.sin(particle.phase + t * 8.8) + Math.sin(particle.phase * 2.1 + t * 4.6) * 0.52) *
-      outer *
-      0.042 *
-      chaos *
-      chaosHold;
-    const radialKick = Math.cos(particle.phase * 1.15 + t * 5.8) * outer * 0.034 * chaos * chaosHold;
-    x += tangentX * scatter + normalX * radialKick;
-    y += tangentY * scatter + normalY * radialKick;
-  }
-
-  const settleStart = chaos > 0 ? 0.9 : 0.84;
-  let settleT = 0;
-  if (t > settleStart) {
-    settleT = easeInOutCubic((t - settleStart) / (1 - settleStart));
-    const settleMix = settleT * (chaos > 0 ? 0.58 : 0.85);
-    x = x + (formX - x) * settleMix;
-    y = y + (formY - y) * settleMix;
-  }
-  const alpha = particle.twinkle * (0.78 + 0.22 * (1 - settleT * 0.24));
-  return { x, y, alpha };
-}
-
-function resolveHubReturnOrbitWhirl(config) {
-  return config.motion?.hubReturnOrbitWhirl ?? 1.15;
-}
-
-/** Continuous ring rotation while the icon slot is in the return-start phase. */
-function resolveHubReturnRingSpinAngle(particle, config) {
-  if (!config.hubDecomposeOrbitSpin) {
-    return 0;
-  }
-  const localMs = config.hubDecomposeLocalMs ?? 0;
-  const whirl = resolveHubReturnOrbitWhirl(config);
-  const ringTurns = (localMs / 460) * whirl;
-  return ringTurns * HUB_ORBIT_SWEEP + particle.phase * 0.24;
-}
-
-function resolveHubReturnOrbitSpin(particle, progress, config) {
-  if (!config.hubDecomposeOrbitSpin) {
-    return { formT: 0, angleOffset: 0 };
-  }
-  const sustain = config.timing.hubStreamSustainRatio ?? 0.62;
-  const travelEnd = config.timing.hubTravelPhaseRatio ?? 0.4;
-  const ringSpin = resolveHubReturnRingSpinAngle(particle, config);
-  let formT = 0.9;
-  if (progress >= 1) {
-    const over = Math.min(sustain * 1.08, Math.max(0, progress - 1));
-    const spinU = over / Math.max(0.06, sustain);
-    formT = Math.max(0.76, Math.min(0.97, 0.86 + spinU * 0.1));
-  } else if (progress > travelEnd) {
-    const orbitSpan = Math.max(0.001, 1 - travelEnd);
-    const orbitProgress = (progress - travelEnd) / orbitSpan;
-    formT = Math.max(0.74, Math.min(0.96, 0.82 + orbitProgress * 0.14));
-  }
-  return { formT, angleOffset: ringSpin };
-}
-
-function computeHubOrbitFormKinematics(particle, progress, orb, config) {
-  const travelEnd = config.timing.hubTravelPhaseRatio ?? 0.4;
-  const handoffSpan = Math.max(0, config.timing.hubOrbitHandoff ?? 0);
-  const hubReturn = config.motion?.hubReturnToNanoCore && particle.hubOrbit;
-
-  if (progress >= 1) {
-    if (hubReturn && config.hubDecomposeOrbitSpin) {
-      const spin = resolveHubReturnOrbitSpin(particle, progress, config);
-      const kin = computeHubOrbitSpinAt(particle, spin.formT, config, spin.angleOffset);
-      return { ...kin, travelU: 1, hubMotionPhase: "orbit" };
-    }
-    const kin = computeHubOrbitSpinAt(particle, 1, config);
-    if (config.motion?.hubStreamSustain) {
-      return { ...kin, travelU: 1, hubMotionPhase: "orbit" };
-    }
-    const over = progress - 1;
-    const fade = over > 0.02 ? 1 - smoothstep(over / 0.28) : 1;
-    return { ...kin, alpha: kin.alpha * fade, travelU: 1, hubMotionPhase: "orbit" };
-  }
-
-  if (progress < travelEnd) {
-    const travelRaw = progress / Math.max(0.001, travelEnd);
-    const travelU = resolvePathTravelU(travelRaw, config);
-    let kin = computeContinuousFlowKinematics(particle, orb, travelU, config, progress);
-    if (
-      config.motion?.hubEmitFromCore &&
-      particle.fromCenter &&
-      travelU < 0.22 &&
-      !config.motion?.hubReturnToNanoCore
-    ) {
-      const launch = smoothstep(travelU / 0.22);
-      kin.x = orb.x + (kin.x - orb.x) * launch;
-      kin.y = orb.y + (kin.y - orb.y) * launch;
-      kin.alpha *= 0.35 + launch * 0.65;
-    }
-    if (config.motion?.hubReturnToNanoCore && particle.fromCenter) {
-      kin = applyHubReturnToNanoCoreKin(kin, particle, orb, travelU, config);
-    }
-    const hubChaos = particle.streamChaos ?? 0;
-    let chaosGain = config.motion?.hubGentleStreams ? 0.42 : 1;
-    if (config.motion?.hubReturnToNanoCore && !config.hubDecomposeOrbitSpin) {
-      chaosGain = 0.34;
-    }
-    if (hubChaos > 0) {
-      const tm = travelU;
-      const tangle = particle.phase + tm * 5.2 + progress * 2.6;
-      const turb = (1 - tm * 0.28) * hubChaos * 0.9 * chaosGain;
-      kin.x +=
-        Math.sin(tangle * 1.25) * particle.wanderAmp * 0.42 * turb +
-        particle.pathPerpX * Math.sin(tangle * 0.78) * (particle.pathSway || 0) * 0.14 * turb;
-      kin.y +=
-        Math.cos(tangle * 1.02) * particle.wanderAmp * 0.36 * turb +
-        particle.pathPerpY * Math.cos(tangle * 0.72) * (particle.pathSway || 0) * 0.12 * turb;
-    }
-    if (travelU > 0.5 && !config.motion?.hubReturnToNanoCore) {
-      const fillet = smoothstep((travelU - 0.5) / 0.5);
-      const orbitLead = computeHubOrbitSpinAt(particle, fillet * 0.42, config);
-      kin.x = kin.x + (orbitLead.x - kin.x) * fillet * 0.86;
-      kin.y = kin.y + (orbitLead.y - kin.y) * fillet * 0.86;
-      const chaos = particle.streamChaos ?? 0;
-      const damp = chaos > 0 ? 1 - fillet * 0.82 : 1 - fillet * 0.58;
-      kin.x += particle.hubStreamBand * damp * 0.12;
-      kin.y += particle.hubStreamBand * damp * 0.07;
-    }
-    return kin;
-  }
-
-  let formT = Math.min(1, (progress - travelEnd) / Math.max(0.001, 1 - travelEnd));
-  let angleOffset = 0;
-  if (formT < 0.14) {
-    formT = easeInOutCubic(formT / 0.14) * 0.14;
-  }
-  if (hubReturn && config.hubDecomposeOrbitSpin) {
-    const spin = resolveHubReturnOrbitSpin(particle, progress, config);
-    formT = spin.formT;
-    angleOffset = spin.angleOffset;
-  }
-  const orbitKin = computeHubOrbitSpinAt(particle, formT, config, angleOffset);
-
-  if (handoffSpan <= 0.0001 || progress >= travelEnd + handoffSpan) {
-    return { ...orbitKin, travelU: 1, hubMotionPhase: "orbit" };
-  }
-
-  const travelKin = computeContinuousFlowKinematics(
-    particle,
-    orb,
-    1,
-    config,
-    progress,
-  );
-  const blend = smoothstep((progress - travelEnd) / Math.max(0.001, handoffSpan));
-  return { ...lerpMaterializeKin(travelKin, orbitKin, blend), hubMotionPhase: "handoff", travelU: 1 };
-}
-
 function computeContinuousFlowKinematics(particle, orb, travelU, config, globalProgress) {
   const uniformPath = Boolean(config.motion?.uniformPath);
   const fadeTailStart = config.timing?.travelFadeOutStart ?? 0.9;
@@ -2347,7 +1844,7 @@ function computeContinuousFlowKinematics(particle, orb, travelU, config, globalP
     const curlGain = coreChaos > 0 ? 0.14 + coreChaos * 0.12 : 0.05;
     let x = point.x + wobbleX + particle.pathPerpX * Math.sin(wave * 0.65) * curl * curlGain;
     let y = point.y + wobbleY + particle.pathPerpY * Math.sin(wave * 0.65) * curl * (curlGain * 0.82);
-    if (particle.convergeToCenter && particle.hubCx != null && !config.motion?.hubReturnToNanoCore) {
+    if (particle.convergeToCenter && particle.hubCx != null) {
       if (particle.coreChaos) {
         const travel = applyEssenceCoreTravelChaos(particle, tm, globalProgress, x, y);
         x = travel.x;
@@ -2361,14 +1858,8 @@ function computeContinuousFlowKinematics(particle, orb, travelU, config, globalP
       x = x + (particle.hubCx - x) * pull * pullStrength;
       y = y + (particle.hubCy - y) * pull * pullStrength;
     }
-    let alpha = alphaReveal * fadeTail * particle.twinkle;
-    if (config.motion?.hubReturnToNanoCore) {
-      const homeReveal = smoothstep(Math.min(1, (1 - tm) / 0.24));
-      alpha = Math.max(alpha, homeReveal * particle.twinkle);
-    }
-    let kin = { x, y, alpha, travelU };
-    kin = applyHubReturnToNanoCoreKin(kin, particle, orb, travelU, config);
-    return kin;
+    const alpha = alphaReveal * fadeTail * particle.twinkle;
+    return { x, y, alpha, travelU };
   }
 
   const split = config.timing.emitTravelRatio;
@@ -2460,13 +1951,6 @@ function applyMotionFollow(
 function computeSingleParticleKinematics(particle, progress, orb, config) {
   const originX = particle.originX ?? orb.x;
   const originY = particle.originY ?? orb.y;
-  if (config.motion?.hubOrbitForm && particle.hubOrbit) {
-    const hubProgress = resolveHubMotionProgress(progress, particle, config);
-    if (hubProgress === null) {
-      return { x: originX, y: originY, alpha: 0, travelU: 0 };
-    }
-    return computeHubOrbitFormKinematics(particle, hubProgress, orb, config);
-  }
 
   if (progress <= particle.emitDelay) {
     return { x: originX, y: originY, alpha: 0, travelU: 0 };
@@ -2632,11 +2116,7 @@ function drawMaterializeFrame(
     // Particle / ghost layer only (batch compose).
   } else if (!config.suppressOrbBurst) {
     drawOrbBurst(ctx, width, height, progress, orb, config.timing.orbBurstRatio);
-  } else if (
-    config.motion?.viewPanelTether &&
-    !config.motion?.hubOrbitForm &&
-    config.motion?.hubEssenceTether !== false
-  ) {
+  } else if (config.motion?.viewPanelTether && config.motion?.hubEssenceTether !== false) {
     const burstRatio = config.timing.orbBurstRatio ?? 0.24;
     const introProgress = Math.min(1, progress / Math.max(0.001, burstRatio * 1.35));
     let tetherStrength = easeOutCubic(introProgress) * 0.52;
@@ -2644,28 +2124,9 @@ function drawMaterializeFrame(
       tetherStrength = Math.max(0.38, tetherStrength - smoothstep((progress - 0.2) / 0.65) * 0.08);
     }
     drawOrbBurst(ctx, width, height, 1, orb, 1, { sustainStrength: tetherStrength });
-  } else if (config.motion?.hubOrbitForm && config.motion?.hubEssenceTether !== false) {
-    if (config.motion?.hubComposeSustain) {
-      drawHubComposeOrbTether(ctx, width, height, orb);
-    } else {
-      const burstRatio = config.timing.orbBurstRatio ?? 0.24;
-      const introProgress = Math.min(1, progress / Math.max(0.001, burstRatio * 1.35));
-      let burstScale = 1;
-      if (progress > 0.86) {
-        burstScale = 1 - smoothstep((progress - 0.86) / 0.14) * 0.9;
-      }
-      if (burstScale > 0.035) {
-        ctx.save();
-        ctx.globalAlpha = burstScale;
-        drawOrbBurst(ctx, width, height, introProgress, orb, 1);
-        ctx.restore();
-      }
-    }
   }
 
   const streamAlphaScale = config.frameAlphaScale ?? 1;
-
-  const travelEnd = config.timing.hubTravelPhaseRatio ?? 0.48;
 
   const skipGhost = layer.skipGhost === true;
 
@@ -2676,31 +2137,7 @@ function drawMaterializeFrame(
     const kin = computeSingleParticleKinematics(particle, progress, orb, config);
     const originX = particle.originX ?? orb.x;
     const originY = particle.originY ?? orb.y;
-    let follow = config.motion.follow;
-    if (config.motion?.hubOrbitForm && particle.hubOrbit) {
-      const hubProgress = resolveHubMotionProgress(progress, particle, config);
-      if (hubProgress !== null && hubProgress >= travelEnd) {
-        const orbitFollow = config.motion.hubOrbitFollow ?? 0.38;
-        follow = orbitFollow;
-      } else if (
-        hubProgress !== null &&
-        hubProgress >= travelEnd * 0.82
-      ) {
-        const handoffT = (hubProgress - travelEnd * 0.82) / Math.max(0.001, travelEnd * 0.18);
-        follow = follow + (1 - follow) * smoothstep(handoffT);
-      }
-      const phase = kin.hubMotionPhase;
-      if (phase && phase !== particle.hubMotionPhase) {
-        particle.hubMotionPhase = phase;
-        if (
-          phase === "orbit" &&
-          !config.visual?.hubContinuousStream &&
-          particle.trail?.length > 6
-        ) {
-          particle.trail = particle.trail.slice(-6);
-        }
-      }
-    }
+    const follow = config.motion.follow;
     applyMotionFollow(particle, kin.x, kin.y, follow, originX, originY, {
       travelU: kin.travelU,
       followSettleFrom: config.motion.followSettleFrom,
@@ -2715,15 +2152,7 @@ function drawMaterializeFrame(
     } else {
       const visBoost =
         config.visual?.hubStreamVisibility ?? (config.motion?.hubGentleStreams ? HUB_STREAM_VISIBILITY_BOOST : 1);
-      let drawAlpha = kin.alpha * streamAlphaScale * visBoost;
-      if (config.motion?.hubOrbitForm && particle.hubOrbit) {
-        drawAlpha *= hubEssenceOccludeFactor(particle.x, particle.y, orb);
-        const trail = particle.trail;
-        if (trail?.length) {
-          const tail = trail[0];
-          drawAlpha *= hubEssenceOccludeFactor(tail.x, tail.y, orb);
-        }
-      }
+      const drawAlpha = kin.alpha * streamAlphaScale * visBoost;
       if (drawAlpha > 0.02) {
         drawParticleStrand(ctx, particle, drawAlpha, config.visual);
       }
@@ -2746,14 +2175,8 @@ function drawMaterializeFrame(
             (progress - emitTravelRatio * config.timing.ghostLineStart) /
               (1 - emitTravelRatio * config.timing.ghostLineStart),
           );
-  const ghostOptions =
-    config.motion?.hubOrbitForm && (ghostStyle === "ring" || ghostStyle === "orb")
-      ? { spin: progress }
-      : {};
   if (!skipGhost) {
-    const ghostStrength =
-      ghostOptions.spin != null ? Math.min(1, 0.42 + ghostMergeProgress * 0.58) : ghostMergeProgress;
-    drawMaterializeGhost(ctx, targetRect, ghostStrength, ghostStyle, ghostOptions);
+    drawMaterializeGhost(ctx, targetRect, ghostMergeProgress, ghostStyle, {});
   }
 
   const launchIcon = config.launchIconRect;
@@ -3202,12 +2625,6 @@ function playKeyboardComposeEffect(orb, panelRect, options = {}) {
 }
 
 async function finishMaterializeCanvas(options = {}) {
-  if (
-    document.body.classList.contains("view-hub-closing") &&
-    typeof window.hideHubAppsGridForCloseOutro === "function"
-  ) {
-    window.hideHubAppsGridForCloseOutro();
-  }
   const canvas = document.getElementById("nano-materialize-canvas");
   if (!canvas || canvas.hidden) {
     document.body.classList.remove("nano-materialize-active");
@@ -3222,365 +2639,25 @@ async function finishMaterializeCanvas(options = {}) {
     return;
   }
   const { ctx, width, height } = resizeMaterializeCanvas(canvas, { resetBuffer: false });
-  const hubClosing = document.body.classList.contains("view-hub-closing");
-  if (hubClosing && typeof window.beginHubCloseShellFade === "function") {
-    window.beginHubCloseShellFade();
-  }
   if (options.preserveLastFrame !== true) {
     ctx?.clearRect(0, 0, width, height);
   }
-  const fadeMode = options.mode ?? (hubClosing ? "essence-settle" : "default");
+  const fadeMode = options.mode ?? "default";
   await fadeOutMaterializeCanvas(canvas, { mode: fadeMode });
   canvas.hidden = true;
   canvas.classList.remove(
     "nano-materialize-canvas--fade-out",
     "nano-materialize-canvas--essence-settle",
   );
-  if (!hubClosing) {
-    document.body.classList.remove("nano-materialize-active");
-    if (typeof updateEssenceState === "function") {
-      const releaseAmbient =
-        options.mode !== "essence-settle" && options.essenceAmbientRelease !== false;
-      updateEssenceState({
-        essenceAmbientRelease: releaseAmbient,
-        essenceAmbientReleaseDelay: releaseAmbient ? 120 : 0,
-      });
-    }
-    return;
-  }
-
   document.body.classList.remove("nano-materialize-active");
-}
-
-const HUB_TILE_COMPOSE_SPEED = 1.5 * 1.3;
-const HUB_TILE_BLOOM_MS = Math.max(520, Math.round(820 * (1.5 / HUB_TILE_COMPOSE_SPEED)));
-/** Bloom: orbit-form hold before the slot flash ramps (see hubTileBloomFlashProgress). */
-const HUB_TILE_BLOOM_LOADING_FADE_END = 0.32;
-/** Flash sub-timeline progress where strength peaks (see drawOrbMaterializeBloom). */
-const HUB_TILE_FLASH_REVEAL_PROGRESS = 0.44;
-const HUB_TILE_DECOMPOSE_JITTER_LANES = 3;
-const HUB_TILE_DECOMPOSE_STAGGER_STEP = 0.14;
-const HUB_STREAM_VISIBILITY_BOOST = 1.08;
-const HUB_TILE_COMPOSE_MAX_ACTIVE = 3;
-/** Minimum spacing between new hub compose streams (steady cadence caps concurrent jobs at MAX_ACTIVE). */
-const HUB_TILE_COMPOSE_MIN_CADENCE_MS = 520;
-const HUB_TILE_COMPOSE_MAIN_PAD_MS = 220;
-
-function resolveHubComposeLocalProgress(progress, config) {
-  const skew = config.hubComposeTimeSkew ?? 0;
-  const scale = Math.max(0.72, config.hubComposeTimeScale ?? 1);
-  return Math.max(0, Math.min(1.4, (progress - skew) / scale));
-}
-
-/** Compose open: same skew/scale variety as decompose, but guaranteed to hit progress 1 at composeT 1. */
-function resolveHubComposeForwardProgress(composeT, config) {
-  const t = Math.max(0, Math.min(1, composeT));
-  if (!(config.hubComposeTimeSkew || config.hubComposeTimeScale)) {
-    return t;
+  if (typeof updateEssenceState === "function") {
+    const releaseAmbient =
+      options.mode !== "essence-settle" && options.essenceAmbientRelease !== false;
+    updateEssenceState({
+      essenceAmbientRelease: releaseAmbient,
+      essenceAmbientReleaseDelay: releaseAmbient ? 120 : 0,
+    });
   }
-  const atEnd = resolveHubComposeLocalProgress(1, config);
-  if (atEnd <= 0.001) {
-    return t;
-  }
-  return Math.min(1, resolveHubComposeLocalProgress(t, config) / atEnd);
-}
-
-function applyHubDecomposeTimingJitter(config, order) {
-  const lane = order % HUB_TILE_DECOMPOSE_JITTER_LANES;
-  return {
-    ...config,
-    hubComposeTimeSkew: lane * HUB_TILE_DECOMPOSE_STAGGER_STEP + 0.008,
-    hubComposeTimeScale: 0.97 + lane * 0.018,
-  };
-}
-
-function hubTileBloomFlashProgress(progress) {
-  if (progress < HUB_TILE_BLOOM_LOADING_FADE_END) {
-    return 0;
-  }
-  const span = 1 - HUB_TILE_BLOOM_LOADING_FADE_END;
-  return Math.min(1, (progress - HUB_TILE_BLOOM_LOADING_FADE_END) / span);
-}
-
-function resolveHubBloomStreamProgress(bloomProgress, config) {
-  const sustain = config.timing.hubStreamSustainRatio ?? 0.55;
-  return 1 + bloomProgress * sustain;
-}
-
-function resolveHubBloomStreamFade(flashProgress) {
-  if (flashProgress < HUB_TILE_FLASH_REVEAL_PROGRESS) {
-    return 1;
-  }
-  const span = Math.max(0.12, 1 - HUB_TILE_FLASH_REVEAL_PROGRESS);
-  return 1 - easeInOutCubic(Math.min(1, (flashProgress - HUB_TILE_FLASH_REVEAL_PROGRESS) / span));
-}
-
-function shuffleHubComposeTiles(rects) {
-  const entries = rects.map((targetRect, index) => ({ index, targetRect }));
-  for (let i = entries.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const swap = entries[i];
-    entries[i] = entries[j];
-    entries[j] = swap;
-  }
-  return entries;
-}
-
-function resolveHubComposeCadenceMs(jobDuration, maxActive = HUB_TILE_COMPOSE_MAX_ACTIVE) {
-  const slots = Math.max(1, maxActive);
-  return Math.max(HUB_TILE_COMPOSE_MIN_CADENCE_MS, Math.ceil(jobDuration / slots));
-}
-
-function assignHubComposeStartMs(
-  entryCount,
-  composeMs,
-  bloomMs,
-  maxActive = HUB_TILE_COMPOSE_MAX_ACTIVE,
-) {
-  if (entryCount <= 0) {
-    return { startMsList: [], mainMs: 0, cadenceMs: 0 };
-  }
-  const jobDuration = composeMs + bloomMs;
-  const cadenceMs = resolveHubComposeCadenceMs(jobDuration, maxActive);
-  const startMsList = Array.from({ length: entryCount }, (_, order) => order * cadenceMs);
-  const lastStart = startMsList[startMsList.length - 1];
-  const mainMs = lastStart + jobDuration + HUB_TILE_COMPOSE_MAIN_PAD_MS;
-  return { startMsList, mainMs, cadenceMs };
-}
-
-function hubTileComposeShouldUnveil(localMs, job) {
-  if (localMs < job.composeMs) {
-    return false;
-  }
-  const bloomLocalMs = localMs - job.composeMs;
-  if (bloomLocalMs >= job.bloomMs) {
-    return true;
-  }
-  const bloomProgress = bloomLocalMs / job.bloomMs;
-  const flashProgress = hubTileBloomFlashProgress(bloomProgress);
-  return flashProgress >= HUB_TILE_FLASH_REVEAL_PROGRESS;
-}
-
-function drawHubTileComposeFrame(ctx, width, height, localMs, orb, job) {
-  if (localMs < 0) {
-    return false;
-  }
-
-  const { composeMs, bloomMs, tileConfig, particles, targetRect } = job;
-
-  if (localMs <= composeMs) {
-    const composeT = Math.min(1, localMs / composeMs);
-    const materializeProgress = resolveHubComposeForwardProgress(composeT, tileConfig);
-    if (materializeProgress > 0.003) {
-      drawMaterializeFrame(
-        ctx,
-        width,
-        height,
-        particles,
-        materializeProgress,
-        orb,
-        targetRect,
-        tileConfig,
-        {
-          clearCanvas: false,
-          drawOrbEffects: false,
-        },
-      );
-      return true;
-    }
-    return false;
-  }
-
-  const bloomLocalMs = localMs - composeMs;
-  if (bloomLocalMs <= bloomMs) {
-    const bloomProgress = bloomLocalMs / bloomMs;
-    const flashProgress = hubTileBloomFlashProgress(bloomProgress);
-    const particleFade = resolveHubBloomStreamFade(flashProgress);
-    if (particles && tileConfig && orb && particleFade > 0.02) {
-      const streamConfig = {
-        ...tileConfig,
-        frameAlphaScale: particleFade,
-        motion: { ...tileConfig.motion, hubEssenceTether: true },
-      };
-      const streamProgress = resolveHubBloomStreamProgress(bloomProgress, tileConfig);
-      drawMaterializeFrame(
-        ctx,
-        width,
-        height,
-        particles,
-        streamProgress,
-        orb,
-        targetRect,
-        streamConfig,
-        {
-          clearCanvas: false,
-          drawOrbEffects: false,
-        },
-      );
-    }
-    if (flashProgress > 0) {
-      drawOrbMaterializeBloom(ctx, targetRect, flashProgress);
-    }
-    return true;
-  }
-
-  return false;
-}
-
-function createHubComposeJobs(orb, rects, hubTileDurationMs) {
-  const shuffled = shuffleHubComposeTiles(rects);
-  const composeMs = hubTileDurationMs;
-  const bloomMs = HUB_TILE_BLOOM_MS;
-  const { startMsList, mainMs } = assignHubComposeStartMs(shuffled.length, composeMs, bloomMs);
-  const baseConfig = resolveNanoMaterializeConfig({
-    preset: "hub-tile-compose",
-    durationMs: hubTileDurationMs,
-  });
-
-  const jobs = shuffled.map((entry, order) => {
-    const tileConfig = applyHubDecomposeTimingJitter(baseConfig, order);
-    return {
-      index: entry.index,
-      targetRect: entry.targetRect,
-      startMs: startMsList[order],
-      composeMs,
-      bloomMs,
-      tileConfig,
-      particles: createMaterializeParticles(orb, entry.targetRect, tileConfig),
-      unveiled: false,
-    };
-  });
-
-  return { jobs, mainMs };
-}
-
-async function runHubTileMaterializeBloom(
-  targetRect,
-  callbacks,
-  index,
-  { retainCanvas = false, particles = null, tileConfig = null, orb = null } = {},
-) {
-  let flashComposed = false;
-  await runMaterializeAnimation({
-    durationMs: HUB_TILE_BLOOM_MS,
-    handoffProgress: 2,
-    retainCanvas,
-    chainCompose: true,
-    collapseAmbientParticles: false,
-    releaseAmbientParticles: false,
-    drawFrame: (ctx, width, height, progress) => {
-      const flashProgress = hubTileBloomFlashProgress(progress);
-      const particleFade = resolveHubBloomStreamFade(flashProgress);
-      if (particles && tileConfig && orb && particleFade > 0.02) {
-        const streamConfig = {
-          ...tileConfig,
-          frameAlphaScale: particleFade,
-          motion: { ...tileConfig.motion, hubEssenceTether: true },
-        };
-        const streamProgress = resolveHubBloomStreamProgress(progress, tileConfig);
-        drawMaterializeFrame(
-          ctx,
-          width,
-          height,
-          particles,
-          streamProgress,
-          orb,
-          targetRect,
-          streamConfig,
-        );
-      } else {
-        ctx.clearRect(0, 0, width, height);
-      }
-      if (flashProgress > 0) {
-        drawOrbMaterializeBloom(ctx, targetRect, flashProgress);
-      }
-      if (!flashComposed && flashProgress >= HUB_TILE_FLASH_REVEAL_PROGRESS) {
-        flashComposed = true;
-        callbacks.onSectionUnveil?.(index);
-      }
-    },
-  });
-  if (!flashComposed) {
-    callbacks.onSectionUnveil?.(index);
-  }
-}
-
-async function playHubTileComposeSequence(orb, targetRects, options = {}) {
-  const callbacks = extractMaterializeCallbacks(options);
-  const rects = normalizeMaterializeTargets(targetRects);
-  const keyboardPreset = resolveNanoMaterializeConfig({ preset: "keyboard-compose" });
-  const hubTileDurationMs = Math.max(
-    1680,
-    Math.round((keyboardPreset.durationMs / HUB_TILE_COMPOSE_SPEED) * 1.2),
-  );
-  const introMs = Math.round(hubTileDurationMs * keyboardPreset.timing.orbBurstRatio);
-
-  setEssenceNanoPresent(true);
-  resetHubComposeOrbTether();
-
-  if (rects.length === 0) {
-    callbacks.onIntroComplete?.();
-    callbacks.onHandoff?.();
-    return;
-  }
-
-  if (prefersReducedNanoMotion()) {
-    callbacks.onIntroComplete?.();
-    for (let index = 0; index < rects.length; index += 1) {
-      callbacks.onSectionUnveil?.(index);
-    }
-    callbacks.onHandoff?.();
-    return;
-  }
-
-  await runMaterializeAnimation({
-    durationMs: Math.max(720, introMs),
-    handoffProgress: 2,
-    retainCanvas: true,
-    drawFrame: (ctx, width, height, progress) => {
-      ctx.clearRect(0, 0, width, height);
-      const introTarget = easeOutCubic(progress) * HUB_COMPOSE_ORB_TETHER_TARGET;
-      drawOrbBurst(ctx, width, height, 1, orb, 1, {
-        sustainStrength: tickHubComposeOrbTether(introTarget, 0.22),
-      });
-    },
-  });
-  callbacks.onIntroComplete?.();
-
-  const { jobs, mainMs } = createHubComposeJobs(orb, rects, hubTileDurationMs);
-
-  await runMaterializeAnimation({
-    durationMs: mainMs,
-    handoffProgress: 2,
-    retainCanvas: true,
-    chainCompose: true,
-    collapseAmbientParticles: true,
-    releaseAmbientParticles: false,
-    drawFrame: (ctx, width, height, progress) => {
-      const globalMs = progress * mainMs;
-      ctx.clearRect(0, 0, width, height);
-      drawHubComposeOrbTether(ctx, width, height, orb);
-
-      for (const job of jobs) {
-        const localMs = globalMs - job.startMs;
-        if (!job.unveiled && hubTileComposeShouldUnveil(localMs, job)) {
-          job.unveiled = true;
-          callbacks.onSectionUnveil?.(job.index);
-        }
-        drawHubTileComposeFrame(ctx, width, height, localMs, orb, job);
-      }
-    },
-  });
-
-  for (const job of jobs) {
-    if (!job.unveiled) {
-      job.unveiled = true;
-      callbacks.onSectionUnveil?.(job.index);
-    }
-  }
-
-  callbacks.onHandoff?.();
-  await finishMaterializeCanvas();
 }
 
 const APP_SECTION_OPEN_TOTAL_MS = 2160;
@@ -3862,252 +2939,6 @@ async function playAppSectionCloseSequence(orb, panelRect, options = {}) {
     mode: target === "wake" ? "essence-settle" : "default",
   });
 }
-
-/** Randomized start offsets for parallel hub close (creation played in reverse). */
-const HUB_TILE_DECOMPOSE_STAGGER_SPAN_MS = 2000;
-/** How far return streams pull into the essence orb center on the final travel segment. */
-const HUB_DECOMPOSE_NANO_CORE_PULL = 0.96;
-/** Travel-u window (0→center) where the nano-core sink easing applies. */
-const HUB_DECOMPOSE_NANO_SINK_TRAVEL = 0.5;
-const HUB_TILE_DECOMPOSE_BLOOM_SCALE = 1.1;
-const HUB_TILE_DECOMPOSE_COMPOSE_SCALE = 1.06;
-
-function hubDecomposeTimelineEase(t) {
-  return easeInOutCubic(Math.max(0, Math.min(1, t)));
-}
-
-function applyHubReturnToNanoCoreKin(kin, particle, orb, travelU, config) {
-  if (!config.motion?.hubReturnToNanoCore || !particle.fromCenter) {
-    return kin;
-  }
-  const tm = travelU;
-  const homeU = 1 - tm;
-  const sinkBand = Math.max(0, (HUB_DECOMPOSE_NANO_SINK_TRAVEL - tm) / HUB_DECOMPOSE_NANO_SINK_TRAVEL);
-  const sink = smoothstep(sinkBand) ** 1.12;
-  const pull = HUB_DECOMPOSE_NANO_CORE_PULL * sink;
-  const coreX = orb.x;
-  const coreY = orb.y;
-  const x = kin.x + (coreX - kin.x) * pull;
-  const y = kin.y + (coreY - kin.y) * pull;
-  const homeReveal = smoothstep(Math.min(1, homeU / 0.26));
-  const alpha = Math.max(kin.alpha ?? 1, homeReveal * particle.twinkle);
-  return { ...kin, x, y, alpha };
-}
-
-function hubTileDecomposeFlashProgress(bloomProgress) {
-  return 1 - hubTileBloomFlashProgress(bloomProgress);
-}
-
-function resolveHubDecomposeBloomStreamProgress(bloomProgress, config) {
-  const sustain = config.timing.hubStreamSustainRatio ?? 0.55;
-  return 1 + (1 - bloomProgress) * sustain;
-}
-
-function assignHubDecomposeDelays(tileCount) {
-  if (tileCount <= 1) {
-    return [0];
-  }
-  return Array.from({ length: tileCount }, () => Math.random() * HUB_TILE_DECOMPOSE_STAGGER_SPAN_MS);
-}
-
-function hubTileDecomposeShouldDissolve(localMs, job) {
-  if (localMs < 0) {
-    return false;
-  }
-  const bloomProgress = hubDecomposeTimelineEase(Math.min(1, localMs / job.bloomMs));
-  const flashProgress = hubTileDecomposeFlashProgress(bloomProgress);
-  if (localMs >= job.bloomMs) {
-    return true;
-  }
-  return flashProgress < HUB_TILE_FLASH_REVEAL_PROGRESS;
-}
-
-function createHubDecomposeJobs(orb, rects, hubTileDurationMs) {
-  const shuffled = shuffleHubComposeTiles(rects);
-  const delays = assignHubDecomposeDelays(shuffled.length);
-  const baseConfig = resolveNanoMaterializeConfig({
-    preset: "hub-tile-compose",
-    durationMs: hubTileDurationMs,
-  });
-
-  return shuffled.map((entry, order) => {
-    const tileConfig = applyHubDecomposeTimingJitter(
-      {
-        ...baseConfig,
-        motion: {
-          ...baseConfig.motion,
-          hubReturnToNanoCore: true,
-          hubReturnOrbitWhirl: 1.18,
-          hubGentleStreams: true,
-          hubOrbitFollow: Math.max(baseConfig.motion?.hubOrbitFollow ?? 0.34, 0.36),
-        },
-        visual: {
-          ...baseConfig.visual,
-          branchCount: Math.min(baseConfig.visual?.branchCount ?? 3, 2),
-        },
-      },
-      order,
-    );
-    return {
-      index: entry.index,
-      targetRect: entry.targetRect,
-      delayMs: delays[order],
-      bloomMs: Math.round(HUB_TILE_BLOOM_MS * HUB_TILE_DECOMPOSE_BLOOM_SCALE),
-      composeMs: Math.round(hubTileDurationMs * HUB_TILE_DECOMPOSE_COMPOSE_SCALE),
-      tileConfig,
-      particles: createMaterializeParticles(orb, entry.targetRect, tileConfig),
-      dissolved: false,
-    };
-  });
-}
-
-function drawHubTileDecomposeFrame(ctx, width, height, localMs, orb, job) {
-  if (localMs < 0) {
-    return false;
-  }
-
-  const { bloomMs, composeMs, tileConfig, particles, targetRect } = job;
-
-  if (localMs <= bloomMs) {
-    const bloomProgress = hubDecomposeTimelineEase(localMs / bloomMs);
-    const flashProgress = hubTileDecomposeFlashProgress(bloomProgress);
-    const particleFade = resolveHubBloomStreamFade(flashProgress);
-    if (particles && tileConfig && orb && particleFade > 0.02) {
-      const streamConfig = {
-        ...tileConfig,
-        hubDecomposeLocalMs: localMs,
-        hubDecomposeOrbitSpin: true,
-        frameAlphaScale: particleFade,
-        motion: { ...tileConfig.motion, hubEssenceTether: true },
-      };
-      const streamProgress = resolveHubDecomposeBloomStreamProgress(bloomProgress, tileConfig);
-      drawMaterializeFrame(
-        ctx,
-        width,
-        height,
-        particles,
-        streamProgress,
-        orb,
-        targetRect,
-        streamConfig,
-        {
-          clearCanvas: false,
-          drawOrbEffects: false,
-        },
-      );
-    }
-    if (flashProgress > 0) {
-      drawOrbMaterializeBloom(ctx, targetRect, flashProgress);
-    }
-    return true;
-  }
-
-  const composeLocalMs = localMs - bloomMs;
-  if (composeLocalMs <= composeMs) {
-    const composeProgress = hubDecomposeTimelineEase(composeLocalMs / composeMs);
-    const unwound = resolveHubComposeLocalProgress(composeProgress, tileConfig);
-    const materializeProgress = Math.max(0, 1 - easeOutCubic(unwound));
-    const travelEnd = tileConfig.timing.hubTravelPhaseRatio ?? 0.3;
-    if (materializeProgress > 0.003) {
-      drawMaterializeFrame(
-        ctx,
-        width,
-        height,
-        particles,
-        materializeProgress,
-        orb,
-        targetRect,
-        {
-          ...tileConfig,
-          hubDecomposeLocalMs: localMs,
-          hubDecomposeOrbitSpin: materializeProgress > travelEnd,
-        },
-        {
-          clearCanvas: false,
-          drawOrbEffects: false,
-        },
-      );
-      return true;
-    }
-  }
-
-  return false;
-}
-
-async function playHubTileDecomposeSequence(orb, targetRects, options = {}) {
-  const callbacks = extractMaterializeCallbacks(options);
-  const rects = normalizeMaterializeTargets(targetRects);
-  if (rects.length === 0) {
-    callbacks.onHandoff?.();
-    return;
-  }
-
-  if (prefersReducedNanoMotion()) {
-    for (let index = 0; index < rects.length; index += 1) {
-      callbacks.onSectionDissolve?.(index);
-    }
-    callbacks.onHandoff?.();
-    return;
-  }
-
-  const keyboardPreset = resolveNanoMaterializeConfig({ preset: "keyboard-compose" });
-  const hubTileDurationMs = Math.max(
-    1680,
-    Math.round((keyboardPreset.durationMs / HUB_TILE_COMPOSE_SPEED) * 1.2),
-  );
-  const mainMs =
-    HUB_TILE_DECOMPOSE_STAGGER_SPAN_MS + HUB_TILE_BLOOM_MS + hubTileDurationMs + 160;
-
-  setEssenceNanoPresent(true);
-  resetHubComposeOrbTether();
-
-  const jobs = createHubDecomposeJobs(orb, rects, hubTileDurationMs);
-
-  await runMaterializeAnimation({
-    durationMs: mainMs,
-    handoffProgress: 2,
-    retainCanvas: true,
-    chainCompose: true,
-    collapseAmbientParticles: false,
-    releaseAmbientParticles: false,
-    drawFrame: (ctx, width, height, progress) => {
-      const globalMs = progress * mainMs;
-      ctx.clearRect(0, 0, width, height);
-      drawHubComposeOrbTether(ctx, width, height, orb);
-
-      for (const job of jobs) {
-        const localMs = globalMs - job.delayMs;
-        if (!job.dissolved && hubTileDecomposeShouldDissolve(localMs, job)) {
-          job.dissolved = true;
-          callbacks.onSectionDissolve?.(job.index);
-        }
-        drawHubTileDecomposeFrame(ctx, width, height, localMs, orb, job);
-      }
-    },
-  });
-
-  for (const job of jobs) {
-    if (!job.dissolved) {
-      callbacks.onSectionDissolve?.(job.index);
-    }
-  }
-
-  if (typeof hideHubAppsGridForCloseOutro === "function") {
-    hideHubAppsGridForCloseOutro();
-  }
-
-  const hubPanel = document.getElementById("view-panel-hub");
-  hubPanel?.setAttribute("hidden", "");
-  hubPanel?.classList.remove("active");
-
-  if (typeof window.beginHubCloseShellFade === "function") {
-    window.beginHubCloseShellFade();
-  }
-
-  callbacks.onHandoff?.();
-  await finishMaterializeCanvas({ preserveLastFrame: true });
-}
-
 const NANO_ESSENCE_ARRIVAL_TOTAL_MS = 6200;
 const NANO_ESSENCE_ARRIVAL_WELCOME = "Here I am.";
 
@@ -4210,8 +3041,6 @@ window.clearEssenceNanoPresent = clearEssenceNanoPresent;
 window.playNanoMaterialize = playNanoMaterialize;
 window.playNanoMaterializeEffect = playNanoMaterializeEffect;
 window.playNanoMaterializeSequence = playNanoMaterializeSequence;
-window.playHubTileComposeSequence = playHubTileComposeSequence;
-window.playHubTileDecomposeSequence = playHubTileDecomposeSequence;
 window.playAppSectionOpenSequence = playAppSectionOpenSequence;
 window.playAppSectionCloseSequence = playAppSectionCloseSequence;
 window.resolvePanelHeaderAnchorRect = resolvePanelHeaderAnchorRect;

@@ -145,11 +145,7 @@ function drawVoiceRibbonInstance(instance) {
   ctx.globalCompositeOperation = "source-over";
   ctx.shadowBlur = 0;
 
-  const reducedMotion =
-    typeof shouldReduceHeavyMotion === "function"
-      ? shouldReduceHeavyMotion()
-      : window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!reducedMotion) {
+  if (!shouldReduceHeavyMotion()) {
     instance.phase += (0.0028 + energy * 0.0065) * (instance.speedScale ?? 1);
   }
 }

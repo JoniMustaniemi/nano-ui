@@ -1819,41 +1819,27 @@ body.keyboard-open .keyboard-panel.keyboard-panel--handoff-ready .keyboard-compo
   }
 }
 
-html.nano-low-spec *,
-html.nano-low-spec *::before,
-html.nano-low-spec *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-}
-
-html.nano-low-spec .console-app__glyph-ring .console-app__ring {
+.console-app__glyph-ring .console-app__ring {
   animation: none !important;
 }
 
 body.view-hub-active {
-  --hub-essence-reserve: min(48dvh, calc(min(88vw, 64vh) * var(--essence-size-scale, 1.775)));
+  --hub-essence-reserve: 0px;
 }
 
-@media (max-width: 767px) {
-  body.view-hub-active {
-    --hub-essence-reserve: 0px;
-  }
+body.view-hub-active .essence-zone,
+body.view-hub-active .essence-zone.essence-zone--nano-present,
+body.view-hub-active.view-modal-open .essence-zone {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  filter: none !important;
+}
 
-  body.view-hub-active .essence-zone,
-  body.view-hub-active .essence-zone.essence-zone--nano-present,
-  body.view-hub-active.view-modal-open .essence-zone {
-    opacity: 0 !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-    filter: none !important;
-  }
-
-  body.view-hub-active .essence-zone::before,
-  body.view-hub-active .essence-zone .essence-canvas-wrap {
-    opacity: 0 !important;
-    visibility: hidden !important;
-  }
+body.view-hub-active .essence-zone::before,
+body.view-hub-active .essence-zone .essence-canvas-wrap {
+  opacity: 0 !important;
+  visibility: hidden !important;
 }
 
 @media (max-height: 740px) {
