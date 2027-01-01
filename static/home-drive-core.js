@@ -40,6 +40,11 @@ const DRIVE_COPY = {
   reachNanoFailed: "Could not reach Nano.",
   uiLoadFailed: "Drive UI failed to load. Hard-refresh the page.",
   cacheReadFailed: "Could not read Drive cache.",
+  parsedContextLabel: "Parsed context",
+  parsedContextTruncated: "Truncated",
+  parsedContextChars: "chars",
+  parsedContextLoadFailed: "Could not load parsed context.",
+  parsedContextEmpty: "(empty)",
   invalidFileId: "Invalid Drive file link or ID.",
   missingFileId: "Missing file id.",
   questionRequired: "Question is required.",
@@ -280,6 +285,31 @@ async function getDriveCache() {
   return data;
 }
 
+async function fetchDriveCacheContent() {
+  const response = await nanoFetch("/api/drive/cache/content");
+  if (response.status === 404) {
+    return null;
+  }
+  const text = await response.text();
+  if (!response.ok) {
+    let data = {};
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = {};
+    }
+    throw new Error(driveDetailFromResponse(response, data));
+  }
+  const truncatedHeader = String(response.headers.get("X-Content-Truncated") || "").toLowerCase();
+  const charCountHeader = String(response.headers.get("X-Char-Count") || "").trim();
+  const charCount = charCountHeader ? Number.parseInt(charCountHeader, 10) : text.length;
+  return {
+    text,
+    truncated: truncatedHeader === "true",
+    charCount: Number.isFinite(charCount) ? charCount : text.length,
+  };
+}
+
 async function deleteDriveCache() {
   const response = await nanoFetch("/api/drive/cache", { method: "DELETE" });
   if (response.status === 204 || response.ok) {
@@ -319,6 +349,7 @@ window.resolveDriveContextUrl = resolveDriveContextUrl;
 window.fetchDriveLibrary = fetchDriveLibrary;
 window.putDriveCache = putDriveCache;
 window.getDriveCache = getDriveCache;
+window.fetchDriveCacheContent = fetchDriveCacheContent;
 window.deleteDriveCache = deleteDriveCache;
 window.postDriveAsk = postDriveAsk;
 window.driveCopy = driveCopy;

@@ -7,6 +7,7 @@ let driveClearInFlight = false;
 let driveControlsBound = false;
 let driveSourcesOpen = false;
 let driveSourcesCloseTimer = null;
+let driveCachedTruncated = false;
 
 const DRIVE_SOURCES_TRANSITION_MS = 260;
 const DRIVE_LIBRARY_PAGE_SIZE = 50;
@@ -163,6 +164,82 @@ function syncDriveAskButton() {
     !question || !hasDriveCacheSelected() || busy || reconnectInProgress || driveClearInFlight;
 }
 
+const clearDriveParsedContext = () => {
+  driveCachedTruncated = false;
+  if (driveParsedContext) {
+    driveParsedContext.hidden = true;
+    driveParsedContext.open = false;
+  }
+  if (driveParsedContextBody) {
+    driveParsedContextBody.textContent = "";
+  }
+  if (driveParsedContextBadge) {
+    driveParsedContextBadge.hidden = true;
+  }
+  if (driveParsedContextMeta) {
+    driveParsedContextMeta.hidden = true;
+    driveParsedContextMeta.textContent = "";
+  }
+};
+
+const syncDriveParsedContextChrome = ({ truncated = false, charCount = null } = {}) => {
+  const copy = driveUiCopy();
+  if (driveParsedContextLabel) {
+    driveParsedContextLabel.textContent = copy.parsedContextLabel || "Parsed context";
+  }
+  if (driveParsedContextBadge) {
+    driveParsedContextBadge.hidden = !truncated;
+    if (truncated) {
+      driveParsedContextBadge.textContent = copy.parsedContextTruncated || "Truncated";
+    }
+  }
+  if (driveParsedContextMeta) {
+    const count = typeof charCount === "number" && Number.isFinite(charCount) ? charCount : null;
+    if (count === null) {
+      driveParsedContextMeta.hidden = true;
+      driveParsedContextMeta.textContent = "";
+    } else {
+      driveParsedContextMeta.hidden = false;
+      driveParsedContextMeta.textContent = `${count.toLocaleString()} ${copy.parsedContextChars || "chars"}`;
+    }
+  }
+};
+
+const refreshDriveParsedContext = async ({ truncatedHint = null } = {}) => {
+  if (!hasDriveCacheSelected()) {
+    clearDriveParsedContext();
+    return;
+  }
+  if (typeof fetchDriveCacheContent !== "function") {
+    return;
+  }
+  if (driveParsedContext) {
+    driveParsedContext.hidden = false;
+  }
+  const copy = driveUiCopy();
+  if (driveParsedContextBody) {
+    driveParsedContextBody.textContent = copy.parsedContextLoadFailed || "Loading…";
+  }
+  try {
+    const payload = await fetchDriveCacheContent();
+    if (!payload) {
+      clearDriveParsedContext();
+      return;
+    }
+    const truncated = Boolean(truncatedHint || payload.truncated || driveCachedTruncated);
+    syncDriveParsedContextChrome({ truncated, charCount: payload.charCount });
+    if (driveParsedContextBody) {
+      const bodyText = String(payload.text || "").trim();
+      driveParsedContextBody.textContent = bodyText || copy.parsedContextEmpty || "(empty)";
+    }
+  } catch (loadError) {
+    if (driveParsedContextBody) {
+      driveParsedContextBody.textContent =
+        loadError.message || copy.parsedContextLoadFailed || "Could not load parsed context.";
+    }
+  }
+};
+
 function applyDriveCacheToTitle(meta) {
   if (!driveFileTitle) {
     return;
@@ -173,14 +250,17 @@ function applyDriveCacheToTitle(meta) {
   if (!fileId) {
     driveCachedFileId = null;
     driveCachedFileName = "";
+    driveCachedTruncated = false;
     driveFileTitle.textContent = copy.noFileSelected;
     driveFileTitle.classList.add("drive-file-title--empty");
     syncDriveFilePickerLabel(false);
     syncDriveClearButton();
+    clearDriveParsedContext();
     return;
   }
   driveCachedFileId = fileId;
   driveCachedFileName = name || copy.selectedFile;
+  driveCachedTruncated = Boolean(meta?.truncated);
   driveFileTitle.textContent = driveCachedFileName;
   driveFileTitle.classList.remove("drive-file-title--empty");
   syncDriveFilePickerLabel(true);
@@ -303,6 +383,7 @@ async function selectDriveLibraryFile(fileId) {
     const meta = await putDriveCache(id);
     setDriveError("");
     applyDriveCacheToTitle(meta);
+    await refreshDriveParsedContext({ truncatedHint: meta?.truncated });
     if (changed) {
       clearDriveThread();
     }
@@ -338,6 +419,7 @@ async function clearDriveSelection() {
   try {
     await deleteDriveCache();
     applyDriveCacheToTitle(null);
+    clearDriveParsedContext();
     clearDriveThread();
     setDriveError("");
     if (driveLibraryList) {
@@ -424,12 +506,15 @@ async function refreshDriveCacheFromServer() {
     const meta = await getDriveCache();
     if (!meta) {
       applyDriveCacheToTitle(null);
+      clearDriveParsedContext();
       return;
     }
     applyDriveCacheToTitle(meta);
+    await refreshDriveParsedContext({ truncatedHint: meta?.truncated });
   } catch (cacheError) {
     setDriveError(cacheError.message || driveUiCopy().cacheReadFailed);
     applyDriveCacheToTitle(null);
+    clearDriveParsedContext();
   }
   syncDriveClearButton();
 }
