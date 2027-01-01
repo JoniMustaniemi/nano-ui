@@ -10,6 +10,8 @@ let driveSourcesCloseTimer = null;
 let driveCachedTruncated = false;
 let driveAnswerRevealNode = null;
 let driveParsedContextLoadId = 0;
+let driveShellLayoutBound = false;
+let driveShellResizeObserver = null;
 
 const DRIVE_SOURCES_TRANSITION_MS = 260;
 const DRIVE_LIBRARY_PAGE_SIZE = 50;
@@ -338,6 +340,41 @@ function syncDriveAskButton() {
     !question || !hasDriveCacheSelected() || busy || reconnectInProgress || driveClearInFlight;
 }
 
+const driveUiSnapshot = () => ({
+  fileId: driveCachedFileId,
+  fileName: driveCachedFileName,
+  truncated: driveCachedTruncated,
+  sourcesOpen: driveSourcesOpen,
+  processing: viewPanelDrive?.classList.contains("drive-file-processing") ?? false,
+  debugOpen: Boolean(driveParsedContext?.open),
+});
+
+const syncDriveChrome = () => {
+  syncDriveFilePickerLabel(hasDriveCacheSelected());
+  syncDriveClearButton();
+  syncDriveAskButton();
+  syncDriveParsedContextChrome();
+  if (viewPanelDrive) {
+    viewPanelDrive.classList.toggle("drive--no-file", !hasDriveCacheSelected());
+  }
+  return driveUiSnapshot();
+};
+
+const bindDriveShellLayout = () => {
+  if (driveShellLayoutBound || !viewPanelDrive) {
+    return;
+  }
+  const shell = viewPanelDrive.querySelector(".drive-shell");
+  if (!shell || typeof ResizeObserver === "undefined") {
+    return;
+  }
+  driveShellLayoutBound = true;
+  driveShellResizeObserver = new ResizeObserver(() => {
+    scrollDriveThreadToEnd();
+  });
+  driveShellResizeObserver.observe(shell);
+};
+
 function driveMimeProgressHint(mime) {
   const type = String(mime || "").trim().toLowerCase();
   if (type.includes("pdf")) {
@@ -530,20 +567,18 @@ function applyDriveCacheToTitle(meta) {
     driveCachedFileName = "";
     driveCachedTruncated = false;
     driveFileTitle.textContent = copy.noFileSelected;
+    driveFileTitle.title = copy.selectedFileTitle;
     driveFileTitle.classList.add("drive-file-title--empty");
-    syncDriveFilePickerLabel(false);
-    syncDriveClearButton();
-    syncDriveParsedContextChrome();
+    syncDriveChrome();
     return;
   }
   driveCachedFileId = fileId;
   driveCachedFileName = name || copy.selectedFile;
   driveCachedTruncated = Boolean(meta?.truncated);
   driveFileTitle.textContent = driveCachedFileName;
+  driveFileTitle.title = driveCachedFileName;
   driveFileTitle.classList.remove("drive-file-title--empty");
-  syncDriveFilePickerLabel(true);
-  syncDriveClearButton();
-  syncDriveParsedContextChrome();
+  syncDriveChrome();
   if (driveParsedContext?.open) {
     void refreshDriveParsedContext();
   }
@@ -706,8 +741,7 @@ async function selectDriveLibraryFile(fileId) {
         node.classList.toggle("active", node.dataset.driveFileId === driveCachedFileId);
       });
     }
-    syncDriveAskButton();
-    syncDriveClearButton();
+    syncDriveChrome();
   }
 }
 
@@ -719,8 +753,7 @@ async function clearDriveSelection() {
     return;
   }
   driveClearInFlight = true;
-  syncDriveClearButton();
-  syncDriveAskButton();
+  syncDriveChrome();
   try {
     await deleteDriveCache();
     applyDriveCacheToTitle(null);
@@ -731,13 +764,12 @@ async function clearDriveSelection() {
         node.classList.remove("active");
       });
     }
-    syncDriveAskButton();
+    syncDriveChrome();
   } catch (clearError) {
     setDriveError(clearError.message || driveUiCopy().cacheFailed);
   } finally {
     driveClearInFlight = false;
-    syncDriveClearButton();
-    syncDriveAskButton();
+    syncDriveChrome();
   }
 }
 
@@ -817,7 +849,7 @@ async function refreshDriveCacheFromServer() {
     setDriveError(cacheError.message || driveUiCopy().cacheReadFailed);
     applyDriveCacheToTitle(null);
   }
-  syncDriveClearButton();
+  syncDriveChrome();
 }
 
 function bindDriveControls() {
@@ -886,8 +918,13 @@ function bindDriveControls() {
       if (driveParsedContext.open) {
         void refreshDriveParsedContext();
       }
+      requestAnimationFrame(() => {
+        scrollDriveThreadToEnd();
+      });
     });
   }
+
+  bindDriveShellLayout();
 
   if (viewModalPanel) {
     viewModalPanel.addEventListener(
@@ -971,9 +1008,7 @@ async function loadDriveView() {
   clearDriveThread();
   closeDriveSourcesDrawer();
   driveLibraryNextToken = "";
-  syncDriveAskButton();
-  syncDriveClearButton();
-  syncDriveParsedContextChrome();
+  syncDriveChrome();
   await refreshDriveCacheFromServer();
   if (driveQuestionInput) {
     driveQuestionInput.focus();
@@ -986,4 +1021,5 @@ window.closeDriveSourcesDrawer = closeDriveSourcesDrawer;
 window.clearDriveSelection = clearDriveSelection;
 window.syncDriveClearButton = syncDriveClearButton;
 window.syncDriveParsedContextChrome = syncDriveParsedContextChrome;
+window.syncDriveChrome = syncDriveChrome;
 window.refreshDriveParsedContext = refreshDriveParsedContext;

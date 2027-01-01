@@ -2280,33 +2280,14 @@ body.view-hub-active
   }
 
   .nano-panel-drive {
-    --drive-panel-pad-x: clamp(12px, 1.6vw, 22px);
+    --drive-inset-x: clamp(16px, 2.2vw, 24px);
+    --drive-panel-pad-x: var(--drive-inset-x);
     --drive-chat-column: min(100%, 36rem);
   }
 
-  /* Debug file text uses full modal width; chat stays in a narrower column. */
-  .nano-panel-drive .drive-parsed-context {
-    box-sizing: border-box;
-    width: calc(100% + 2 * var(--drive-panel-pad-x));
-    margin-inline: calc(-1 * var(--drive-panel-pad-x));
-    border-radius: 10px;
-  }
-
   .nano-panel-drive .drive-parsed-context-body {
-    padding-inline: clamp(16px, 2vw, 28px);
     font-size: 0.925rem;
     line-height: 1.62;
-  }
-
-  .nano-panel-drive .drive-stage .drive-thread-wrap,
-  .nano-panel-drive .drive-stage .drive-composer {
-    width: 100%;
-    max-width: var(--drive-chat-column);
-    margin-inline: auto;
-  }
-
-  .nano-panel-drive .drive-stage .drive-thread-wrap {
-    padding-inline: clamp(8px, 1.2vw, 16px);
   }
 
   body.view-hub-active .view-modal {
@@ -4919,7 +4900,10 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   --drive-accent-rgb: 78, 205, 196;
   --drive-scroll-thumb: rgba(var(--drive-accent-rgb), 0.14);
   --drive-scroll-thumb-hover: rgba(var(--drive-accent-rgb), 0.26);
-  --drive-panel-pad-x: clamp(10px, 2.2vw, 28px);
+  --drive-inset-x: clamp(16px, 3vw, 24px);
+  --drive-inset-y: clamp(12px, 2.4vh, 20px);
+  --drive-stack-gap: clamp(10px, 1.8vh, 16px);
+  --drive-panel-pad-x: var(--drive-inset-x);
   --drive-chat-column: min(100%, 38rem);
   position: relative;
   flex-direction: column;
@@ -4927,31 +4911,40 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   width: 100%;
   max-width: none;
   min-height: 0;
-  padding: 4px var(--drive-panel-pad-x) 20px;
+  padding: var(--drive-inset-y) var(--drive-inset-x) max(16px, env(safe-area-inset-bottom, 0px));
   background: transparent;
-  overflow: visible;
+  overflow: hidden;
 }
 
-:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-body) {
+.drive-shell {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--drive-stack-gap);
+  min-height: 0;
+  width: 100%;
+}
+
+:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-scroll) {
   scrollbar-width: thin;
   scrollbar-color: var(--drive-scroll-thumb) transparent;
 }
 
-:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-body)::-webkit-scrollbar {
+:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-scroll)::-webkit-scrollbar {
   width: 4px;
   height: 4px;
 }
 
-:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-body)::-webkit-scrollbar-track {
+:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-scroll)::-webkit-scrollbar-track {
   background: transparent;
 }
 
-:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-body)::-webkit-scrollbar-thumb {
+:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-scroll)::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: var(--drive-scroll-thumb);
 }
 
-:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-body):hover::-webkit-scrollbar-thumb {
+:is(.drive-thread-wrap, .drive-library-list, .drive-parsed-context-scroll):hover::-webkit-scrollbar-thumb {
   background: var(--drive-scroll-thumb-hover);
 }
 
@@ -4979,28 +4972,23 @@ body.view-modal-open:not(.view-hub-active).debug-mode-active .nano-debug-chrome 
   overflow: hidden;
 }
 
-/* Debug: expanded file text gets most of the panel height for reading long extracts. */
-.nano-panel-drive:has(.drive-parsed-context[open]) .drive-parsed-context {
+/* Debug inspector: split vertical space with chat when expanded. */
+.drive-shell:has(.drive-parsed-context[open]) .drive-parsed-context {
   display: flex;
-  flex: 1 1 62%;
+  flex: 0 1 min(42%, 20rem);
   flex-direction: column;
-  min-height: 0;
-  margin-bottom: 8px;
+  min-height: 12rem;
 }
 
-.nano-panel-drive:has(.drive-parsed-context[open]) .drive-workspace {
-  flex: 1 1 38%;
+.drive-shell:has(.drive-parsed-context[open]) .drive-workspace {
+  flex: 1 1 auto;
   min-height: 9.5rem;
 }
 
-@media (min-height: 640px) {
-  .nano-panel-drive:has(.drive-parsed-context[open]) .drive-parsed-context {
-    flex-basis: 68%;
-  }
-
-  .nano-panel-drive:has(.drive-parsed-context[open]) .drive-workspace {
-    flex-basis: 32%;
-  }
+.drive-parsed-context[open] {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .drive-parsed-context[hidden] {
@@ -5017,7 +5005,7 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 10px 14px;
+  padding: 12px var(--drive-inset-x);
   cursor: pointer;
   list-style: none;
   font: 600 0.82rem/1.3 system-ui, sans-serif;
@@ -5028,8 +5016,25 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
   display: none;
 }
 
+.drive-parsed-context-chevron {
+  flex-shrink: 0;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.5px solid rgba(var(--drive-accent-rgb), 0.75);
+  border-bottom: 1.5px solid rgba(var(--drive-accent-rgb), 0.75);
+  transform: rotate(-45deg);
+  margin-top: -0.15rem;
+  transition: transform 180ms ease;
+}
+
+.drive-parsed-context[open] .drive-parsed-context-chevron {
+  transform: rotate(45deg);
+  margin-top: 0.1rem;
+}
+
 .drive-parsed-context-label {
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 .drive-parsed-context-badge {
@@ -5094,68 +5099,80 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
   display: none;
 }
 
+.drive-parsed-context-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(38vh, 22rem);
+  overflow-y: auto;
+  padding: 12px var(--drive-inset-x) 16px;
+}
+
+.drive-parsed-context[open] .drive-parsed-context-scroll {
+  max-height: none;
+  scrollbar-width: auto;
+}
+
+.drive-parsed-context[open] .drive-parsed-context-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
 .drive-parsed-context-body {
   margin: 0;
-  padding: 12px 14px 14px;
-  min-height: 10rem;
-  max-height: min(38vh, 22rem);
-  overflow: auto;
+  padding: 0;
+  overflow: visible;
   white-space: pre-wrap;
   word-break: break-word;
   font: 400 0.875rem/1.6 "Cascadia Mono", Consolas, monospace;
   color: rgba(200, 230, 225, 0.92);
 }
 
-.drive-parsed-context[open] .drive-parsed-context-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: none;
-  height: 100%;
-}
-
-.drive-parsed-context[open] .drive-parsed-context-body {
-  scrollbar-width: auto;
-}
-
-.drive-parsed-context[open] .drive-parsed-context-body::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
 .drive-workspace {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 0;
   flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
   width: 100%;
   max-width: none;
   margin: 0;
 }
 
-.drive-header-row {
-  display: grid;
-  flex-shrink: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+.drive-chat-column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: clamp(12px, 2vh, 20px);
   width: 100%;
-  min-height: 3.25rem;
-  padding: clamp(10px, 3vh, 20px) 0 clamp(12px, 3vh, 24px);
+  max-width: var(--drive-chat-column);
+  min-height: 0;
+  margin-inline: auto;
 }
 
-.drive-header-row .drive-file-title {
-  grid-column: 1 / -1;
+.drive-toolbar {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: clamp(8px, 2vw, 14px);
+  width: 100%;
+  min-height: 3rem;
+  padding: 0;
+}
+
+.drive-toolbar .drive-file-title {
+  grid-column: 2;
   grid-row: 1;
   margin: 0;
-  width: 100%;
+  min-width: 0;
   max-width: 100%;
-  padding: 0 clamp(8.75rem, 28vw, 12.5rem) 0 clamp(8.75rem, 28vw, 12.5rem);
-  font: 600 clamp(1.2rem, 3.2vw, 1.65rem) / 1.3 var(--font-ui);
+  padding: 0 4px;
+  overflow: hidden;
+  font: 600 clamp(1rem, 2.8vw, 1.45rem) / 1.3 var(--font-ui);
   letter-spacing: -0.02em;
   color: rgba(236, 252, 250, 0.96);
   text-align: center;
-  text-wrap: balance;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-shadow: 0 0 32px rgba(var(--drive-accent-rgb), 0.18);
 }
 
@@ -5557,9 +5574,13 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
   align-items: stretch;
   gap: 12px;
   min-height: 0;
-  padding: 4px 0 8px;
+  padding: 0;
   text-align: center;
   isolation: isolate;
+}
+
+.drive-chat-column .drive-composer {
+  flex-shrink: 0;
 }
 
 .drive-stage-aura {
@@ -5586,23 +5607,21 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
   grid-column: 1;
   grid-row: 1;
   position: relative;
-  left: -16px;
   z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   width: max-content;
-  max-width: none;
+  max-width: 100%;
   margin: 0;
-  padding: 10px 16px 10px 14px;
+  padding: 9px 14px;
   border: none;
-  border-radius: 12px 16px 16px 12px;
+  border-radius: 12px;
   background: linear-gradient(165deg, rgba(12, 22, 32, 0.92) 0%, rgba(6, 12, 20, 0.96) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    inset -1px 0 0 rgba(var(--drive-accent-rgb), 0.26),
-    8px 0 28px rgba(0, 0, 0, 0.35);
+    0 4px 16px rgba(0, 0, 0, 0.28);
   overflow: hidden;
   isolation: isolate;
   color: rgba(220, 244, 240, 0.9);
@@ -5669,8 +5688,7 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
     inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    inset -1px 0 0 rgba(255, 255, 255, 0.18),
-    8px 0 28px rgba(0, 0, 0, 0.35);
+    0 4px 20px rgba(0, 0, 0, 0.32);
   color: rgba(255, 255, 255, 0.98);
 }
 
@@ -5679,27 +5697,25 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
 }
 
 .drive-sources-trigger {
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 1;
   position: relative;
-  right: -16px;
   z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   width: max-content;
-  max-width: none;
+  max-width: 100%;
   margin: 0;
-  padding: 10px 14px 10px 16px;
+  padding: 9px 14px;
   border: none;
-  border-radius: 16px 12px 12px 16px;
+  border-radius: 12px;
   background: linear-gradient(165deg, rgba(14, 28, 30, 0.94) 0%, rgba(8, 16, 22, 0.98) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    inset 1px 0 0 rgba(var(--drive-accent-rgb), 0.28),
-    -8px 0 32px rgba(0, 0, 0, 0.38),
-    0 0 24px rgba(var(--drive-accent-rgb), 0.12);
+    0 4px 16px rgba(0, 0, 0, 0.28),
+    0 0 20px rgba(var(--drive-accent-rgb), 0.1);
   overflow: hidden;
   isolation: isolate;
   color: #ecfdf9;
@@ -5796,7 +5812,7 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
   min-height: 0;
   width: 100%;
   overflow-y: auto;
-  padding: clamp(12px, 3vh, 28px) clamp(2px, 0.6vw, 8px) 12px;
+  padding: clamp(8px, 2vh, 20px) clamp(4px, 1vw, 8px) 12px;
   text-align: left;
 }
 
@@ -5816,6 +5832,10 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
   font: 500 0.92rem/1.55 var(--font-ui);
   color: rgba(176, 214, 210, 0.62);
   content: "Ask a question below. Your messages and Nano's answers will stack here.";
+}
+
+.nano-panel-drive.drive--no-file .drive-thread:empty::before {
+  content: "Choose a file with Change file, then ask questions here. Messages and answers stack in this space.";
 }
 
 .drive-turn {
@@ -6142,7 +6162,7 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
 .drive-sources-drawer {
   position: absolute;
   top: 0;
-  right: -16px;
+  right: 0;
   bottom: 0;
   left: auto;
   z-index: 14;
@@ -6176,19 +6196,25 @@ body:not(.debug-mode-enabled) .drive-parsed-context {
 }
 
 @media (max-width: 520px) {
-  .drive-header-row .drive-file-title {
-    padding: 0 clamp(7.25rem, 36vw, 9.5rem) 0 clamp(6.5rem, 32vw, 8.5rem);
-    font-size: clamp(1.05rem, 4.5vw, 1.25rem);
+  .drive-toolbar {
+    gap: 6px;
   }
 
-  .drive-clear-cache {
-    padding: 9px 13px 9px 12px;
-    font-size: 0.8rem;
+  .drive-toolbar .drive-file-title {
+    font-size: clamp(0.95rem, 4.2vw, 1.15rem);
   }
 
+  .drive-clear-cache,
   .drive-sources-trigger {
-    padding: 9px 12px 9px 13px;
-    font-size: 0.8rem;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+  }
+
+  .drive-sources-trigger-label {
+    max-width: 4.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

@@ -547,15 +547,17 @@ aria-labelledby="view-modal-title"
 
 <div id="nano-panel-drive" class="view-panel nano-panel nano-panel-drive" hidden>
 
-<header class="drive-header-row">
+<div class="drive-shell">
 
-<h2 id="drive-file-title" class="drive-file-title" title="Selected Google Drive file">No file selected</h2>
+<header class="drive-toolbar">
 
 <button id="drive-clear-cache" class="drive-clear-cache" type="button" hidden aria-label="Clear selection">
 
 <span id="drive-clear-cache-label" class="drive-clear-cache-label">Clear</span>
 
 </button>
+
+<h2 id="drive-file-title" class="drive-file-title" title="Selected Google Drive file">No file selected</h2>
 
 <button id="drive-open-sources" class="drive-sources-trigger" type="button" aria-expanded="false" aria-controls="drive-sources-drawer">
 
@@ -573,6 +575,8 @@ aria-labelledby="view-modal-title"
 
 <summary class="drive-parsed-context-summary">
 
+<span class="drive-parsed-context-chevron" aria-hidden="true"></span>
+
 <span id="drive-parsed-context-label" class="drive-parsed-context-label">Cached file text</span>
 
 <span id="drive-parsed-context-badge" class="drive-parsed-context-badge" hidden>Truncated</span>
@@ -583,13 +587,19 @@ aria-labelledby="view-modal-title"
 
 <div class="drive-parsed-context-panels">
 
+<div class="drive-parsed-context-scroll">
+
 <pre id="drive-parsed-context-body" class="drive-parsed-context-body"></pre>
+
+</div>
 
 </div>
 
 </details>
 
 <div class="drive-workspace">
+
+<div class="drive-chat-column">
 
 <div class="drive-stage" aria-label="Drive Q and A">
 
@@ -674,6 +684,10 @@ aria-labelledby="view-modal-title"
 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
 
 </button>
+
+</div>
+
+</div>
 
 </div>
 
